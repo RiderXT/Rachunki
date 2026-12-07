@@ -2,6 +2,7 @@
 aplikacji w /share/tankowania/tankowania.json."""
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -20,7 +21,7 @@ EXPORT = Path(os.environ.get("EXPORT_PATH", "/share/tankowania/tankowania.json")
 ALLOW = os.environ.get("ALLOW_IP", "172.30.32.2")      # bramka ingress Home Assistant
 WEB = Path(__file__).parent / "web" / "index.html"
 SETTINGS = {"vehicle": "Moje auto", "tank": 50.0, "fuel": "LPG", "station": "Orlen",
-            "notify": "", "car_entity": "", "km_before": 500, "days_before": 14}
+            "notify": "", "car_entity": "", "avatar": "", "km_before": 500, "days_before": 14}
 LOCK = threading.Lock()                                  # powiadomienie nie może wyjść dwa razy
 
 
@@ -213,13 +214,21 @@ def import_csv(body):
     store(vehicle)
 
 
+def avatar(body):
+    """Własny obrazek auta (pomniejszony w przeglądarce); pusty przywraca ikonę."""
+    image = str(body.get("image") or "")
+    if image and not re.fullmatch(r"data:image/(png|jpeg);base64,[A-Za-z0-9+/=]{1,200000}", image):
+        raise ValueError("Nie udało się odczytać obrazka.")
+    store({"avatar": image})
+
+
 def test_notify(body):
     reminders.send(str(body.get("notify") or ""), "Powiadomienia z aplikacji Tankowania działają.")
 
 
 ACTIONS = {"/api/save": save, "/api/delete": delete, "/api/settings": settings, "/api/reminder": reminder_save,
            "/api/reminder-done": reminder_done, "/api/reminder-delete": reminder_delete,
-           "/api/import": import_csv, "/api/test-notify": test_notify}
+           "/api/import": import_csv, "/api/test-notify": test_notify, "/api/avatar": avatar}
 
 
 class Handler(BaseHTTPRequestHandler):
