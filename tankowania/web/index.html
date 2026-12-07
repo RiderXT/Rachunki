@@ -133,7 +133,7 @@ function form(kind){
   const price=e.price?e.price.toFixed(3):(D.entries.find(x=>x.kind==='fuel')?.price?.toFixed(3)||'');
   return `<form id="f" class="card"><h3>${editing?'Edytuj':'Nowe'} ${kind==='fuel'?'tankowanie':'wydatek'}</h3>
   <label>Data i godzina<input type="datetime-local" name="date" required value="${v(e.date)}"></label>
-  <label>Licznik (km)${D.odometer?' · ostatni '+D.odometer:''}<input name="odometer" inputmode="numeric" value="${v(e.odometer)}"></label>
+  <label>Licznik (km)${D.odometer?' · ostatni '+D.odometer:''}<input name="odometer" inputmode="numeric" value="${v(e.odometer)}"><small id="fromcar"></small></label>
   ${kind==='fuel'?`<label>Paliwo<select name="fuel">${['LPG','Benzyna 95','Benzyna 98','Diesel'].map(x=>`<option ${x===e.fuel?'selected':''}>${x}</option>`).join('')}</select></label>
   <div class="three"><label>Cena / l<input name="price" inputmode="decimal" value="${price}"></label><label>Koszt<input name="total" inputmode="decimal" value="${v(e.total)}"></label><label>Litry<input name="liters" inputmode="decimal" value="${v(e.liters)}"></label></div>
   <label><input type="checkbox" name="full" ${e.full?'checked':''}>Tankowanie do pełna</label><label>Stacja<input name="note" value="${v(e.note)}"></label><label><input type="checkbox" name="missed" ${e.missed?'checked':''}>Pominąłem poprzednie tankowanie</label>`
@@ -144,6 +144,7 @@ function form(kind){
 function settingsForm(){
   const s=D.settings;
   return `<form id="s" class="card"><h3>Ustawienia</h3><label>Nazwa auta<input name="vehicle" value="${esc(s.vehicle)}"></label><label>Pojemność baku (l)<input name="tank" inputmode="decimal" value="${esc(s.tank)}"></label><label>Domyślne paliwo<input name="fuel" value="${esc(s.fuel)}"></label><label>Domyślna stacja<input name="station" value="${esc(s.station)}"></label>
+  <label>Przebieg z auta<select name="car_entity" id="carsel"><option value="${esc(s.car_entity)}">${esc(s.car_entity||'wykryj automatycznie')}</option></select></label>
   <label>Telefon do powiadomień<select name="notify" id="phone"><option value="${esc(s.notify)}">${esc(s.notify||'wyłączone')}</option></select></label>
   <label>Przypomnij tyle km wcześniej<input name="km_before" inputmode="numeric" value="${esc(s.km_before)}"></label>
   <label>Przypomnij tyle dni wcześniej<input name="days_before" inputmode="numeric" value="${esc(s.days_before)}"></label>
@@ -168,6 +169,13 @@ function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view&&view!=='fuel'));
   const f=$('#f');
   if(f){
+    // nowy wpis: świeży przebieg z auta, o ile nie jest starszy niż ostatni wpis i pole jest puste
+    if(!editing) fetch('api/data').then(r=>r.json()).then(j=>{
+      const km=j.car_odometer;
+      if(!f.isConnected||f.odometer.value||!km||km<j.odometer) return;
+      f.odometer.value=km;
+      f.querySelector('#fromcar').textContent='pobrany z auta, sprawdź z licznikiem';
+    }).catch(()=>{});
     const num=x=>parseFloat(String(x).replace(',','.'));
     if(view==='fuel') f.addEventListener('input',ev=>{
       const t=ev.target.name,p=num(f.price.value),c=num(f.total.value),l=num(f.liters.value);
@@ -185,6 +193,12 @@ function render(){
     fetch('api/phones').then(r=>r.json()).then(list=>{
       const cur=D.settings.notify;
       $('#phone').innerHTML=['',...new Set([cur,...list].filter(Boolean))].map(p=>`<option value="${esc(p)}" ${p===cur?'selected':''}>${esc(p.replace('mobile_app_','')||'wyłączone')}</option>`).join('');
+    });
+    fetch('api/sensors').then(r=>r.json()).then(list=>{
+      const cur=D.settings.car_entity;
+      const opts=[['','wykryj automatycznie'],['off','wyłączone'],...list.map(x=>[x.id,`${x.name} (${x.state} km)`])];
+      if(cur&&!opts.some(o=>o[0]===cur)) opts.push([cur,cur]);
+      $('#carsel').innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(t)}</option>`).join('');
     });
     $('#test').onclick=async()=>{
       const r=await fetch('api/test-notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notify:$('#phone').value})});
@@ -207,7 +221,7 @@ document.addEventListener('click',ev=>{
     if(b.dataset.sure) post('api/reminder-done',{id:b.dataset.done});else{b.dataset.sure=1;b.textContent='Potwierdź'}
   }
   else if(b?.dataset.edit){editing=D.reminders.find(x=>x.id==b.dataset.edit);view='reminder';render();scrollTo(0,0)}
-  else if(b?.dataset.new){const s=SUGGEST[b.dataset.new];editing=s?{name:s[0],every_km:s[1],every_months:s[2],due_odo:s[1]?D.odometer+s[1]:''}:null;view='reminder';render();scrollTo(0,0)}
+  else if(b?.dataset.new){const s=SUGGEST[b.dataset.new];editing=s?{name:s[0],every_km:s[1],every_months:s[2],due_odo:s[1]?D.current_odometer+s[1]:''}:null;view='reminder';render();scrollTo(0,0)}
   else if(b?.dataset.newExpense){editing=null;view='expense';render();scrollTo(0,0)}
   else if(nav){view=nav.dataset.v;editing=null;render();scrollTo(0,0)}
   else if(t){tab=t.dataset.tab;render()}

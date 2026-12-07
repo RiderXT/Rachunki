@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import calc
+import car
 import drivvo
 import reminders
 
@@ -19,7 +20,7 @@ EXPORT = Path(os.environ.get("EXPORT_PATH", "/share/tankowania/tankowania.json")
 ALLOW = os.environ.get("ALLOW_IP", "172.30.32.2")      # bramka ingress Home Assistant
 WEB = Path(__file__).parent / "web" / "index.html"
 SETTINGS = {"vehicle": "Moje auto", "tank": 50.0, "fuel": "LPG", "station": "Orlen",
-            "notify": "", "km_before": 500, "days_before": 14}
+            "notify": "", "car_entity": "", "km_before": 500, "days_before": 14}
 LOCK = threading.Lock()                                  # powiadomienie nie może wyjść dwa razy
 
 
@@ -53,18 +54,26 @@ def data():
     result = {"settings": settings, **calc.report(entries, float(settings["tank"]))}
     with conn() as c:
         items = [dict(r) for r in c.execute("SELECT * FROM reminders")]
+    result["car_odometer"] = car.odometer(settings["car_entity"])
+    current = max(result["odometer"], result["car_odometer"] or 0)
+    result["current_odometer"] = current
     for r in items:
         r["state"], r["km_left"], r["days_left"] = reminders.status(
-            r, result["odometer"], date.today(), settings["km_before"], settings["days_before"])
+            r, current, date.today(), settings["km_before"], settings["days_before"])
     order = {"due": 0, "soon": 1, "ok": 2}
     result["reminders"] = sorted(items, key=lambda r: (order[r["state"]], r["name"]))
     return result
 
 
+def current_odometer(entries, values):
+    """Najwyższy znany przebieg: z wpisów albo z auta."""
+    return max([e["odometer"] or 0 for e in entries] + [car.odometer(values["car_entity"]) or 0])
+
+
 def notify_due():
     with LOCK:
         entries, values = load()
-        odometer = max((e["odometer"] or 0 for e in entries), default=0)
+        odometer = current_odometer(entries, values)
         with conn() as c:
             reminders.check(c, odometer, values)
 
@@ -138,6 +147,7 @@ def delete(body):
 def settings(body):
     values = {k: str(body.get(k) or SETTINGS[k])[:40] for k in ("vehicle", "fuel", "station")}
     values["tank"] = number(body.get("tank"), "pojemność baku")
+    values["car_entity"] = str(body.get("car_entity") or "")[:120]
     values["notify"] = str(body.get("notify") or "")[:80]
     values["km_before"] = int(number(body.get("km_before"), "wyprzedzenie w km"))
     values["days_before"] = int(number(body.get("days_before"), "wyprzedzenie w dniach"))
@@ -169,8 +179,7 @@ def reminder_save(body):
 
 def reminder_done(body):
     """Wykonane: przesuwa termin o ustawiony odstęp, a bez odstępu usuwa przypomnienie."""
-    entries, _ = load()
-    odometer = max((e["odometer"] or 0 for e in entries), default=0)
+    odometer = current_odometer(*load())
     with conn() as c:
         r = c.execute("SELECT * FROM reminders WHERE id=?", [int(body["id"])]).fetchone()
         if not r:
@@ -237,6 +246,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, data())
         elif path.endswith("/api/phones"):
             self.send(200, reminders.services())
+        elif path.endswith("/api/sensors"):
+            self.send(200, car.sensors())
         elif path.endswith("/"):
             self.send(200, WEB.read_bytes(), "text/html")
         else:
