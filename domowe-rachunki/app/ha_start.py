@@ -12,7 +12,7 @@ from pathlib import Path
 OPTIONS = Path("/data/options.json")
 DB = Path("/data/rachunki.sqlite")
 IMPORT_DIR = Path("/share/rachunki_import")
-PANEL = ["streamlit", "run", "app/dashboard.py", "--server.headless=true", "--server.port=8501"]
+PANEL = [sys.executable, "-m", "app.panel", "run", "app/dashboard.py", "--server.headless=true", "--server.port=8501"]
 
 
 def is_empty(db):

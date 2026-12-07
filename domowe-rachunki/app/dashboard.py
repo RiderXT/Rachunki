@@ -59,23 +59,39 @@ def clean(v):
     return v.isoformat() if isinstance(v, date) else v
 
 
-with db.conn() as c:
-    bills = stats.load_bills(c)
-    water_daily = stats.water_daily(c, bills)
-    water_price = stats.water_price_series(c, bills)
+@st.cache_data(show_spinner=False, max_entries=2)
+def load_data(stamp):
+    """Faktury i średnie liczone tylko po zmianie bazy (albo następnego dnia)."""
+    with db.conn() as c:
+        bills = stats.load_bills(c)
+    return bills, stats.suggested_savings(bills) if not bills.empty else None
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def load_water(stamp):
+    bills = load_data(stamp)[0]
+    with db.conn() as c:
+        return stats.water_daily(c, bills), stats.water_price_series(c, bills)
+
+
+def db_stamp():
+    with db.conn():                      # tworzy bazę i dokłada brakujące kolumny
+        pass
+    info = os.stat(db.DB_PATH)
+    return info.st_mtime_ns, info.st_size, date.today()
+
+
+stamp = db_stamp()
+bills, sav = load_data(stamp)
 subs_all = subscriptions.load()
 subs = subs_all[subs_all["category"] == "sub"].reset_index(drop=True)              # subskrypcje
 periodic = subs_all[subs_all["category"] == "periodic"].reset_index(drop=True)     # koszty roczne i okresowe
 sub_sum = subscriptions.summary(subs)
 per_table = subscriptions.periodic_table(periodic)
 per_sum = subscriptions.periodic_summary(per_table)
-water_bills = bills[bills["utility"] == "woda"]
-water_done = stats.complete_months(water_bills) if not water_bills.empty else []
-
-sav = stats.suggested_savings(bills) if not bills.empty else None
 suggested = float(sav[sav["utility"] != "paliwo"]["per_month"].sum()) if sav is not None else 0.0
 
-# okno statystyk paliwa (ustawiane w zakładce Paliwo) wyznacza też średnią w "Statystykach" i "Subskrypcjach"
+# okno statystyk paliwa (ustawiane w „Statystyki → Paliwo”) wyznacza też średnią w "Statystykach" i "Subskrypcjach"
 fuel_cfg = db.get_setting("fuel_period", stats.DEFAULT_FUEL_CFG)
 fuel_start, fuel_end = stats.fuel_window(fuel_cfg)
 fuel_now = stats.fuel_stats(bills, fuel_start, fuel_end) if not bills.empty else None
@@ -104,15 +120,23 @@ if not bills.empty:
     n_partial = int((bills["status"] == "partial").sum())
     if n_partial:
         st.warning(f"{n_partial} faktur ma niepełne dane (brak okresu lub kwoty). "
-                   "Uzupełnij je w zakładce „Lista” albo wgraj PDF faktury w zakładce „Wgraj PDF”. "
+                   "Uzupełnij je w „Ustawienia → Lista faktur” albo wgraj PDF faktury w „Dodaj → Wgraj PDF”. "
                    "Bez okresu kwota liczona jest do miesiąca wystawienia, bez kwoty faktura jest pomijana.")
 
-(t_stats, t_month, t_water, t_gas, t_power, t_fuel, t_subs, t_periodic,
- t_files, t_upload, t_add, t_csv, t_list) = st.tabs(
-    ["Statystyki", "Miesiąc", "Woda", "Gaz", "Prąd", "Paliwo", "Subskrypcje", "Koszty roczne", "Faktury PDF",
-     "Wgraj PDF", "Dodaj fakturę", "Import CSV", "Lista"])
+SECTIONS = {
+    "Start": [],
+    "Dodaj": ["Wgraj PDF", "Tankowanie", "Faktura ręcznie"],
+    "Statystyki": ["Podsumowanie", "Prąd", "Gaz", "Woda", "Paliwo"],
+    "Ustawienia": ["Subskrypcje", "Koszty roczne", "Faktury PDF", "Lista faktur", "Import CSV"],
+}
+section = st.segmented_control("Sekcja", list(SECTIONS), default="Start", key="section",
+                               label_visibility="collapsed") or "Start"
+page = section
+if SECTIONS[section]:
+    page = st.segmented_control("Widok", SECTIONS[section], default=SECTIONS[section][0], key=f"page_{section}",
+                                label_visibility="collapsed") or SECTIONS[section][0]
 
-with t_stats:
+if page == "Podsumowanie":
     if bills.empty:
         st.info("Brak danych. Dodaj pierwszą fakturę albo zaimportuj CSV.")
     else:
@@ -122,13 +146,13 @@ with t_stats:
                   fmt(float(sav[sav["utility"] != "paliwo"]["last_sum"].sum())))
         _fuel = sav[sav["utility"] == "paliwo"].iloc[0]
         m3.metric("Paliwo średnio / miesiąc", fmt(float(_fuel["per_month"])) if _fuel["months_used"] else "brak danych",
-                  help=f"Okres: {stats.fuel_window_label(fuel_cfg)} (zmienisz w zakładce Paliwo).")
+                  help=f"Okres: {stats.fuel_window_label(fuel_cfg)} (zmienisz w „Statystyki → Paliwo”).")
         m4.metric("Liczba faktur", len(bills))
         if not subs.empty or not periodic.empty:
             sb1, sb2, sb3 = st.columns(3)
             sb1.metric("Subskrypcje / miesiąc", fmt2(sub_sum["monthly"]))
             sb2.metric("Koszty roczne: odkładaj / miesiąc", fmt2(per_sum["monthly"]),
-                       help="OC, przeglądy, ubezpieczenia itp. przeliczone na miesiąc. Szczegóły w zakładce „Koszty roczne”.")
+                       help="OC, przeglądy, ubezpieczenia itp. przeliczone na miesiąc. Szczegóły w „Ustawienia → Koszty roczne”.")
             sb3.metric("Stałe wydatki / miesiąc", fmt2(suggested + sub_sum["monthly"] + per_sum["monthly"]),
                        help="Media (średnia z ostatnich 12 pełnych miesięcy) + subskrypcje + koszty roczne.")
         for _u, _owner in (("gaz", "PGNiG"), ("prad", "Enei")):
@@ -203,7 +227,10 @@ def usage_tab(daily, done, key, noun, unit, price, price_title, empty_msg):
     return months
 
 
-with t_water:
+if page == "Woda":
+    water_daily, water_price = load_water(stamp)
+    water_bills = bills[bills["utility"] == "woda"]
+    water_done = stats.complete_months(water_bills) if not water_bills.empty else []
     usage_tab(water_daily, water_done, "water", "wody", "m³", water_price,
               "Cena za m³ na kolejnych fakturach (woda + ścieki, bez opłat stałych)",
               "Brak w pełni pokrytych miesięcy z fakturami za wodę. Pobierz faktury (konektor) "
@@ -241,7 +268,7 @@ def utility_tab(utility, noun, owner, price_title, empty_msg):
                 st.success("Wszystkie faktury mają odczytane pozycje, a ich suma zgadza się z kwotą faktury.")
             else:
                 st.warning("Te faktury nie mają pozycji albo ich suma nie zgadza się z kwotą faktury (np. inny układ PDF). "
-                           "Spróbuj przycisku „Przelicz faktury z zapisanych PDF-ów” w zakładce „Wgraj PDF”. "
+                           "Spróbuj przycisku „Przelicz faktury z zapisanych PDF-ów” w „Dodaj → Wgraj PDF”. "
                            "Jeśli to nie pomoże, wgraj tu jeden z tych PDF-ów do rozpoznania.")
                 st.dataframe(pd.DataFrame({
                     "Numer": bad["invoice_no"], "Wystawiona": bad["issue_date"].dt.strftime("%Y-%m-%d"),
@@ -298,43 +325,21 @@ def utility_tab(utility, noun, owner, price_title, empty_msg):
                    f"faktury, czyli około {fmt(fc['per_month'])} miesięcznie.".replace(",", " "))
 
 
-with t_gas:
+if page == "Gaz":
     utility_tab("gaz", "gazu", "PGNiG", "Koszt za kWh na kolejnych fakturach (z opłatami stałymi)",
                 "Brak w pełni pokrytych miesięcy z fakturami za gaz. Uruchom import z eBOK "
-                "(python -m app.pgnig --sync) albo wgraj faktury w zakładce „Wgraj PDF”.")
+                "(python -m app.pgnig --sync) albo wgraj faktury w „Dodaj → Wgraj PDF”.")
 
-with t_power:
+if page == "Prąd":
     utility_tab("prad", "prądu", "Enei", "Koszt za kWh na kolejnych fakturach (z opłatami stałymi)",
-                "Brak w pełni pokrytych miesięcy z fakturami za prąd. Wgraj faktury Enei w zakładce „Wgraj PDF”. "
+                "Brak w pełni pokrytych miesięcy z fakturami za prąd. Wgraj faktury Enei w „Dodaj → Wgraj PDF”. "
                 "Historię pobierzesz hurtowo skryptem opisanym w README.")
 
-with t_fuel:
+if page == "Paliwo":
     fb = stats.fuel_bills(bills)
-    kinds_labels = list(stats.FUEL_KINDS.values())
-    kind_by_label = {v: k for k, v in stats.FUEL_KINDS.items()}
-    with st.expander("Dodaj tankowanie ręcznie (płatność przy kasie, bez faktury)", expanded=fb.empty):
-        with st.form("add_refuel", clear_on_submit=True):
-            r1, r2, r3 = st.columns(3)
-            f_day = r1.date_input("Data tankowania", value=date.today())
-            _dk = stats.FUEL_KINDS.get(fuel_manual.last_kind(), kinds_labels[0])
-            f_kind = r2.selectbox("Paliwo", kinds_labels, index=kinds_labels.index(_dk))
-            f_station = r3.text_input("Stacja (opcjonalnie)")
-            r4, r5, r6 = st.columns(3)
-            f_liters = r4.number_input("Litry", min_value=0.0, step=0.5, format="%.2f")
-            f_price = r5.number_input("Cena za litr (zł)", min_value=0.0, step=0.01, format="%.2f")
-            f_total = r6.number_input("Kwota razem (opcjonalnie)", min_value=0.0, step=0.01, format="%.2f",
-                                      help="Zostaw 0, a kwota wyniesie litry × cena za litr. Wpisz, jeśli paragon pokazuje inną.")
-            if st.form_submit_button("Dodaj tankowanie"):
-                try:
-                    _ok, _amount = fuel_manual.add_refuel(f_day, f_liters, f_price, f_total, kind_by_label[f_kind], f_station)
-                    st.session_state["flash"] = f"Dodano tankowanie: {fmt2(_amount)} ({f_liters:g} l)."
-                    st.rerun()
-                except ValueError as e:
-                    st.error(str(e))
-
     if fb.empty:
-        st.info("Brak tankowań. Dodaj pierwsze powyżej, włącz powiadomienia ORLEN Pay (FUEL_SENDER w .env) albo wgraj "
-                "faktury w zakładce „Wgraj PDF”.")
+        st.info("Brak tankowań. Dodaj je w „Dodaj → Tankowanie”, włącz powiadomienia ORLEN Pay (FUEL_SENDER w .env) albo wgraj "
+                "faktury w „Dodaj → Wgraj PDF”.")
     else:
         presets = {"Ostatni miesiąc": {"mode": "months", "n": 1}, "Ostatnie 2 miesiące": {"mode": "months", "n": 2},
                    "Ostatnie 3 miesiące": {"mode": "months", "n": 3}, "Ostatnie 6 miesięcy": {"mode": "months", "n": 6},
@@ -356,7 +361,7 @@ with t_fuel:
         cur_label = stats.fuel_window_label(fuel_cfg)
         st.selectbox("Okres statystyk paliwa", options, index=options.index(cur_label) if cur_label in options else 4,
                      key="fuel_period_sel", on_change=_save_fuel_cfg,
-                     help="To samo ustawienie określa średnią wydatków na paliwo w „Statystykach” i „Subskrypcjach”. "
+                     help="To samo ustawienie określa średnią wydatków na paliwo w podsumowaniu i subskrypcjach. "
                           "Jest zapamiętywane.")
         if fuel_cfg.get("mode") == "since":
             st.date_input("Od dnia", value=pd.Timestamp(fuel_cfg["since"]).date(), key="fuel_since", on_change=_save_fuel_cfg)
@@ -411,7 +416,30 @@ with t_fuel:
                 "Cena za litr (zł)": (shown["amount_gross"] / shown["consumption"]).where(shown["consumption"] > 0).round(3),
                 "Faktura": shown["invoice_no"].fillna("ręcznie")}), hide_index=True)
 
-with t_subs:
+if page == "Tankowanie":
+    kinds_labels = list(stats.FUEL_KINDS.values())
+    kind_by_label = {v: k for k, v in stats.FUEL_KINDS.items()}
+    with st.expander("Dodaj tankowanie ręcznie (płatność przy kasie, bez faktury)", expanded=True):
+        with st.form("add_refuel", clear_on_submit=True):
+            r1, r2, r3 = st.columns(3)
+            f_day = r1.date_input("Data tankowania", value=date.today())
+            _dk = stats.FUEL_KINDS.get(fuel_manual.last_kind(), kinds_labels[0])
+            f_kind = r2.selectbox("Paliwo", kinds_labels, index=kinds_labels.index(_dk))
+            f_station = r3.text_input("Stacja (opcjonalnie)")
+            r4, r5, r6 = st.columns(3)
+            f_liters = r4.number_input("Litry", min_value=0.0, step=0.5, format="%.2f")
+            f_price = r5.number_input("Cena za litr (zł)", min_value=0.0, step=0.01, format="%.2f")
+            f_total = r6.number_input("Kwota razem (opcjonalnie)", min_value=0.0, step=0.01, format="%.2f",
+                                      help="Zostaw 0, a kwota wyniesie litry × cena za litr. Wpisz, jeśli paragon pokazuje inną.")
+            if st.form_submit_button("Dodaj tankowanie"):
+                try:
+                    _ok, _amount = fuel_manual.add_refuel(f_day, f_liters, f_price, f_total, kind_by_label[f_kind], f_station)
+                    st.session_state["flash"] = f"Dodano tankowanie: {fmt2(_amount)} ({f_liters:g} l)."
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
+
+if page == "Subskrypcje":
     st.write("Aktualne subskrypcje i inne stałe opłaty (np. Spotify, HBO, abonament telefoniczny). "
              "Płatności roczne i kwartalne są przeliczane na miesiąc.")
     cyc_labels = [subscriptions.CYCLES[k] for k in subscriptions.SUB_CYCLES]
@@ -500,7 +528,7 @@ with t_subs:
                                    "Kwota (zł)": up["amount"]}), hide_index=True)
         st.caption(f"Razem w ciągu 30 dni: {fmt2(float(up['amount'].sum()))}")
 
-with t_periodic:
+if page == "Koszty roczne":
     st.write("Koszty, które wracają rzadziej niż co miesiąc: OC, przegląd, ubezpieczenia, podatki, opony. Wpisujesz "
              "**jedną wspólną kwotę**, którą już odłożyłeś na takie wydatki, a program sprawdza każdy termin płatności "
              "i wylicza, ile odkładać miesięcznie, żeby w dniu każdej płatności wystarczyło pieniędzy.")
@@ -639,7 +667,15 @@ with t_periodic:
             if not errors:
                 st.rerun()
 
-with t_month:
+if page == "Start":
+    s1, s2 = st.columns(2)
+    s1.metric("Odkładaj miesięcznie (media)", fmt(suggested))
+    s2.metric("Stałe wydatki / miesiąc", fmt2(suggested + sub_sum["monthly"] + per_sum["monthly"]),
+              help="Media + subskrypcje + koszty roczne.")
+    if not bills.empty:
+        no_pdf = bills[bills["pdf_path"].isna() & bills["source"].fillna("").str.startswith("mail-")]
+        if not no_pdf.empty:
+            st.warning(f"Czeka na PDF: {', '.join(map(str, no_pdf['invoice_no']))}. Wgraj w „Dodaj → Wgraj PDF”.")
     st.write("Wszystkie koszty miesiąca w jednym miejscu: faktury za media (a gdy faktury jeszcze nie ma, szacunek ze średniej), "
              "subskrypcje, koszty okresowe i własne pozycje. Zaznacz „Zapłacone” po opłaceniu i zapisz.")
     cur_m = pd.Period(pd.Timestamp.today(), "M")
@@ -707,7 +743,7 @@ with t_month:
                     st.rerun()
                 except ValueError as e:
                     st.error(str(e))
-        st.caption("Pozycje stałe co miesiąc dodaj lepiej w zakładce „Subskrypcje”: będą się pojawiać same.")
+        st.caption("Pozycje stałe co miesiąc dodaj lepiej w „Ustawienia → Subskrypcje”: będą się pojawiać same.")
 
     with st.expander("Od kiedy liczyć zaległości"):
         st.write(f"Zaległości (niezapłacone z poprzednich miesięcy) liczą się od miesiąca **{track_start}**. "
@@ -719,7 +755,7 @@ with t_month:
             st.session_state["flash"] = f"Zaległości będą liczone od {new_start}."
             st.rerun()
 
-with t_files:
+if page == "Faktury PDF":
     if bills.empty:
         st.info("Brak faktur.")
     else:
@@ -764,9 +800,9 @@ with t_files:
                         st.session_state["flash"] = "PDF dołączony do faktury."
                         st.rerun()
 
-with t_upload:
+if page == "Wgraj PDF":
     st.write("Przeciągnij pobrane z eBOK pliki PDF (Enea, PGNiG, wodociągi). Program rozpozna dostawcę, "
-             "odczyta dane i zapisze fakturę razem z plikiem. Czego nie odczyta, uzupełnisz w zakładce „Lista”.")
+             "odczyta dane i zapisze fakturę razem z plikiem. Czego nie odczyta, uzupełnisz w „Ustawienia → Lista faktur”.")
     waiting = bills[bills["pdf_path"].isna() & bills["source"].fillna("").str.startswith("mail-")]
     if not waiting.empty:
         st.info("Faktury z powiadomień mailowych, które czekają na PDF: " + ", ".join(
@@ -792,9 +828,9 @@ with t_upload:
     if "upload_rows" in st.session_state:
         st.subheader("Wynik")
         st.dataframe(pd.DataFrame(st.session_state.pop("upload_rows")), hide_index=True)
-        st.caption("Zaktualizowane statystyki zobaczysz po przełączeniu zakładki lub odświeżeniu strony.")
+        st.caption("Zaktualizowane statystyki zobaczysz po przełączeniu widoku lub odświeżeniu strony.")
 
-with t_add:
+if page == "Faktura ręcznie":
     with st.form("add"):
         u = st.selectbox("Medium", list(LABEL), format_func=LABEL.get)
         provider = st.text_input("Dostawca (puste = domyślny)")
@@ -819,7 +855,7 @@ with t_add:
                 "Faktura o tym numerze i dostawcy już istnieje."
             st.rerun()
 
-with t_csv:
+if page == "Import CSV":
     st.write("Kolumny: `utility` (prad/gaz/woda), `provider`, `invoice_no`, `issue_date`, "
              "`period_start`, `period_end` (daty RRRR-MM-DD), `amount_gross`, `consumption`, `unit`. "
              "Wymagane tylko `utility`.")
@@ -842,7 +878,7 @@ with t_csv:
         st.session_state["flash"] = f"Zaimportowano {added}, pominięto {skipped}."
         st.rerun()
 
-with t_list:
+if page == "Lista faktur":
     if bills.empty:
         st.info("Pusto.")
     else:
