@@ -9,15 +9,20 @@ def _day(e):
 
 
 def segments(fills):
-    """Odcinki od pełnego do pełnego baku: (id tankowania zaczynającego, id kończącego, km, litry)."""
-    out, start, liters = [], None, 0.0
-    for f in fills:
-        if start is not None:
-            liters += f["liters"]
-        if f["full"]:
-            if start is not None and f["odometer"] > start["odometer"]:
-                out.append((start["id"], f["id"], f["odometer"] - start["odometer"], liters))
-            start, liters = f, 0.0
+    """Odcinki od pełnego do pełnego baku, osobno dla każdego paliwa:
+    (id zaczynającego, id kończącego, km, litry, paliwo). Odcinek z pominiętym tankowaniem odpada."""
+    out = []
+    for fuel in sorted({f.get("fuel") or "" for f in fills}):
+        start, liters = None, 0.0
+        for f in (x for x in fills if (x.get("fuel") or "") == fuel):
+            if f.get("missed"):
+                start = None
+            if start is not None:
+                liters += f["liters"]
+            if f["full"]:
+                if start is not None and f["odometer"] > start["odometer"]:
+                    out.append((start["id"], f["id"], f["odometer"] - start["odometer"], liters, fuel))
+                start, liters = f, 0.0
     return out
 
 
@@ -51,7 +56,9 @@ def report(entries, tank=50.0):
     liters = sum(e["liters"] for e in fills)
     cons = _consumption(segs)
     prices = [e["price"] for e in fills if e["price"]]
-    gaps = len(fills) - 1
+    # dwa paliwa wlane przy jednej wizycie to jedno tankowanie
+    visits = len({f["date"] for f in fills})
+    gaps = visits - 1
 
     months = []
     for key in sorted({e["date"][:7] for e in entries}):
@@ -69,11 +76,13 @@ def report(entries, tank=50.0):
             "price": _ratio(sum(e["total"] for e in mf), sum(e["liters"] for e in mf)),
         })
 
+    # prognozy dotyczą ostatnio tankowanego paliwa (przy LPG sporadyczna benzyna ich nie psuje)
     last = fills[-1] if fills else None
+    main_cons = _consumption([s for s in segs if last and s[4] == (last.get("fuel") or "")])
     gap_days = ((_day(fills[-1]) - _day(fills[0])).days / gaps) if gaps > 0 else None
     next_fill = None
-    if last and cons and gap_days:
-        next_fill = {"odometer": round(last["odometer"] + last["liters"] / cons * 100),
+    if last and main_cons and gap_days:
+        next_fill = {"odometer": round(last["odometer"] + last["liters"] / main_cons * 100),
                      "date": date.fromordinal(_day(last).toordinal() + round(gap_days)).isoformat()}
     return {
         "entries": entries[::-1], "months": months[::-1],
@@ -81,13 +90,13 @@ def report(entries, tank=50.0):
         "next": next_fill,
         "general": {"cost": cost, "per_day": _ratio(cost, days), "per_km": _ratio(cost, km), "km": km,
                     "km_day": _ratio(km, days), "count": len(entries)},
-        "fuel": {"count": len(fills), "full": sum(1 for f in fills if f["full"]),
+        "fuel": {"count": visits, "full": len({f["date"] for f in fills if f["full"]}),
                  "cost": fcost, "per_day": _ratio(fcost, fdays), "per_km": _ratio(fcost, fkm),
-                 "liters": liters, "per_fill": _ratio(liters, len(fills)), "liters_day": _ratio(liters, fdays),
+                 "liters": liters, "per_fill": _ratio(liters, visits), "liters_day": _ratio(liters, fdays),
                  "price": _ratio(fcost, liters), "price_min": min(prices, default=None),
                  "price_max": max(prices, default=None), "consumption": cons,
                  "cons_min": min(by_start.values(), default=None), "cons_max": max(by_start.values(), default=None),
                  "km_between": _ratio(fkm, gaps) if gaps > 0 else None, "days_between": gap_days,
-                 "range": tank / cons * 100 if cons else None,
+                 "range": tank / main_cons * 100 if main_cons else None,
                  "month_forecast": fcost / fdays * 30 if fdays > 1 else None},
     }
