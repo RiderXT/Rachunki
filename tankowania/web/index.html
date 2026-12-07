@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tankowania</title>
+<style>
+:root{--bg:#12161c;--card:#1c222b;--line:#2d3541;--text:#eef1f5;--muted:#98a4b3;--main:#4f7cff;--fuel:#ffb020;--spend:#e5604d;--good:#56c288}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Roboto,sans-serif;padding-bottom:96px}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px;margin-bottom:12px}
+header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--muted)}
+.tabs button.on{border-color:var(--main);color:var(--text);background:#4f7cff22}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.grid .card{margin:0}
+.card h3{font-size:15px;margin-bottom:8px;color:var(--c,var(--main))}
+.big{font-size:26px;font-weight:700;color:var(--c,var(--main))}.big span{font-size:14px}
+.row{display:flex;justify-content:space-between;gap:8px;margin-top:8px;border-top:1px solid var(--line);padding-top:8px;font-size:14px}
+.row div:last-child{text-align:right}
+.entry{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.dot{width:38px;height:38px;border-radius:50%;background:var(--fuel);color:#111;display:grid;place-items:center;font-weight:700;flex:none}
+.dot.x{background:var(--spend)}.entry .mid{flex:1;min-width:0}.entry .end{text-align:right}
+.bars{display:flex;align-items:flex-end;gap:8px;height:150px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:11px;color:var(--muted)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+nav button{background:none;border:0;color:var(--muted);font-size:13px;padding:8px 14px}nav button.on{color:var(--main);font-weight:700}
+nav .add{width:58px;height:58px;border-radius:50%;background:var(--main);color:#fff;font-size:30px;margin-top:-30px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:10px}
+input,select{width:100%;margin-top:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;font-size:16px;color-scheme:dark}
+input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:8px;accent-color:var(--fuel)}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.btn{width:100%;padding:14px;border:0;border-radius:30px;background:var(--fuel);color:#111;font-weight:700;font-size:16px;margin-top:6px}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--muted)}
+.err{color:var(--spend);margin:8px 0}
+</style></head><body>
+<header><div class="wrap"><b id="car"></b><small id="odo"></small></div></header>
+<main class="wrap" id="main"></main>
+<nav><button data-v="history">Historia</button><button data-v="reports">Raporty</button><button class="add" data-v="fuel" aria-label="Dodaj tankowanie">+</button><button data-v="expense">Wydatek</button><button data-v="settings">Ustawienia</button></nav>
+<script>
+let D, view='history', tab='fuel', editing=null;
+const $=s=>document.querySelector(s), main=$('#main');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const n=(v,d=2)=>v==null?'–':v.toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d});
+const day=s=>new Date(s).toLocaleDateString('pl-PL',{day:'numeric',month:'short'});
+const monthName=k=>new Date(k+'-01').toLocaleDateString('pl-PL',{month:'long',year:'numeric'}).toUpperCase();
+const now=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
+const card=(title,color,label,value,unit,a,b)=>`<div class="card" style="--c:${color}"><h3>${title}</h3><small>${label}</small><div class="big">${value} <span>${unit}</span></div>${a?`<div class="row"><div><small>${a[0]}</small><br>${a[1]}</div>${b?`<div><small>${b[0]}</small><br>${b[1]}</div>`:''}</div>`:''}</div>`;
+
+function history(){
+  if(!D.entries.length) return '<div class="card">Brak wpisów. Dodaj pierwsze tankowanie przyciskiem +.</div>';
+  let h='';
+  if(D.next) h+=`<div class="card" style="--c:var(--fuel)"><h3>Następne tankowanie</h3>ok. ${D.next.odometer} km · ${day(D.next.date)}</div>`;
+  D.months.forEach((m,i)=>{
+    const prev=D.months[i+1];
+    let diff='';
+    if(prev&&m.consumption&&prev.consumption){const p=(m.consumption/prev.consumption-1)*100;diff=`<br><small>Spalanie ${n(Math.abs(p),1)}% ${p>=0?'wyższe':'niższe'} niż miesiąc wcześniej</small>`}
+    h+=`<div class="card"><small>${monthName(m.month)}</small><br>${n(m.cost)} zł · ${m.km} km${m.consumption?' · '+n(m.consumption,3)+' l/100km':''}${diff}</div>`;
+    D.entries.filter(e=>e.date.startsWith(m.month)).forEach(e=>{
+      const fuel=e.kind==='fuel';
+      const info=fuel?[e.odometer+' km',e.consumption?`<b>${n(e.consumption,3)} l/100km</b>`:'',n(e.liters,3)+' l',n(e.price,3)+' zł/l',e.full?'':'niepełny']:[e.odometer?e.odometer+' km':''];
+      h+=`<div class="entry" data-id="${e.id}"><div class="dot ${fuel?'':'x'}">${fuel?'P':'W'}</div><div class="mid">${esc(fuel?e.fuel:e.note||'Wydatek')}<br><small>${info.filter(Boolean).join(' · ')}</small></div><div class="end">${n(e.total)} zł<br><small>${day(e.date)}</small></div></div>`;
+    });
+  });
+  return h;
+}
+
+function chart(){
+  const m=D.months.slice(0,6).reverse(), max=Math.max(1,...m.map(x=>x.cost));
+  return `<div class="card"><h3>Koszty miesięczne</h3><div class="bars">${m.map(x=>`<div class="bar">${Math.round(x.cost)}<div style="height:${(x.cost-x.fuel)/max*100}px;background:var(--spend)"></div><div style="height:${x.fuel/max*100}px;background:var(--fuel)"></div>${new Date(x.month+'-01').toLocaleDateString('pl-PL',{month:'short'})}</div>`).join('')}</div><small>żółty: paliwo, czerwony: pozostałe wydatki</small></div>`;
+}
+
+function reports(){
+  const f=D.fuel,g=D.general, F='var(--fuel)';
+  let h=`<div class="tabs"><button data-tab="general" class="${tab==='general'?'on':''}">Ogólne</button><button data-tab="fuel" class="${tab==='fuel'?'on':''}">Tankowanie</button></div>`;
+  if(tab==='general') return h+`<div class="grid">${card('Koszt','var(--spend)','Łącznie',n(g.cost),'zł',['Na dzień',n(g.per_day)+' zł'],['Na km',n(g.per_km)+' zł'])}${card('Odległość','var(--main)','Łącznie',g.km,'km',['Średnio dziennie',n(g.km_day,0)+' km'])}</div>`+chart();
+  return h+`<div class="grid">${card('Koszt',F,'Łącznie',n(f.cost),'zł',['Na dzień',n(f.per_day)+' zł'],['Na km',n(f.per_km)+' zł'])}${card('Objętość',F,'Łącznie',n(f.liters,1),'l',['Na tankowanie',n(f.per_fill,1)+' l'],['Na dzień',n(f.liters_day,1)+' l'])}${card('Średnia cena',F,'Cena za litr',n(f.price,3),'zł',['Najniższa',n(f.price_min,3)],['Najwyższa',n(f.price_max,3)])}${card('Spalanie',F,'Średnie',n(f.consumption,3),'l/100km',['Najniższe',n(f.cons_min,3)],['Najwyższe',n(f.cons_max,3)])}</div>
+  <div class="card" style="--c:${F}"><h3>Rutyna tankowania</h3><div class="row"><div><small>Między tankowaniami</small><br>${n(f.km_between,0)} km</div><div><small>Częstotliwość</small><br>${n(f.days_between,0)} dni</div></div><div class="row"><div><small>Szacowany zasięg</small><br>${n(f.range,0)} km</div><div><small>Prognoza miesięczna</small><br>${n(f.month_forecast)} zł</div></div><div class="row"><div><small>${f.full} z ${f.count} tankowań do pełna</small></div></div></div>`;
+}
+
+function form(kind){
+  const e=editing||{date:now(),full:1,fuel:D.settings.fuel,note:kind==='fuel'?D.settings.station:''};
+  const v=x=>x==null?'':esc(x);
+  const price=e.price?e.price.toFixed(3):(D.entries.find(x=>x.kind==='fuel')?.price?.toFixed(3)||'');
+  return `<form id="f" class="card"><h3>${editing?'Edytuj':'Nowe'} ${kind==='fuel'?'tankowanie':'wydatek'}</h3>
+  <label>Data i godzina<input type="datetime-local" name="date" required value="${v(e.date)}"></label>
+  <label>Licznik (km)${D.odometer?' · ostatni '+D.odometer:''}<input name="odometer" inputmode="numeric" value="${v(e.odometer)}"></label>
+  ${kind==='fuel'?`<label>Paliwo<select name="fuel">${['LPG','Benzyna 95','Benzyna 98','Diesel'].map(x=>`<option ${x===e.fuel?'selected':''}>${x}</option>`).join('')}</select></label>
+  <div class="three"><label>Cena / l<input name="price" inputmode="decimal" value="${price}"></label><label>Koszt<input name="total" inputmode="decimal" value="${v(e.total)}"></label><label>Litry<input name="liters" inputmode="decimal" value="${v(e.liters)}"></label></div>
+  <label><input type="checkbox" name="full" ${e.full?'checked':''}>Tankowanie do pełna</label><label>Stacja<input name="note" value="${v(e.note)}"></label>`
+  :`<label>Koszt (zł)<input name="total" inputmode="decimal" value="${v(e.total)}"></label><label>Opis<input name="note" value="${v(e.note)}"></label>`}
+  <div class="err" id="err"></div><button class="btn">Zapisz</button>${editing?'<button type="button" class="btn ghost" id="del">Usuń wpis</button>':''}</form>`;
+}
+
+function settingsForm(){
+  const s=D.settings;
+  return `<form id="s" class="card"><h3>Ustawienia</h3><label>Nazwa auta<input name="vehicle" value="${esc(s.vehicle)}"></label><label>Pojemność baku (l)<input name="tank" inputmode="decimal" value="${esc(s.tank)}"></label><label>Domyślne paliwo<input name="fuel" value="${esc(s.fuel)}"></label><label>Domyślna stacja<input name="station" value="${esc(s.station)}"></label><div class="err" id="err"></div><button class="btn">Zapisz</button></form>`;
+}
+
+async function post(url,body){
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j=await r.json();
+    if(!r.ok) throw new Error(j.error);
+    D=j;editing=null;view=url.endsWith('settings')?'settings':'history';render();
+  }catch(e){$('#err').textContent=e.message||'Nie udało się zapisać.'}
+}
+
+function render(){
+  $('#car').textContent=D.settings.vehicle;
+  $('#odo').textContent=D.odometer?D.odometer+' km':'';
+  main.innerHTML=view==='history'?history():view==='reports'?reports():view==='settings'?settingsForm():form(view);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view&&view!=='fuel'));
+  const f=$('#f');
+  if(f){
+    const num=x=>parseFloat(String(x).replace(',','.'));
+    if(view==='fuel') f.addEventListener('input',ev=>{
+      const t=ev.target.name,p=num(f.price.value),c=num(f.total.value),l=num(f.liters.value);
+      if(t==='total'&&p>0&&c>0) f.liters.value=(c/p).toFixed(3);
+      if(t==='liters'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
+      if(t==='price'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
+    });
+    f.onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(f));post('api/save',{...d,kind:view,full:!!d.full,id:editing?.id})};
+    const del=$('#del');
+    if(del) del.onclick=()=>{if(del.dataset.sure) post('api/delete',{id:editing.id});else{del.dataset.sure=1;del.textContent='Kliknij ponownie, aby usunąć'}};
+  }
+  const s=$('#s');
+  if(s) s.onsubmit=ev=>{ev.preventDefault();post('api/settings',Object.fromEntries(new FormData(s)))};
+}
+
+document.addEventListener('click',ev=>{
+  const nav=ev.target.closest('nav button'), t=ev.target.closest('[data-tab]'), e=ev.target.closest('.entry');
+  if(nav){view=nav.dataset.v;editing=null;render();scrollTo(0,0)}
+  else if(t){tab=t.dataset.tab;render()}
+  else if(e){editing=D.entries.find(x=>x.id==e.dataset.id);view=editing.kind;render();scrollTo(0,0)}
+});
+fetch('api/data').then(r=>r.json()).then(d=>{D=d;render()}).catch(()=>main.textContent='Nie udało się wczytać danych.');
+</script></body></html>

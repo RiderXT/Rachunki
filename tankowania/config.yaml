@@ -1,0 +1,17 @@
+name: Tankowania
+version: "1.0.0"
+slug: tankowania
+description: Dziennik tankowań i wydatków na auto ze spalaniem i raportami
+url: https://github.com/RiderXT/Rachunki
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_title: Tankowania
+panel_icon: mdi:gas-station
+map:
+  - type: share
+    read_only: false
