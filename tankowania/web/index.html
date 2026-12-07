@@ -46,6 +46,8 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--muted);font-size:11
 .next .left{display:flex;align-items:center;gap:7px;margin-top:8px}
 .next .left svg{width:19px;height:19px;flex:none}
 .next .good{color:#8fce8f}.next .warn{color:#ffe27a}.next .bad{color:var(--spend)}
+.dot svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.entry .end{white-space:nowrap}
 </style></head><body>
 <header><div class="wrap"><b id="car"></b><small id="odo"></small></div></header>
 <main class="wrap" id="main"></main>
@@ -60,13 +62,15 @@ const monthName=k=>new Date(k+'-01').toLocaleDateString('pl-PL',{month:'long',ye
 const now=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 const card=(title,color,label,value,unit,a,b)=>`<div class="card" style="--c:${color}"><h3>${title}</h3><small>${label}</small><div class="big">${value} <span>${unit}</span></div>${a?`<div class="row"><div><small>${a[0]}</small><br>${a[1]}</div>${b?`<div><small>${b[0]}</small><br>${b[1]}</div>`:''}</div>`:''}</div>`;
 
+const PUMP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M3 21h12M6 9h6M14 11h2a1 1 0 0 1 1 1v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>';
+
 function nextCard(){
   const km=D.next.odometer-D.current_odometer;
   const today=new Date();today.setHours(0,0,0,0);
   const days=Math.round((new Date(D.next.date+'T00:00')-today)/864e5);
   const kmText=km>0?`Za ${km} km`:`${-km} km po terminie`;
   const dayText=days>1?`Za ${days} dni`:days===1?'Jutro':days===0?'Dzisiaj':days===-1?'Wczoraj':`${-days} dni temu`;
-  return `<div class="card next"><div class="head"><span class="pump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M3 21h12M6 9h6M14 11h2a1 1 0 0 1 1 1v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg></span><b>Następne tankowanie</b></div>
+  return `<div class="card next"><div class="head"><span class="pump">${PUMP}</span><b>Następne tankowanie</b></div>
   <div>${D.next.odometer} km · ${day(D.next.date)}</div>
   <div class="left"><svg viewBox="0 0 24 24" aria-hidden="true" class="${km>0?'good':'bad'}"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M2 6l4-3M22 6l-4-3"/></svg><b class="${km>0?'good':'bad'}">${kmText}</b> · <span class="${days<0?'bad':'warn'}">${dayText}</span></div></div>`;
 }
@@ -82,8 +86,8 @@ function history(){
     h+=`<div class="card"><small>${monthName(m.month)}</small><br>${n(m.cost)} zł · ${m.km} km${m.consumption?' · '+n(m.consumption,1)+' l/100km':''}${diff}</div>`;
     D.entries.filter(e=>e.date.startsWith(m.month)).forEach(e=>{
       const fuel=e.kind==='fuel';
-      const info=fuel?[e.odometer+' km',e.consumption?`<b>${n(e.consumption,1)} l/100km</b>`:'',n(e.liters,1)+' l',n(e.price,2)+' zł/l',e.full?'':'niepełny']:[e.odometer?e.odometer+' km':''];
-      h+=`<div class="entry" data-id="${e.id}"><div class="dot ${fuel?'':'x'}">${fuel?'P':'W'}</div><div class="mid">${esc(fuel?e.fuel:e.note||'Wydatek')}<br><small>${info.filter(Boolean).join(' · ')}</small></div><div class="end">${n(e.total)} zł<br><small>${day(e.date)}</small></div></div>`;
+      const lines=fuel?[[e.odometer+' km',e.consumption?`<b>${n(e.consumption,1)} l/100km</b>`:''],[n(e.liters,1)+' l',n(e.price,2)+' zł/l',e.full?'':'niepełny']]:[[e.odometer?e.odometer+' km':'']];
+      h+=`<div class="entry" data-id="${e.id}"><div class="dot ${fuel?'':'x'}">${fuel?PUMP:'W'}</div><div class="mid">${esc(fuel?e.fuel:e.note||'Wydatek')}${lines.map(l=>`<br><small>${l.filter(Boolean).join(' · ')}</small>`).join('')}</div><div class="end">${n(e.total)} zł<br><small>${day(e.date)}</small></div></div>`;
     });
   });
   return h;
