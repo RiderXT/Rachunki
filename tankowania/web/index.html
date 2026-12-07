@@ -28,6 +28,8 @@ nav button{background:none;border:0;color:var(--muted);font-size:12px;padding:8p
 nav .add{width:58px;height:58px;border-radius:50%;background:var(--main);color:#fff;font-size:30px;margin-top:-30px}
 label{display:block;font-size:13px;color:var(--muted);margin-bottom:10px}
 input,select{width:100%;margin-top:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;font-size:16px;color-scheme:dark}
+input[type=date],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;box-sizing:border-box;min-height:46px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
 input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:8px;accent-color:var(--fuel)}
 .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .btn{width:100%;padding:14px;border:0;border-radius:30px;background:var(--fuel);color:#111;font-weight:700;font-size:16px;margin-top:6px}
@@ -58,10 +60,10 @@ function history(){
     const prev=D.months[i+1];
     let diff='';
     if(prev&&m.consumption&&prev.consumption){const p=(m.consumption/prev.consumption-1)*100;diff=`<br><small>Spalanie ${n(Math.abs(p),1)}% ${p>=0?'wyższe':'niższe'} niż miesiąc wcześniej</small>`}
-    h+=`<div class="card"><small>${monthName(m.month)}</small><br>${n(m.cost)} zł · ${m.km} km${m.consumption?' · '+n(m.consumption,3)+' l/100km':''}${diff}</div>`;
+    h+=`<div class="card"><small>${monthName(m.month)}</small><br>${n(m.cost)} zł · ${m.km} km${m.consumption?' · '+n(m.consumption,1)+' l/100km':''}${diff}</div>`;
     D.entries.filter(e=>e.date.startsWith(m.month)).forEach(e=>{
       const fuel=e.kind==='fuel';
-      const info=fuel?[e.odometer+' km',e.consumption?`<b>${n(e.consumption,3)} l/100km</b>`:'',n(e.liters,3)+' l',n(e.price,3)+' zł/l',e.full?'':'niepełny']:[e.odometer?e.odometer+' km':''];
+      const info=fuel?[e.odometer+' km',e.consumption?`<b>${n(e.consumption,1)} l/100km</b>`:'',n(e.liters,1)+' l',n(e.price,2)+' zł/l',e.full?'':'niepełny']:[e.odometer?e.odometer+' km':''];
       h+=`<div class="entry" data-id="${e.id}"><div class="dot ${fuel?'':'x'}">${fuel?'P':'W'}</div><div class="mid">${esc(fuel?e.fuel:e.note||'Wydatek')}<br><small>${info.filter(Boolean).join(' · ')}</small></div><div class="end">${n(e.total)} zł<br><small>${day(e.date)}</small></div></div>`;
     });
   });
@@ -92,7 +94,7 @@ function fuelCharts(){
   const cons=own.filter(e=>e.consumption).map(e=>({d:e.date,v:e.consumption}));
   const price=own.map(e=>({d:e.date,v:e.price}));
   const m=D.months.slice(0,6).reverse(),max=Math.max(1,...m.map(x=>x.fuel));
-  return line('Spalanie '+esc(main)+' (l/100km)',cons,D.fuel.consumption,2)+line('Cena '+esc(main)+' (zł/l)',price,D.fuel.price,2)
+  return line('Spalanie '+esc(main)+' (l/100km)',cons,D.fuel.consumption,1)+line('Cena '+esc(main)+' (zł/l)',price,D.fuel.price,2)
    +`<div class="card" style="--c:var(--fuel)"><h3>Paliwo miesięcznie (zł)</h3><div class="bars">${m.map(x=>`<div class="bar">${Math.round(x.fuel)}<div style="height:${x.fuel/max*110}px;background:var(--fuel)"></div>${new Date(x.month+'-01').toLocaleDateString('pl-PL',{month:'short'})}</div>`).join('')}</div></div>`;
 }
 
@@ -123,19 +125,19 @@ function reports(){
   const f=D.fuel,g=D.general, F='var(--fuel)';
   let h=`<div class="tabs"><button data-tab="general" class="${tab==='general'?'on':''}">Ogólne</button><button data-tab="fuel" class="${tab==='fuel'?'on':''}">Tankowanie</button></div>`;
   if(tab==='general') return h+`<div class="grid">${card('Koszt','var(--spend)','Łącznie',n(g.cost),'zł',['Na dzień',n(g.per_day)+' zł'],['Na km',n(g.per_km)+' zł'])}${card('Odległość','var(--main)','Łącznie',g.km,'km',['Średnio dziennie',n(g.km_day,0)+' km'])}</div>`+chart();
-  return h+`<div class="grid">${card('Koszt',F,'Łącznie',n(f.cost),'zł',['Na dzień',n(f.per_day)+' zł'],['Na km',n(f.per_km)+' zł'])}${card('Objętość',F,'Łącznie',n(f.liters,1),'l',['Na tankowanie',n(f.per_fill,1)+' l'],['Na dzień',n(f.liters_day,1)+' l'])}${card('Średnia cena',F,'Cena za litr',n(f.price,3),'zł',['Najniższa',n(f.price_min,3)],['Najwyższa',n(f.price_max,3)])}${card('Spalanie',F,'Średnie',n(f.consumption,3),'l/100km',['Najniższe',n(f.cons_min,3)],['Najwyższe',n(f.cons_max,3)])}</div>
+  return h+`<div class="grid">${card('Koszt',F,'Łącznie',n(f.cost),'zł',['Na dzień',n(f.per_day)+' zł'],['Na km',n(f.per_km)+' zł'])}${card('Objętość',F,'Łącznie',n(f.liters,1),'l',['Na tankowanie',n(f.per_fill,1)+' l'],['Na dzień',n(f.liters_day,1)+' l'])}${card('Średnia cena',F,'Cena za litr',n(f.price,2),'zł',['Najniższa',n(f.price_min,2)],['Najwyższa',n(f.price_max,2)])}${card('Spalanie',F,'Średnie',n(f.consumption,1),'l/100km',['Najniższe',n(f.cons_min,1)],['Najwyższe',n(f.cons_max,1)])}</div>
   <div class="card" style="--c:${F}"><h3>Rutyna tankowania</h3><div class="row"><div><small>Między tankowaniami</small><br>${n(f.km_between,0)} km</div><div><small>Częstotliwość</small><br>${n(f.days_between,0)} dni</div></div><div class="row"><div><small>Szacowany zasięg</small><br>${n(f.range,0)} km</div><div><small>Prognoza miesięczna</small><br>${n(f.month_forecast)} zł</div></div><div class="row"><div><small>${f.full} z ${f.count} tankowań do pełna</small></div></div></div>`+fuelCharts();
 }
 
 function form(kind){
   const e=editing||{date:now(),full:1,fuel:D.settings.fuel,note:kind==='fuel'?D.settings.station:''};
   const v=x=>x==null?'':esc(x);
-  const price=e.price?e.price.toFixed(3):(D.entries.find(x=>x.kind==='fuel')?.price?.toFixed(3)||'');
+  const price=e.price?e.price.toFixed(2):(D.entries.find(x=>x.kind==='fuel')?.price?.toFixed(2)||'');
   return `<form id="f" class="card"><h3>${editing?'Edytuj':'Nowe'} ${kind==='fuel'?'tankowanie':'wydatek'}</h3>
   <label>Data i godzina<input type="datetime-local" name="date" required value="${v(e.date)}"></label>
   <label>Licznik (km)${D.odometer?' · ostatni '+D.odometer:''}<input name="odometer" inputmode="numeric" value="${v(e.odometer)}"><small id="fromcar"></small></label>
   ${kind==='fuel'?`<label>Paliwo<select name="fuel">${['LPG','Benzyna 95','Benzyna 98','Diesel'].map(x=>`<option ${x===e.fuel?'selected':''}>${x}</option>`).join('')}</select></label>
-  <div class="three"><label>Cena / l<input name="price" inputmode="decimal" value="${price}"></label><label>Koszt<input name="total" inputmode="decimal" value="${v(e.total)}"></label><label>Litry<input name="liters" inputmode="decimal" value="${v(e.liters)}"></label></div>
+  <div class="three"><label>Cena / l<input name="price" inputmode="decimal" value="${price}"></label><label>Koszt<input name="total" inputmode="decimal" value="${v(e.total)}"></label><label>Litry<input name="liters" inputmode="decimal" value="${e.liters?+e.liters.toFixed(2):''}"></label></div>
   <label><input type="checkbox" name="full" ${e.full?'checked':''}>Tankowanie do pełna</label><label>Stacja<input name="note" value="${v(e.note)}"></label><label><input type="checkbox" name="missed" ${e.missed?'checked':''}>Pominąłem poprzednie tankowanie</label>`
   :`<label>Koszt (zł)<input name="total" inputmode="decimal" value="${v(e.total)}"></label><label>Opis<input name="note" value="${v(e.note)}"></label>`}
   <div class="err" id="err"></div><button class="btn">Zapisz</button>${editing?'<button type="button" class="btn ghost" id="del">Usuń wpis</button>':''}</form>`;
@@ -179,7 +181,7 @@ function render(){
     const num=x=>parseFloat(String(x).replace(',','.'));
     if(view==='fuel') f.addEventListener('input',ev=>{
       const t=ev.target.name,p=num(f.price.value),c=num(f.total.value),l=num(f.liters.value);
-      if(t==='total'&&p>0&&c>0) f.liters.value=(c/p).toFixed(3);
+      if(t==='total'&&p>0&&c>0) f.liters.value=(c/p).toFixed(2);
       if(t==='liters'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
       if(t==='price'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
     });
