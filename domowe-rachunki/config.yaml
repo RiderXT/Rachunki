@@ -1,0 +1,38 @@
+name: Rachunki domowe
+version: "2026-12-07.1"
+slug: rachunki
+description: Faktury za prąd, gaz, wodę i paliwo, statystyki i oszczędzanie
+url: https://github.com/RiderXT/Rachunki
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_title: Rachunki
+panel_icon: mdi:receipt-text
+map:
+  - type: share
+    read_only: false
+options:
+  pdf_dir: /share/rachunki
+schema:
+  pdf_dir: str
+  imap_host: str?
+  imap_user: str?
+  imap_password: password?
+  imap_folder: str?
+  water_sender: str?
+  water_link_regex: str?
+  water_download_text: str?
+  water_since_days: int?
+  sync_interval_hours: int?
+  pgnig_login: str?
+  pgnig_password: password?
+  pgnig_interval_hours: int?
+  enea_sender: str?
+  enea_folder: str?
+  fuel_sender: str?
+  fuel_folder: str?
+  fuel_since_days: int?
