@@ -7,10 +7,10 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from app import checklist, db, fuel_manual, invoices, stats, subscriptions
+from app import checklist, db, fuel_manual, home, invoices, stats, subscriptions
 from app.version import VERSION
 
-st.set_page_config(page_title="Rachunki domowe", layout="wide")
+st.set_page_config(page_title="Rachunki domowe", layout="wide", initial_sidebar_state="collapsed")
 PDF_DIR = Path(os.environ.get("PDF_DIR", "/pdf")).resolve()
 
 # Opcjonalne hasło do panelu (APP_PASSWORD w .env); faktury zawierają dane osobowe.
@@ -125,6 +125,7 @@ if not bills.empty:
 
 SECTIONS = {
     "Start": [],
+    "Płatności": [],
     "Dodaj": ["Wgraj PDF", "Tankowanie", "Faktura ręcznie"],
     "Statystyki": ["Podsumowanie", "Prąd", "Gaz", "Woda", "Paliwo"],
     "Ustawienia": ["Subskrypcje", "Koszty roczne", "Faktury PDF", "Lista faktur", "Import CSV"],
@@ -132,6 +133,9 @@ SECTIONS = {
 section = st.segmented_control("Sekcja", list(SECTIONS), default="Start", key="section",
                                label_visibility="collapsed") or "Start"
 page = section
+if section == "Start":
+    home.render(bills, sav, subs_all, subs, suggested + sub_sum["monthly"] + per_sum["monthly"], suggested,
+                (fuel_now or {}).get("avg_month"))
 if SECTIONS[section]:
     page = st.segmented_control("Widok", SECTIONS[section], default=SECTIONS[section][0], key=f"page_{section}",
                                 label_visibility="collapsed") or SECTIONS[section][0]
@@ -667,15 +671,7 @@ if page == "Koszty roczne":
             if not errors:
                 st.rerun()
 
-if page == "Start":
-    s1, s2 = st.columns(2)
-    s1.metric("Odkładaj miesięcznie (media)", fmt(suggested))
-    s2.metric("Stałe wydatki / miesiąc", fmt2(suggested + sub_sum["monthly"] + per_sum["monthly"]),
-              help="Media + subskrypcje + koszty roczne.")
-    if not bills.empty:
-        no_pdf = bills[bills["pdf_path"].isna() & bills["source"].fillna("").str.startswith("mail-")]
-        if not no_pdf.empty:
-            st.warning(f"Czeka na PDF: {', '.join(map(str, no_pdf['invoice_no']))}. Wgraj w „Dodaj → Wgraj PDF”.")
+if page == "Płatności":
     st.write("Wszystkie koszty miesiąca w jednym miejscu: faktury za media (a gdy faktury jeszcze nie ma, szacunek ze średniej), "
              "subskrypcje, koszty okresowe i własne pozycje. Zaznacz „Zapłacone” po opłaceniu i zapisz.")
     cur_m = pd.Period(pd.Timestamp.today(), "M")
