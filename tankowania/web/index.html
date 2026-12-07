@@ -38,6 +38,14 @@ input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:8
 .small{padding:8px 14px;border-radius:20px;border:1px solid var(--main);background:none;color:var(--text);margin:8px 8px 0 0}
 .card.due{border-left:4px solid var(--spend)}.card.soon{border-left:4px solid var(--fuel)}.card.ok{border-left:4px solid var(--good)}
 svg{width:100%;height:auto;display:block}svg text{fill:var(--muted);font-size:11px}
+.card.next{border-left:5px solid var(--fuel);font-size:17px}
+.next .head{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:18px}
+.next .pump{width:40px;height:40px;border-radius:50%;background:var(--fuel);display:flex;align-items:center;justify-content:center;flex:none}
+.next svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.next .pump svg{width:22px;height:22px;color:#fff}
+.next .left{display:flex;align-items:center;gap:7px;margin-top:8px}
+.next .left svg{width:19px;height:19px;flex:none}
+.next .good{color:#8fce8f}.next .warn{color:#ffe27a}.next .bad{color:var(--spend)}
 </style></head><body>
 <header><div class="wrap"><b id="car"></b><small id="odo"></small></div></header>
 <main class="wrap" id="main"></main>
@@ -52,10 +60,21 @@ const monthName=k=>new Date(k+'-01').toLocaleDateString('pl-PL',{month:'long',ye
 const now=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 const card=(title,color,label,value,unit,a,b)=>`<div class="card" style="--c:${color}"><h3>${title}</h3><small>${label}</small><div class="big">${value} <span>${unit}</span></div>${a?`<div class="row"><div><small>${a[0]}</small><br>${a[1]}</div>${b?`<div><small>${b[0]}</small><br>${b[1]}</div>`:''}</div>`:''}</div>`;
 
+function nextCard(){
+  const km=D.next.odometer-D.current_odometer;
+  const today=new Date();today.setHours(0,0,0,0);
+  const days=Math.round((new Date(D.next.date+'T00:00')-today)/864e5);
+  const kmText=km>0?`Za ${km} km`:`${-km} km po terminie`;
+  const dayText=days>1?`Za ${days} dni`:days===1?'Jutro':days===0?'Dzisiaj':days===-1?'Wczoraj':`${-days} dni temu`;
+  return `<div class="card next"><div class="head"><span class="pump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M3 21h12M6 9h6M14 11h2a1 1 0 0 1 1 1v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg></span><b>Następne tankowanie</b></div>
+  <div>${D.next.odometer} km · ${day(D.next.date)}</div>
+  <div class="left"><svg viewBox="0 0 24 24" aria-hidden="true" class="${km>0?'good':'bad'}"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M2 6l4-3M22 6l-4-3"/></svg><b class="${km>0?'good':'bad'}">${kmText}</b> · <span class="${days<0?'bad':'warn'}">${dayText}</span></div></div>`;
+}
+
 function history(){
   if(!D.entries.length) return '<div class="card">Brak wpisów. Dodaj pierwsze tankowanie przyciskiem +.</div>';
   let h='';
-  if(D.next) h+=`<div class="card" style="--c:var(--fuel)"><h3>Następne tankowanie</h3>ok. ${D.next.odometer} km · ${day(D.next.date)}</div>`;
+  if(D.next) h+=nextCard();
   D.months.forEach((m,i)=>{
     const prev=D.months[i+1];
     let diff='';
