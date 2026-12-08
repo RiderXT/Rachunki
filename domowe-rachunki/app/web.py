@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, unquote
 
 import pandas as pd
 
-from app import checklist, db, fuel, pages, stats, subscriptions
+from app import accounts, checklist, db, fuel, meter, pages, stats, subscriptions
 from app.version import VERSION
 
 STATIC = Path(__file__).parent / "static"
@@ -16,7 +16,7 @@ FILES = {"": ("index.html", "text/html"), "pages.js": ("pages.js", "text/javascr
 GETS = {"start": lambda q: start_view(), "month": lambda q: month_view(q["m"]),
         "stats": lambda q: pages.stats_page(q.get("tab", ""), q.get("period", "")),
         "bills": lambda q: pages.bills_page(), "bill": lambda q: pages.bill_page(q["id"]),
-        "add": lambda q: pages.add_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
+        "add": lambda q: pages.add_page(), "account": lambda q: pages.account_page(q["id"]), "meter": lambda q: pages.meter_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
         "periodic": lambda q: pages.periodic_page(), "settings": lambda q: pages.settings_page()}
 
 
@@ -52,18 +52,33 @@ def items(rows, bills):
     return out
 
 
+def with_meter(month, bills, estimates):
+    """W bieżącym miesiącu szacunek prądu bierzemy z licznika w domu, jeśli się da."""
+    if month != pd.Period(pd.Timestamp.today(), "M") or bills.empty:
+        return estimates, None
+    now = meter.estimate(bills).get("month")
+    if not now or now["cost"] is None:
+        return estimates, None
+    return {**estimates, "prad": round(now["cost"], 2)}, f"szacunek z licznika: ok. {now['kwh']:.0f} kWh"
+
+
 def month_view(month):
     bills, subs, estimates = context()
     month = pd.Period(month, "M")
+    estimates, from_meter = with_meter(month, bills, estimates)
     rows = checklist.build(month, bills, subs, estimates)
-    return {"month": str(month), "items": items(rows, bills), "totals": checklist.totals(rows)}
+    out = items(rows, bills)
+    for i in out:
+        if i["key"] == "est:prad" and from_meter:
+            i["info"] = from_meter
+    return {"month": str(month), "items": out, "totals": checklist.totals(rows)}
 
 
 def start_view():
     bills, subs_all, estimates = context()
     today = pd.Timestamp.today()
     month = pd.Period(today, "M")
-    totals = checklist.totals(checklist.build(month, bills, subs_all, estimates))
+    totals = checklist.totals(checklist.build(month, bills, subs_all, with_meter(month, bills, estimates)[0]))
     overdue = checklist.unpaid_previous(month, bills, subs_all, estimates, start=checklist.tracking_start())
 
     subs = subs_all[subs_all["category"] == "sub"]
@@ -74,15 +89,14 @@ def start_view():
 
     balances, waiting, partial = [], [], 0
     if not bills.empty:
-        for utility, owner in (("prad", "Enea"), ("gaz", "PGNiG")):
-            hist = stats.balance_history(bills, utility)
-            if not hist.empty:
-                last = hist.iloc[-1]
-                balances.append({"type": utility, "name": owner, "value": float(last["balance"]),
-                                 "date": last["date"].date().isoformat() if pd.notna(last["date"]) else None})
         mail = bills[bills["pdf_path"].isna() & bills["source"].fillna("").str.startswith("mail-")]
         waiting = [str(x) for x in mail["invoice_no"]]
         partial = int((bills["status"] == "partial").sum())
+
+    for utility, owner in accounts.NAMES.items():
+        state = accounts.state(bills, utility) if not bills.empty else None
+        balances.append({"type": utility, "name": owner, "value": state and state["balance"],
+                         "paid": state and state["paid"], "date": state and state["invoice_date"]})
 
     upcoming = [{"type": "sub", "name": r.name, "amount": float(r.amount), "date": r.date.date().isoformat(),
                  "days": (r.date - today.normalize()).days}

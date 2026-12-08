@@ -78,6 +78,17 @@ CREATE TABLE IF NOT EXISTS fuel_history (     -- poglądowa historia paliwa z Dr
   amount REAL NOT NULL,
   PRIMARY KEY (vehicle, date, kind)
 );
+CREATE TABLE IF NOT EXISTS deposits (         -- wpłaty na konto u dostawcy prądu lub gazu
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  utility TEXT NOT NULL,
+  date TEXT NOT NULL,
+  amount REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS readings (         -- odczyty licznika zewnętrznego (kalibracja sensora)
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL UNIQUE,
+  kwh REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS processed_mail (
   message_id TEXT PRIMARY KEY,
   processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP

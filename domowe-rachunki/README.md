@@ -88,6 +88,15 @@ na dysk. Potem przeciągnij je do Faktury → Dodaj.
 Skrypt jest napisany na podstawie elementów strony faktur (`data-action="download-document-api"`), ale nie
 był testowany na prawdziwej stronie. Jeśli coś nie zadziała, komunikat w konsoli powie, co zwrócił serwer.
 
+## Konta u dostawców i licznik prądu
+
+Dotknij konta na ekranie Start, żeby dodać wpłatę albo ustawić wpłatę comiesięczną. Stan = saldo z ostatniej
+faktury + wpłaty po jej wystawieniu - późniejsze faktury bez salda.
+
+**Więcej → Licznik prądu**: aplikacja czyta statystyki długoterminowe sensora z Home Assistant i wylicza korektę
+względem licznika Enei z okresów faktur oraz ze spisanych odczytów. Z tego liczy zużycie i koszt od ostatniej
+faktury i prognozę bieżącego miesiąca.
+
 ## Paliwo
 
 Rachunki same nie pobierają faktur za paliwo. Bieżące dane i średni miesięczny wydatek pochodzą z aplikacji

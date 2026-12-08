@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from app import checklist, db, fuel, invoices, stats, subscriptions
+from app import accounts, checklist, db, fuel, invoices, meter, stats, subscriptions
 
 MONTHS = "sty lut mar kwi maj cze lip sie wrz paź lis gru".split()
 COLORS = {"prad": "#2a78d6", "gaz": "#eb6834", "woda": "#1baf7a", "paliwo": "#d99413"}
@@ -179,6 +179,115 @@ def usage_blocks(daily, done, months, unit, price, price_title):
     return out
 
 
+def meter_blocks(e):
+    """Kafle z szacunkiem prądu z licznika w domu."""
+    if e.get("error"):
+        return [note(e["error"])]
+    out = []
+    since, month = e.get("since"), e.get("month")
+    items = []
+    if since:
+        items += [("Od ostatniej faktury", num(since["kwh"], 0, "kWh"), f"od {since['date']}"),
+                  ("Koszt od faktury", money(since["cost"]), "szacunek")]
+    if month:
+        items += [("Ten miesiąc", num(month["used"], 0, "kWh"), "dotąd"),
+                  ("Prognoza miesiąca", money(month["cost"]), num(month["kwh"], 0, "kWh"))]
+    if items:
+        out.append(tiles(*items))
+    if e["price"] is None:
+        out.append(note("Kwot nie da się policzyć: żadna faktura Enei nie ma zużycia w kWh. Wgraj fakturę z PDF."))
+    out.append(note(f"Z licznika w domu, korekta ×{num(e['factor'], 3)}." if e["calibrated"] else
+                    "Z licznika w domu, jeszcze bez kalibracji. Dodaj odczyty w Więcej → Licznik prądu."))
+    return out
+
+
+def account_page(utility):
+    if utility not in accounts.NAMES:
+        raise ValueError("Nie ma takiego konta.")
+    bills, _ = load()
+    state = accounts.state(bills, utility) if not bills.empty else None
+    history = accounts.deposits(utility)
+    rule = accounts.rule(utility)
+    blocks = []
+    if state:
+        value = state["balance"]
+        rows = [[f"Z faktury z {state['invoice_date']}", money(state["invoice_balance"], 2)],
+                ["Wpłaty po tej fakturze", money(state["paid"], 2)]]
+        if state["charged"]:
+            rows.append(["Późniejsze faktury", money(-state["charged"], 2)])
+        blocks.append(table("Skąd ta kwota", ["", "zł"], rows + [["Stan teraz", money(value, 2)]]))
+        if utility == "prad":
+            e = meter.estimate(bills)
+            blocks += meter_blocks(e)
+            since = e.get("since")
+            if since and since["cost"] is not None:
+                left = value - since["cost"]
+                blocks.append(tiles(("Po zużyciu od faktury", money(abs(left)),
+                                     "zostanie nadpłaty" if left >= 0 else "trzeba będzie dopłacić")))
+    else:
+        blocks.append(note("Żadna faktura nie ma jeszcze salda. Pojawi się po wgraniu faktury rozliczeniowej z PDF."))
+    since = (date.fromisoformat(state["invoice_date"]) + pd.Timedelta(days=1)).isoformat() if state else None
+    return {"utility": utility, "name": accounts.NAMES[utility], "state": state, "blocks": blocks,
+            "deposits": history[:24], "today": date.today().isoformat(),
+            "last_amount": history[0]["amount"] if history else None,
+            "rule": rule or {"amount": None, "day": 10, "from": since or date.today().isoformat()}}
+
+
+def deposit_add(body):
+    accounts.add(body.get("utility"), day(body.get("date"), "Data", True), number(body.get("amount"), "Kwota", True))
+    return "Dodano wpłatę."
+
+
+def deposit_delete(body):
+    accounts.delete(int(body["id"]))
+    return "Usunięto wpłatę."
+
+
+def deposit_rule(body):
+    accounts.set_rule(body.get("utility"), number(body.get("amount"), "Kwota"),
+                      int(number(body.get("day"), "Dzień") or 0), day(body.get("from"), "Od dnia"))
+    return "Zapisano wpłatę comiesięczną."
+
+
+def meter_page():
+    bills, _ = load()
+    data, error = meter.series()
+    blocks = []
+    if error:
+        blocks.append(note(error))
+    else:
+        e = meter.estimate(bills)
+        blocks += meter_blocks(e)
+        blocks.append(note(f"Dane sensora w Home Assistant: {e['first']} – {e['last']}."))
+        if e["samples"]:
+            blocks.append(table("Porównania", ["Okres", "Enea kWh", "Dom kWh", "Korekta"],
+                                [[s["label"], num(s["official"]), num(s["sensor"]),
+                                  num(s["ratio"], 3) + ("" if s["used"] else " (pominięte)")] for s in e["samples"]]))
+        else:
+            blocks.append(note("Nie ma jeszcze okresu do porównania: potrzebna faktura, której cały okres obejmują dane "
+                               "sensora, albo dwa odczyty licznika zewnętrznego."))
+    return {"blocks": blocks, "readings": meter.readings()[::-1], "sensor": meter.sensor(),
+            "today": date.today().isoformat()}
+
+
+def reading_add(body):
+    meter.add_reading(day(body.get("date"), "Data", True), number(body.get("kwh"), "Stan licznika", True))
+    return "Dodano odczyt."
+
+
+def reading_delete(body):
+    meter.delete_reading(int(body["id"]))
+    return "Usunięto odczyt."
+
+
+def meter_sensor(body):
+    entity = str(body.get("sensor") or "").strip()
+    if not re.fullmatch(r"sensor\.[a-z0-9_]+", entity):
+        raise ValueError("Podaj nazwę encji, np. sensor.licznik_energy.")
+    db.set_setting("power_sensor", entity)
+    return "Zapisano sensor."
+
+
 def stats_utility(bills, sav, utility, period):
     """Prąd, gaz albo woda: konto u dostawcy, zużycie i koszty, struktura rachunku, ceny i prognoza."""
     out = []
@@ -187,11 +296,14 @@ def stats_utility(bills, sav, utility, period):
     if utility != "woda":
         hist = stats.balance_history(bills, utility)
         if not hist.empty:
-            last = hist.iloc[-1]
+            state = accounts.state(bills, utility)
             monthly = float(sav.loc[sav["utility"] == utility, "per_month"].iloc[0])
-            cover = num(last["balance"] / monthly, 1, "mies.") if last["balance"] > 0 and monthly > 0 else "–"
-            out.append(tiles(("Nadpłata" if last["balance"] >= 0 else "Zaległość", money(abs(last["balance"]), 2),
-                              f"stan z {iso(last['date'])}"), ("Wystarczy na", cover)))
+            value = state["balance"]
+            cover = num(value / monthly, 1, "mies.") if value > 0 and monthly > 0 else "–"
+            out.append(tiles(("Nadpłata" if value >= 0 else "Zaległość", money(abs(value), 2), "z wpłatami"),
+                             ("Wystarczy na", cover)))
+            if utility == "prad":
+                out += meter_blocks(meter.estimate(bills))
             if len(hist) > 1:
                 out.append(chart("lines", "Stan konta u dostawcy", hist.set_index("date")[["balance"]],
                                  {"balance": "zł"}))
@@ -534,6 +646,8 @@ def settings_save(body):
     return "Zapisano ustawienia."
 
 
-ACTIONS = {"history-delete": history_delete, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
+ACTIONS = {"deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
+           "reading-add": reading_add, "reading-delete": reading_delete, "meter-sensor": meter_sensor,
+           "history-delete": history_delete, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
            "sub-save": sub_save, "sub-delete": sub_delete, "periodic-settings": periodic_settings,
            "settings": settings_save}

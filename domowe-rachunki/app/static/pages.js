@@ -1,10 +1,10 @@
 // Ekrany Faktury, Statystyki i Więcej.
 const MEDIA={prad:'Prąd',gaz:'Gaz',woda:'Woda'},NAMES={...MEDIA,paliwo:'Paliwo'};
-const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',settings:'Ustawienia'};
+const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',meter:'Licznik prądu',settings:'Ustawienia'};
 let page={name:'bills'}, data=null, msg=null, charts=[];
 const ui={filter:'',year:'',limit:40,tab:'',period:'',addTab:'pdf',hint:'prad',result:null,busy:false,edit:null};
 
-const pageTitle=()=>TITLES[page.name];
+const pageTitle=()=>page.name==='account'&&data?'Konto '+data.name:TITLES[page.name];
 const option=(v,label,sel)=>`<option value="${esc(v)}"${String(v)===String(sel??'')?' selected':''}>${esc(label)}</option>`;
 const select=(label,name,opts,sel,extra='')=>`<label>${label}<select name="${name}" ${extra}>${opts.map(o=>option(o[0],o[1],sel)).join('')}</select></label>`;
 const field=(label,name,value,type='text',extra='')=>`<label>${label}<input name="${name}" type="${type==='num'?'text':type}" ${type==='num'?'inputmode="decimal"':''} value="${esc(value??'')}" ${extra}></label>`;
@@ -18,12 +18,13 @@ function openTab(v){open_(v==='bills'?'bills':v==='stats'?'stats':'more')}
 function open_(name,extra={}){
   if(name==='partial'){ui.filter='partial';ui.year='';name='bills'}
   page={name,...extra};data=null;msg=null;ui.edit=null;ui.result=null;
-  view=['bills','bill','add'].includes(name)?'bills':name==='stats'?'stats':'more';
+  view=['bills','bill','add'].includes(name)?'bills':name==='stats'?'stats':name==='account'?'account':'more';
   render();scrollTo(0,0);loadPage();
 }
 function url(){
   const p=page.name;
   if(p==='stats') return `api/stats?tab=${ui.tab}&period=${encodeURIComponent(ui.period)}`;
+  if(p==='account') return 'api/account?id='+page.id;
   if(p==='bill') return 'api/bill?id='+page.id;
   if(p==='more') return 'api/start';
   return 'api/'+p;
@@ -126,7 +127,7 @@ function statsView(){
 
 // ---------- więcej ----------
 function moreView(){
-  return `<div class="card">${menu('subs','sub','Subskrypcje','Spotify, telefon, internet')}${menu('periodic','per','Koszty roczne','OC, przeglądy, ubezpieczenia')}${menu('import','man','Import i przeliczanie','historia paliwa, CSV, odczyt PDF')}${menu('settings','home','Ustawienia','zaległości, skarbonka')}</div>
+  return `<div class="card">${menu('subs','sub','Subskrypcje','Spotify, telefon, internet')}${menu('periodic','per','Koszty roczne','OC, przeglądy, ubezpieczenia')}${menu('import','man','Import i przeliczanie','historia paliwa, CSV, odczyt PDF')}${menu('meter','prad','Licznik prądu','sensor z HA, odczyty, kalibracja')}${menu('settings','home','Ustawienia','zaległości, skarbonka')}</div>
   <small>Wersja ${esc(data.version)}</small>`;
 }
 function subForm(category,item){
@@ -160,18 +161,40 @@ function settingsView(){
     field(`Skarbonka: wpłata miesięczna (puste = ${data.piggy_default} zł)`,'piggy_amount',data.piggy_amount,'num')+field('Skarbonka: liczona od','piggy_from',data.piggy_from,'date'));
 }
 
+function accountView(){
+  const s=data.state;
+  let h=`<button class="btn ghost" data-v="start">‹ Start</button>`;
+  if(s) h+=`<div class="card ${s.balance>=0?'done':'alert'}"><h3>${s.balance>=0?'Nadpłata':'Zaległość'}</h3><div class="big">${exact(Math.abs(s.balance))}</div></div>`;
+  h+=form('deposit-add','Nowa wpłata',`<input type="hidden" name="utility" value="${data.utility}">`+field('Kwota (zł)','amount',data.last_amount,'num','required')+field('Data','date',data.today,'date','required'),'Dodaj wpłatę');
+  h+=data.blocks.map(block).join('');
+  h+=form('deposit-rule','Wpłacam co miesiąc',`<input type="hidden" name="utility" value="${data.utility}">`+field('Kwota (zł), puste = wyłączone','amount',data.rule.amount,'num')+field('Dzień miesiąca','day',data.rule.day,'num')+field('Licz od dnia','from',data.rule.from,'date')+'<p class="muted" style="margin-bottom:10px">Takie wpłaty doliczają się same, nie dodawaj ich drugi raz ręcznie.</p>');
+  if(data.deposits.length) h+=`<div class="card"><h3>Wpłaty</h3>${data.deposits.map(d=>`<div class="row"><div class="mid">${day(d.date)} ${d.date.slice(0,4)}<br><small>${d.id?'dodana ręcznie':'co miesiąc'}</small></div><div class="end">${exact(d.amount)}</div>${d.id?`<button class="tick" data-deldep="${d.id}" aria-label="Usuń" style="color:var(--bad);background:none">✕</button>`:'<span style="width:30px"></span>'}</div>`).join('')}</div>`;
+  return h;
+}
+function meterView(){
+  let h=back('more','Więcej')+data.blocks.map(block).join('');
+  h+=form('reading-add','Odczyt licznika zewnętrznego',field('Data odczytu','date',data.today,'date','required')+field('Stan licznika (kWh)','kwh','','num','required')+'<p class="muted" style="margin-bottom:10px">Z faktury albo spisany z licznika. Potrzebne są co najmniej dwa, najlepiej w odstępie kilku tygodni.</p>','Dodaj odczyt');
+  if(data.readings.length) h+=`<div class="card"><h3>Odczyty</h3>${data.readings.map(r=>`<div class="row"><div class="mid">${day(r.date)} ${r.date.slice(0,4)}</div><div class="end">${r.kwh.toLocaleString('pl-PL')} kWh</div><button class="tick" data-delread="${r.id}" aria-label="Usuń" style="color:var(--bad);background:none">✕</button></div>`).join('')}</div>`;
+  return h+form('meter-sensor','Sensor w Home Assistant',field('Encja z całkowitym zużyciem','sensor',data.sensor,'text','required'));
+}
+
 function renderPage(){
   charts=[];
   if(!data){main.textContent='Wczytuję…';return}
   const p=page.name;
   const html=p==='bills'?billsView():p==='bill'?billView():p==='add'?addView():p==='stats'?statsView():p==='more'?moreView():
-    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():settingsView();
+    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='meter'?meterView():settingsView();
   main.innerHTML=`<div id="msg" class="${msg?.bad?'err':'ok'}">${esc(msg?.text||'')}</div>`+html;
 }
 
 // ---------- zdarzenia ----------
 function pageClick(b,d){
   if(d.open) open_(d.open);
+  else if(d.account) open_('account',{id:d.account});
+  else if(d.deldep||d.delread){
+    if(!d.sure){d.sure=1;b.textContent='?';return true}
+    post(d.deldep?'api/deposit-delete':'api/reading-delete',JSON.stringify({id:d.deldep||d.delread})).then(j=>{msg={text:j.message};loadPage()}).catch(e=>say(e.message,true));
+  }
   else if(d.bill) open_('bill',{id:+d.bill});
   else if('filter' in d){ui.filter=d.filter;ui.limit=40;render()}
   else if(d.more){ui.limit+=40;render()}
