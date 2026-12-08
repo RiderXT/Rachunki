@@ -133,20 +133,28 @@ def save(body):
     odometer = int(number(odometer, "licznik")) if kind == "fuel" or odometer else None
     liters = round(number(body.get("liters"), "litry"), 3) if kind == "fuel" else None
     note = str(body.get("note") or "")[:100]
-    activity = ""
+    activities = []
     if kind == "service":
-        activity = str(body.get("activity") or "").replace(" · ", " ").strip()[:60]
-        if not activity:
-            raise ValueError("Wybierz albo wpisz czynność serwisową.")
-        place = str(body.get("place") or "").strip()
-        note = (f"{activity} · {place}" if place else activity)[:100]
+        chosen = body.get("activities")
+        for name in chosen if isinstance(chosen, list) else []:
+            # przecinek i " · " rozdzielają czynności i miejsce w opisie wpisu
+            name = " ".join(str(name).replace(" · ", " ").replace(",", " ").split())[:60]
+            if name and name not in activities:
+                activities.append(name)
+        if not activities:
+            raise ValueError("Zaznacz albo dodaj czynność serwisową.")
+        place = str(body.get("place") or "").strip()[:60]
+        note = ", ".join(activities) + (f" · {place}" if place else "")
+        if len(note) > 500:
+            raise ValueError("Za dużo czynności w jednym wpisie.")
     missed = int(bool(body.get("missed"))) if kind == "fuel" else 0
     row = [kind, when, odometer, liters, total, str(body.get("fuel") or "")[:20] if kind == "fuel" else None,
            int(bool(body.get("full"))) if kind == "fuel" else None, note, missed]
-    if activity:
+    if activities:
         custom = load()[1]["services"]
-        if activity not in ACTIVITIES + custom:
-            store({"services": custom + [activity]})
+        new = [a for a in activities if a not in ACTIVITIES + custom]
+        if new:
+            store({"services": custom + new})
     with conn() as c:
         if kind == "fuel":
             # Między różnymi paliwami licznik może stać w miejscu (benzyna dolana bez jazdy);

@@ -56,6 +56,14 @@ nav button:not(.add){display:flex;flex-direction:column;align-items:center;gap:3
 nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dot.s{background:var(--main)}
 [hidden]{display:none!important}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.chip{display:inline-flex;align-items:center;margin:0;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.chip input{position:absolute;opacity:0;width:1px!important;height:1px!important;margin:0}
+.chip span{padding:8px 13px;color:var(--text);font-size:14px}
+.chip input:checked+span{background:var(--main);color:#fff}
+.chip input:focus-visible+span{text-decoration:underline}
+.chip button{background:none;border:0;border-left:1px solid var(--line);color:var(--muted);padding:8px 11px}
+.own{display:flex;gap:8px;align-items:center}.own input{flex:1;min-width:0}.own button{margin:3px 0 0}
 </style></head><body>
 <header><div class="wrap head-row"><span id="avatar"></span><div><b id="car"></b><small id="odo"></small></div></div></header>
 <main class="wrap" id="main"></main>
@@ -184,14 +192,25 @@ function suspicious(d,id){
   return '';
 }
 
+const chip=(name,on)=>`<label class="chip"><input type="checkbox" name="activities" value="${esc(name)}" ${on?'checked':''}><span>${esc(name)}</span>${D.settings.services.includes(name)?`<button type="button" data-unlist="${esc(name)}" aria-label="Usuń z listy">×</button>`:''}</label>`;
+
 function serviceFields(e,note){
-  const [activity,...place]=note.split(' · ');
-  const list=D.activities.includes(activity)||!activity?D.activities:[...D.activities,activity];
-  return `<label>Czynność serwisowa<select id="activity"><option value="">wybierz…</option>${list.map(a=>`<option ${a===activity?'selected':''}>${esc(a)}</option>`).join('')}<option value="+">+ Własna czynność…</option></select></label>
-  <label id="own" hidden>Nazwa własnej czynności<input id="ownname" maxlength="60"></label>
-  <button type="button" class="small" id="unlist" hidden>Usuń z listy</button>
-  <label>Koszt (zł)<input name="total" inputmode="decimal" value="${e.total==null?'':esc(e.total)}"></label>
+  const [names,...place]=note.split(' · ');
+  const chosen=names?names.split(', '):[];
+  const list=[...D.activities,...chosen.filter(a=>!D.activities.includes(a))];
+  return `<div class="muted">Czynności serwisowe (możesz zaznaczyć kilka)</div><div class="chips" id="chips">${list.map(a=>chip(a,chosen.includes(a))).join('')}</div>
+  <label>Własna czynność<div class="own"><input id="ownname" maxlength="60"><button type="button" class="small" id="addown">Dodaj</button></div></label>
+  <label>Koszt razem (zł)<input name="total" inputmode="decimal" value="${e.total==null?'':esc(e.total)}"></label>
   <label>Warsztat / miejsce<input name="place" value="${esc(place.join(' · '))}"></label>`;
+}
+
+// dopisuje wpisaną czynność do listy jako zaznaczoną
+function addOwn(){
+  const name=$('#ownname').value.replace(/,/g,' ').replace(/\s+/g,' ').trim();
+  if(!name) return;
+  const found=[...document.querySelectorAll('[name=activities]')].find(x=>x.value.toLowerCase()===name.toLowerCase());
+  if(found) found.checked=true;else $('#chips').insertAdjacentHTML('beforeend',chip(name,true));
+  $('#ownname').value='';
 }
 
 function form(kind){
@@ -229,7 +248,7 @@ async function post(url,body){
     const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const j=await r.json();
     if(!r.ok) throw new Error(j.error);
-    D=j;editing=null;view=url.endsWith('service-remove')?'service':url.includes('reminder')?'reminders':url.endsWith('settings')?'settings':'history';render();
+    D=j;editing=null;view=url.includes('reminder')?'reminders':url.endsWith('settings')?'settings':'history';render();
   }catch(e){($('#err')||$('#imp')||main).textContent=e.message||'Nie udało się zapisać.'}
 }
 
@@ -258,7 +277,7 @@ function render(){
       if(t==='liters'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
       if(t==='price'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
     });
-    f.onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(f));if(view==='service') d.activity=$('#activity').value==='+'?$('#ownname').value:$('#activity').value;
+    f.onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(f));if(view==='service'){addOwn();d.activities=new FormData(f).getAll('activities')}
       const warn=view==='fuel'?suspicious(d,editing?.id):'';
       if(warn&&f.dataset.ok!==warn){f.dataset.ok=warn;$('#err').textContent=warn;f.querySelector('.btn').textContent='Dane są poprawne, zapisz';return}
       post('api/save',{...d,kind:view,full:!!d.full,missed:!!d.missed,id:editing?.id})};
@@ -266,12 +285,18 @@ function render(){
       if(ev.target.name==='fuel'&&!editing) f.price.value=lastPrice(ev.target.value);
       if(f.dataset.ok){delete f.dataset.ok;$('#err').textContent='';f.querySelector('.btn').textContent='Zapisz'}
     });
-    const act=$('#activity');
-    if(act){
-      const custom=D.settings.services;
-      const sync=()=>{$('#own').hidden=act.value!=='+';$('#unlist').hidden=!custom.includes(act.value)};
-      act.onchange=sync;sync();
-      $('#unlist').onclick=()=>post('api/service-remove',{activity:act.value});
+    const chips=$('#chips');
+    if(chips){
+      $('#addown').onclick=addOwn;
+      $('#ownname').onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();addOwn()}};
+      chips.onclick=async ev=>{                       // usuwa z listy bez przerysowania formularza
+        const b=ev.target.closest('[data-unlist]');
+        if(!b) return;
+        ev.preventDefault();
+        if(!b.dataset.sure){b.dataset.sure=1;b.textContent='usunąć?';return}
+        const r=await fetch('api/service-remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({activity:b.dataset.unlist})});
+        if(r.ok){D=await r.json();b.closest('.chip').remove()}
+      };
     }
     const del=$('#del');
     if(del) del.onclick=()=>{if(del.dataset.sure) post('api/delete',{id:editing.id});else{del.dataset.sure=1;del.textContent='Kliknij ponownie, aby usunąć'}};
