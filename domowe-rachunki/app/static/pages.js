@@ -205,7 +205,7 @@ function loanView(){
   h+=`<form class="card" id="calc"><h3>Kalkulator nadpłat</h3>`+field('Nadpłata jednorazowa dziś (zł)','lump',data.lump,'num')+field('Albo co miesiąc łącznie z ratą (zł)','monthly',data.monthly,'num')+'<button class="btn">Policz</button></form>';
   h+=data.blocks.map(block).join('');
   h+=form('loan-payment-add','Zapisz wpłatę',`<input type="hidden" name="id" value="${data.id}">`+field('Data','date',data.today,'date','required')+field('Kwota (zł)','amount','','num','required')+
-    select('Rodzaj','type',[['term','Nadpłata: krótszy okres'],['installment','Nadpłata: niższa rata'],['rata','Rata (zamiast planowej)']],'term'));
+    select('Rodzaj','type',[['installment','Nadpłata: niższa rata'],['term','Nadpłata: krótszy okres'],['rata','Rata (zamiast planowej)']],data.effect));
   if(data.payments.length) h+=`<div class="card"><h3>Zapisane wpłaty</h3>`+data.payments.map(p=>`<div class="row"><div class="mid">${exact(p.amount)}<br><small>${day(p.date)} ${p.date.slice(0,4)} · ${esc(p.label)}${p.counted?'':' · w stanie z banku'}</small></div><button class="btn ghost" data-delpay="${p.id}" style="width:auto;margin:0">Usuń</button></div>`).join('')+'</div>';
   return h;
 }

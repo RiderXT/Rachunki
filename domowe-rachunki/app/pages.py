@@ -679,7 +679,7 @@ def loan_page(loan_id, lump="", monthly=""):
             blocks.append(table(f"Co miesiąc łącznie {money(monthly)}", ["", ""], [
                 ["Koniec", when(best["end"])], ["Szybciej o", months(best["months"])],
                 ["Oszczędzasz na odsetkach", money(best["saved"])]],
-                f"Nadpłata {money(calc['monthly']['extra'])} razem z każdą ratą, rata bez zmian."))
+                f"Płacisz co miesiąc tę samą kwotę. Jeśli bank po nadpłacie obniży ratę, nadpłacaj różnicę do tej kwoty."))
             label = {1: "co miesiąc", 3: "co 3 miesiące", 6: "co pół roku", 12: "raz w roku"}
             blocks.append(table("Te same pieniądze, inna częstotliwość", ["Nadpłata", "Oszczędność", "Koniec"],
                           [[label[n], money(r["saved"]), when(r["end"])] for n, r in every.items()],
@@ -693,7 +693,9 @@ def loan_page(loan_id, lump="", monthly=""):
                 for p in reversed(loan["payments"])]
     return {"id": loan["id"], "name": loan["name"], "balance": s["balance"], "capital": s["capital"],
             "interest": s["interest"], "payments": payments, "blocks": blocks, "today": date.today().isoformat(),
-            "lump": lump, "monthly": monthly}
+            "lump": lump, "monthly": monthly,
+            # podpowiedz skutek jak przy ostatniej nadpłacie; zwykle bank obniża ratę
+            "effect": next((p["effect"] for p in reversed(loan["payments"]) if p["effect"]), "installment")}
 
 
 def loan_payment_add(body):
