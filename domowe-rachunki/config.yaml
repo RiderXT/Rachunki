@@ -1,5 +1,5 @@
 name: Rachunki domowe
-version: "2026-12-08.2"
+version: "2026-12-08.3"
 slug: rachunki
 description: Faktury za prąd, gaz, wodę i paliwo, statystyki i oszczędzanie
 url: https://github.com/RiderXT/Rachunki
@@ -33,6 +33,3 @@ schema:
   pgnig_interval_hours: int?
   enea_sender: str?
   enea_folder: str?
-  fuel_sender: str?
-  fuel_folder: str?
-  fuel_since_days: int?

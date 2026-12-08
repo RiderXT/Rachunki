@@ -470,7 +470,7 @@ def main():
             process_mailbox()
         except Exception:  # noqa: BLE001
             log.exception("Błąd synchronizacji")
-        for var, module in (("ENEA_SENDER", "enea_mail"), ("FUEL_SENDER", "fuel_mail")):
+        for var, module in (("ENEA_SENDER", "enea_mail"),):
             if os.environ.get(var):
                 try:
                     import importlib

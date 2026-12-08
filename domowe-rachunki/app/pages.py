@@ -8,14 +8,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from app import checklist, db, fuel_manual, invoices, stats, subscriptions
+from app import checklist, db, fuel, invoices, stats, subscriptions
 
 MONTHS = "sty lut mar kwi maj cze lip sie wrz paź lis gru".split()
 COLORS = {"prad": "#2a78d6", "gaz": "#eb6834", "woda": "#1baf7a", "paliwo": "#d99413"}
 PALETTE = ["#4f7cff", "#eb6834", "#1baf7a", "#d99413", "#8b6fe8", "#c2568f", "#6b7688"]
-FUEL_PRESETS = {"Ostatni miesiąc": ("months", 1), "Ostatnie 2 miesiące": ("months", 2),
-                "Ostatnie 3 miesiące": ("months", 3), "Ostatnie 6 miesięcy": ("months", 6),
-                "Ostatnie 12 miesięcy": ("months", 12), "Ostatnie 30 dni": ("days", 30)}
 EDIT_COLS = ["provider", "utility", "invoice_no", "issue_date", "period_start", "period_end", "amount_gross",
              "consumption", "unit", "note"]
 
@@ -74,12 +71,6 @@ def load():
     return bills, sav
 
 
-def fuel_now(bills):
-    cfg = db.get_setting("fuel_period", stats.DEFAULT_FUEL_CFG)
-    start, end = stats.fuel_window(cfg)
-    return cfg, start, end, stats.fuel_stats(bills, start, end) if not bills.empty else None
-
-
 def media_month(sav):
     return float(sav[sav["utility"] != "paliwo"]["per_month"].sum()) if sav is not None else 0.0
 
@@ -130,16 +121,15 @@ def chart(kind, title, frame, names=None, colors=None, dec=0, note_=""):
 def stats_general(bills, sav):
     out = []
     media = media_month(sav)
-    _, _, _, fuel = fuel_now(bills)
-    fuel_avg = (fuel or {}).get("avg_month")
+    everything = fuel.combined(bills)
     out.append(tiles(("Media miesięcznie", money(media), "prąd, gaz, woda"),
-                     ("Paliwo miesięcznie", money(fuel_avg), ""),
+                     ("Paliwo miesięcznie", money(fuel.average()), "z Tankowań"),
                      ("Media w policzonych miesiącach", money(float(sav[sav["utility"] != "paliwo"]["last_sum"].sum()))),
                      ("Liczba faktur", str(len(bills)))))
-    monthly = stats.monthly_costs(bills)
+    monthly = stats.monthly_costs(everything)
     if not monthly.empty:
         out.append(chart("bars", "Koszty miesięczne", monthly.tail(12), stats.UTILITIES, COLORS))
-    yearly = stats.yearly_costs(bills)
+    yearly = stats.yearly_costs(everything)
     if not yearly.empty:
         out.append(table("Koszty roczne", ["Rok"] + [stats.UTILITIES[u] for u in yearly.columns],
                          [[str(y)] + [num(v) for v in r] for y, r in zip(yearly.index, yearly.values)],
@@ -264,67 +254,38 @@ def stats_utility(bills, sav, utility, period):
 
 
 def stats_fuel(bills):
-    fb = stats.fuel_bills(bills)
-    if fb.empty:
-        return {"blocks": [note("Brak tankowań. Dodaj je w zakładce Faktury → Dodaj → Tankowanie.")]}
-    cfg, start, end, now = fuel_now(bills)
-    years = sorted({int(y) for y in fb["issue_date"].dt.year}, reverse=True)
-    periods = [[k, k] for k in FUEL_PRESETS] + [[f"Rok {y}", f"Rok {y}"] for y in years] + [["since", "Od wybranej daty"]]
-    label = stats.fuel_window_label(cfg)
-    res = {"periods": periods, "period": "since" if cfg.get("mode") == "since" else label,
-           "since": cfg.get("since"), "fuel": True, "blocks": []}
-    out = res["blocks"]
-    if not now or now["avg_month"] is None:
-        out.append(note("W wybranym okresie nie ma danych."))
-        return res
-    out.append(tiles(("Koszt paliwa", money(now["cost"], 2)), ("Średnio miesięcznie", money(now["avg_month"], 2)),
-                     ("Tankowań", str(now["refuels"])), ("Średnio za tankowanie", money(now["avg_refuel"], 2))))
-    if now["liters"]:
-        out.append(tiles(("Litry", num(now["liters"], 0, "l")), ("Cena za litr", money(now["price_per_l"], 2))))
-    with db.conn() as c:
-        kinds = stats.fuel_by_kind_in(c, bills, now)
-    if not kinds.empty:
-        out.append(table("Wg rodzaju paliwa", ["Paliwo", "Litry", "Koszt"],
-                         [[stats.FUEL_KINDS.get(k, k), num(r.liters, 1), money(r.cost, 2)] for k, r in kinds.iterrows()]))
-    prev = stats.fuel_stats_prev_year(bills, start, end)
-    if prev and prev["days"]:
-        chg = lambda a, b: f"{(a / b - 1) * 100:+.0f}%" if b else "–"  # noqa: E731
-        out.append(table("Rok do roku", ["", "Teraz", "Rok wcześniej", "Zmiana"], [
-            ["Miesięcznie", money(now["avg_month"]), money(prev["avg_month"]), chg(now["avg_month"], prev["avg_month"])],
-            ["Tankowań", str(now["refuels"]), str(prev["refuels"]), chg(now["refuels"], prev["refuels"])],
-            ["Litry", num(now["liters"]), num(prev["liters"]), chg(now["liters"], prev["liters"])]]))
-    monthly = stats.fuel_monthly_in(now)
-    out.append(chart("bars", "Koszt miesięczny", monthly[["cost"]], {"cost": "Paliwo"}, {"cost": COLORS["paliwo"]},
-                     note_="Pierwszy i ostatni miesiąc mogą być niepełne."))
-    shown = now["bills"].sort_values("issue_date", ascending=False)
-    out.append(table("Tankowania w okresie", ["Data", "Litry", "Kwota"],
-                     [[f"{iso(r.issue_date)} {text(r.note)}", num(r.consumption, 1) if r.consumption > 0 else "–",
-                       money(r.amount_gross, 2)] for r in shown.itertuples()]))
-    return res
+    """Poglądowo: ile idzie na paliwo teraz i szło w poprzednich latach. Szczegóły są w Tankowaniach."""
+    everything = fuel.combined(bills)
+    years = fuel.by_year(everything)
+    out = []
+    if fuel.tankowania() is None:
+        out.append(note("Nie widzę danych z aplikacji Tankowania. Uruchom ją albo zaktualizuj, a potem wróć tutaj."))
+    if not years:
+        out.append(note("Brak danych o paliwie. Historię z Drivvo zaimportujesz w Więcej → Import."))
+        return {"blocks": out}
+    this_year = next((y["cost"] for y in years if y["year"] == date.today().year), 0.0)
+    out.append(tiles(("Średnio miesięcznie", money(fuel.average()), "z Tankowań"),
+                     (f"W {date.today().year} roku", money(this_year))))
+    out.append(table("Wydatki na paliwo wg lat", ["Rok", "Koszt", "Litry", "Na miesiąc"],
+                     [[f"{y['year']} ({y['months']} mies.)", money(y["cost"]), num(y["liters"]), money(y["avg"])]
+                      for y in years], "Liczone z miesięcy, w których były zakupy. Litry tylko tam, gdzie je zapisano."))
+    chronological = pd.DataFrame({"cost": [y["cost"] for y in years[::-1]]}, index=[str(y["year"]) for y in years[::-1]])
+    out.append(chart("bars", "Rok do roku", chronological, {"cost": "Paliwo"}, {"cost": COLORS["paliwo"]}))
+    monthly = stats.monthly_costs(everything[everything["utility"] == "paliwo"])
+    out.append(chart("bars", "Ostatnie miesiące z zakupami", monthly[["paliwo"]].tail(12), {"paliwo": "Paliwo"},
+                     {"paliwo": COLORS["paliwo"]}))
+    return {"blocks": out}
 
 
 def stats_page(tab, period):
     bills, sav = load()
-    if bills.empty:
-        return {"blocks": [note("Brak danych. Dodaj pierwszą fakturę albo zaimportuj CSV.")]}
     if tab == "fuel":
         return stats_fuel(bills)
+    if bills.empty:
+        return {"blocks": [note("Brak danych. Dodaj pierwszą fakturę albo zaimportuj CSV.")]}
     if tab in ("prad", "gaz", "woda"):
         return stats_utility(bills, sav, tab, period)
     return {"blocks": stats_general(bills, sav)}
-
-
-def set_fuel_period(body):
-    value = body["period"]
-    if value in FUEL_PRESETS:
-        mode, n = FUEL_PRESETS[value]
-        cfg = {"mode": mode, "n": n}
-    elif value == "since":
-        cfg = {"mode": "since", "since": day(body.get("since"), "Od dnia")
-               or (date.today() - pd.Timedelta(days=30)).isoformat()}
-    else:
-        cfg = {"mode": "year", "year": int(value.split()[1])}
-    db.set_setting("fuel_period", cfg)
 
 
 # ---------- faktury ----------
@@ -354,7 +315,7 @@ def add_page():
     bills, _ = load()
     waiting = bills[bills["pdf_path"].isna() & bills["source"].fillna("").str.startswith("mail-")]
     return {"waiting": [f"{r.invoice_no} ({iso(r.issue_date) or 'bez daty'})" for r in waiting.itertuples()],
-            "fuel_kinds": stats.FUEL_KINDS, "last_kind": fuel_manual.last_kind(), "today": date.today().isoformat()}
+            "today": date.today().isoformat()}
 
 
 def bill_values(body):
@@ -380,12 +341,11 @@ def bill_save(body):
 
 def bill_add(body):
     v = bill_values(body)
+    if v["utility"] == "paliwo":
+        raise ValueError("Tankowania dodaje się w aplikacji Tankowania.")
     if v["amount_gross"] is None:
         raise ValueError("Podaj kwotę.")
     v["issue_date"] = v["issue_date"] or date.today().isoformat()
-    if v["utility"] == "paliwo":        # paliwo to zakup jednego dnia
-        v["period_start"] = v["period_start"] or v["issue_date"]
-        v["period_end"] = v["period_end"] or v["issue_date"]
     if not db.add_bill(**v, source="manual"):
         raise ValueError("Faktura o tym numerze i dostawcy już istnieje.")
     return "Dodano fakturę."
@@ -394,14 +354,6 @@ def bill_add(body):
 def bill_delete(body):
     db.delete_bill(bill_row(body["id"])["id"])
     return "Usunięto fakturę."
-
-
-def refuel(body):
-    liters = number(body.get("liters"), "Litry", True)
-    _, amount = fuel_manual.add_refuel(day(body.get("day"), "Data", True), liters, number(body.get("price"), "Cena"),
-                                       number(body.get("total"), "Kwota"), body.get("kind") or "lpg",
-                                       str(body.get("station") or "")[:80])
-    return f"Dodano tankowanie: {money(amount, 2)}."
 
 
 def upload(data, filename, hint):
@@ -435,7 +387,7 @@ def import_csv(data):
     added = skipped = 0
     for rec in df.to_dict("records"):
         rec = {k: (None if pd.isna(v) else v) for k, v in rec.items()}
-        if rec.get("utility") not in stats.UTILITIES:
+        if rec.get("utility") not in ("prad", "gaz", "woda"):
             skipped += 1
             continue
         rec["provider"] = rec.get("provider") or invoices.DEFAULT_PROVIDER[rec["utility"]]
@@ -446,6 +398,23 @@ def import_csv(data):
         added += ok
         skipped += not ok
     return {"message": f"Zaimportowano {added}, pominięto {skipped}."}
+
+
+def import_page():
+    current = fuel.tankowania()
+    return {"history": [f"{h['vehicle']}: {h['n']} zakupów, {h['first']} – {h['last']}, {money(h['amount'])}"
+                        for h in fuel.history_summary()],
+            "tankowania": None if current is None else len(current)}
+
+
+def import_drivvo(data):
+    added, skipped = fuel.import_drivvo(data)
+    return {"message": f"Historia paliwa: dodano {added}, już było {skipped}."}
+
+
+def history_delete(body):
+    fuel.delete_history()
+    return "Usunięto historię paliwa."
 
 
 # ---------- subskrypcje i koszty okresowe ----------
@@ -461,18 +430,18 @@ def sub_list(df):
 
 
 def subs_page():
-    bills, sav = load()
+    _, sav = load()
     everything = subscriptions.load()
     subs = everything[everything["category"] == "sub"]
     s = subscriptions.summary(subs)
     periodic = subscriptions.periodic_summary(
         subscriptions.periodic_table(everything[everything["category"] == "periodic"]))["monthly"]
     media = media_month(sav)
-    fuel = (fuel_now(bills)[3] or {}).get("avg_month") or 0.0
+    fuel_avg = fuel.average() or 0.0
     parts = [("Subskrypcje", s["monthly"]), ("Koszty roczne (rata)", periodic), ("Media", media)]
     total = sum(v for _, v in parts)
-    rows = [[n, money(v, 2), money(v * 12)] for n, v in parts + [("Razem", total), ("Paliwo", fuel),
-                                                                 ("Razem z paliwem", total + fuel)]]
+    rows = [[n, money(v, 2), money(v * 12)] for n, v in parts + [("Razem", total), ("Paliwo", fuel_avg),
+                                                                 ("Razem z paliwem", total + fuel_avg)]]
     up = subscriptions.upcoming(subs, days=30)
     blocks = [table("Stałe wydatki razem", ["", "Miesięcznie", "Rocznie"], rows)]
     if not up.empty:
@@ -565,6 +534,6 @@ def settings_save(body):
     return "Zapisano ustawienia."
 
 
-ACTIONS = {"fuel-period": set_fuel_period, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
-           "refuel": refuel, "sub-save": sub_save, "sub-delete": sub_delete, "periodic-settings": periodic_settings,
+ACTIONS = {"history-delete": history_delete, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
+           "sub-save": sub_save, "sub-delete": sub_delete, "periodic-settings": periodic_settings,
            "settings": settings_save}

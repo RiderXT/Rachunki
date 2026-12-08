@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, unquote
 
 import pandas as pd
 
-from app import checklist, db, pages, stats, subscriptions
+from app import checklist, db, fuel, pages, stats, subscriptions
 from app.version import VERSION
 
 STATIC = Path(__file__).parent / "static"
@@ -16,7 +16,7 @@ FILES = {"": ("index.html", "text/html"), "pages.js": ("pages.js", "text/javascr
 GETS = {"start": lambda q: start_view(), "month": lambda q: month_view(q["m"]),
         "stats": lambda q: pages.stats_page(q.get("tab", ""), q.get("period", "")),
         "bills": lambda q: pages.bills_page(), "bill": lambda q: pages.bill_page(q["id"]),
-        "add": lambda q: pages.add_page(), "subs": lambda q: pages.subs_page(),
+        "add": lambda q: pages.add_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
         "periodic": lambda q: pages.periodic_page(), "settings": lambda q: pages.settings_page()}
 
 
@@ -71,8 +71,6 @@ def start_view():
     media = float(sum(estimates.values()))
     fixed = media + subscriptions.summary(subs)["monthly"] \
         + subscriptions.periodic_summary(subscriptions.periodic_table(periodic))["monthly"]
-    cfg = db.get_setting("fuel_period", stats.DEFAULT_FUEL_CFG)
-    fuel = stats.fuel_stats(bills, *stats.fuel_window(cfg)) if not bills.empty else None
 
     balances, waiting, partial = [], [], 0
     if not bills.empty:
@@ -90,7 +88,7 @@ def start_view():
                  "days": (r.date - today.normalize()).days}
                 for r in subscriptions.upcoming(subs_all, days=30).head(5).itertuples()]
     return {"month": str(month), "totals": totals, "savings": media, "fixed": fixed,
-            "fuel": (fuel or {}).get("avg_month"), "balances": balances, "upcoming": upcoming,
+            "fuel": fuel.average(), "balances": balances, "upcoming": upcoming,
             "overdue": {"count": len(overdue), "amount": float(overdue["amount"].sum()),
                         "month": None if overdue.empty else str(overdue["month"].min())},
             "waiting": waiting, "partial": partial, "version": VERSION}
@@ -170,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length") or 0)
         kind = self.headers.get("Content-Type", "").split(";")[0]
         # Zwykły formularz z obcej strony nie potrafi wysłać żadnego z tych typów treści.
-        wanted = {"upload": "application/pdf", "attach": "application/pdf", "csv": "text/csv"}.get(name, "application/json")
+        wanted = {"upload": "application/pdf", "attach": "application/pdf", "csv": "text/csv", "drivvo": "text/csv"}.get(name, "application/json")
         if kind != wanted or size > (50_000_000 if wanted != "application/json" else 20_000):
             return self.send(400, {"error": "Złe żądanie albo plik jest za duży."})
         try:
@@ -181,6 +179,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = pages.attach(data, q["id"])
             elif name == "csv":
                 result = pages.import_csv(data)
+            elif name == "drivvo":
+                result = pages.import_drivvo(data)
             elif name == "reparse":
                 result = pages.reparse(json.loads(data))
             elif name in MONTH_ACTIONS:

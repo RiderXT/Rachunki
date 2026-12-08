@@ -5,7 +5,7 @@
 Loguje się tak jak przeglądarka (formularz: e-mail, hasło, token ze strony) i opisuje, co się dzieje:
 kolejne przekierowania, czy pojawia się krok z kodem SMS, jakie linki ma panel (faktury, dokumenty).
 Wypisuje tylko strukturę (ścieżki bez parametrów, tytuły, nazwy pól); liczby w tekstach są maskowane.
-Dane w .env: ENEA_LOGIN (e-mail) i ENEA_PASSWORD. Niczego nie zapisuje ani nie pobiera.
+Dane w konfiguracji aplikacji: ENEA_LOGIN (e-mail) i ENEA_PASSWORD. Niczego nie zapisuje ani nie pobiera.
 """
 import os
 import re
@@ -97,7 +97,7 @@ def probe():
 def main():
     if "--probe" in sys.argv:
         if not (os.environ.get("ENEA_LOGIN") and os.environ.get("ENEA_PASSWORD")):
-            sys.exit("Ustaw w .env: ENEA_LOGIN, ENEA_PASSWORD")
+            sys.exit("Ustaw w konfiguracji aplikacji: ENEA_LOGIN, ENEA_PASSWORD")
         probe()
     else:
         print(__doc__)

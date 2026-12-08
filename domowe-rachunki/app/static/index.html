@@ -75,7 +75,7 @@ function startView(){
   if(S.partial) h+=`<button class="card alert" data-open="partial"><b>Faktury z niepełnymi danymi: ${S.partial}</b><br><small>brak kwoty albo okresu rozliczenia</small></button>`;
   h+=`<button class="card ${t.n_left?'accent':'done'}" data-go="${S.month}"><h3>Do zapłaty: ${MONTHS[+S.month.slice(5)-1]}</h3><div class="big">${zl(t.left)}</div><small>${t.n_left?items(t.n_left)+' · ':''}zapłacone ${t.n_paid} z ${t.n}</small></button>`;
   h+=`<div class="grid"><div class="card"><small>Odkładaj na media</small><div class="big">${zl(S.savings)}</div><small>miesięcznie</small></div><div class="card"><small>Stałe wydatki</small><div class="big">${zl(S.fixed)}</div><small>miesięcznie</small></div></div>`;
-  if(S.fuel) h+=`<div class="card">${row('paliwo','Paliwo','średnio miesięcznie',zl(S.fuel))}</div>`;
+  if(S.fuel) h+=`<div class="card">${row('paliwo','Paliwo','średnio miesięcznie z Tankowań',zl(S.fuel))}</div>`;
   if(S.balances.length) h+=`<div class="card"><h3>Konta u dostawców</h3>${S.balances.map(b=>row(b.type,b.name,b.date?'stan z '+day(b.date):'',zl(Math.abs(b.value)),b.value>=0?'<small style="color:var(--good)">nadpłata</small>':'<small style="color:var(--bad)">zaległość</small>')).join('')}</div>`;
   h+=`<div class="card"><h3>Najbliższe płatności</h3>${S.upcoming.map(u=>row(u.type,u.name,u.days===0?'dzisiaj':u.days===1?'jutro':'za '+u.days+' dni · '+day(u.date),exact(u.amount))).join('')||'<small>Brak zaplanowanych w ciągu 30 dni.</small>'}</div>`;
   return h;

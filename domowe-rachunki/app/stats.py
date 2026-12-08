@@ -385,9 +385,6 @@ def gas_forecast(conn, bills, annual_kwh):
 # ----------------------------------------------------------------------------------
 # Paliwo: pojedyncze zakupy (faktura = jedno tankowanie), miesiące kalendarzowe
 # ----------------------------------------------------------------------------------
-FUEL_KINDS = {"lpg": "Gaz LPG", "pb95": "Benzyna 95", "pb98": "Benzyna 98", "diesel": "Diesel (ON)",
-              "adblue": "AdBlue", "inne": "Inne (sklep, myjnia)"}
-
 
 def fuel_bills(bills):
     b = bills[(bills["utility"] == "paliwo") & bills["amount_gross"].notna() & bills["issue_date"].notna()]
@@ -410,42 +407,6 @@ def fuel_monthly(bills, months):
     g = b.groupby(b["issue_date"].dt.to_period("M")).agg(
         cost=("amount_gross", "sum"), refuels=("amount_gross", "size"), liters=("consumption", "sum"))
     return g.reindex(months, fill_value=0.0)
-
-
-def fuel_summary(bills, months):
-    """Podsumowanie okresu: koszt, tankowania, litry, średni koszt tankowania, średnio na miesiąc, cena za litr."""
-    if not months:
-        return None
-    m = fuel_monthly(bills, months)
-    b = fuel_bills(bills)
-    inp = b[b["issue_date"].dt.to_period("M").isin(months)]
-    with_l = inp[inp["consumption"] > 0]
-    cost, refuels = float(m["cost"].sum()), int(m["refuels"].sum())
-    liters = float(with_l["consumption"].sum())
-    return {"cost": cost, "refuels": refuels, "liters": liters,
-            "avg_refuel": cost / refuels if refuels else 0.0, "avg_month": cost / len(months),
-            "price_per_l": float(with_l["amount_gross"].sum()) / liters if liters else None}
-
-
-def fuel_compare(bills, months, all_months):
-    """Okres vs te same miesiące rok wcześniej (tylko miesiące, które istnieją po obu stronach)."""
-    done = set(all_months)
-    common = [m for m in months if (m - 12) in done]
-    if not common:
-        return None, 0
-    return {"now": fuel_summary(bills, common), "before": fuel_summary(bills, [m - 12 for m in common])}, len(common)
-
-
-def fuel_by_kind(conn, bills, months):
-    """Litry i koszt wg rodzaju paliwa z pozycji faktur w podanych miesiącach."""
-    items = pd.read_sql_query("SELECT bill_id, kind, quantity, unit, amount_gross FROM bill_items WHERE meter='paliwo'", conn)
-    if items.empty or not months:
-        return pd.DataFrame(columns=["liters", "cost"])
-    b = fuel_bills(bills)[["id", "issue_date"]]
-    x = items.merge(b, left_on="bill_id", right_on="id")
-    x = x[x["issue_date"].dt.to_period("M").isin(months)]
-    x["liters"] = x["quantity"].where(x["unit"] == "l", 0.0)
-    return x.groupby("kind").agg(liters=("liters", "sum"), cost=("amount_gross", "sum")).sort_values("cost", ascending=False)
 
 
 # ----------------------------------------------------------------------------------
@@ -485,19 +446,6 @@ def fuel_window(cfg=None, today=None):
     return (today - pd.DateOffset(months=n) + pd.Timedelta(days=1)).normalize(), today
 
 
-def fuel_window_label(cfg=None):
-    cfg = cfg or DEFAULT_FUEL_CFG
-    mode = cfg.get("mode", "months")
-    if mode == "days":
-        return f"Ostatnie {cfg.get('n', 30)} dni"
-    if mode == "since":
-        return "Od wybranej daty"
-    if mode == "year":
-        return f"Rok {cfg.get('year')}"
-    n = int(cfg.get("n", 12))
-    return "Ostatni miesiąc" if n == 1 else f"Ostatnie {n} miesiące" if n in (2, 3, 4) else f"Ostatnie {n} miesięcy"
-
-
 def fuel_stats(bills, start, end):
     """Statystyki zakupów paliwa w oknie [start, end]. Średnia miesięczna jest liczona z dni okna (koszt / dni x 30,44),
     a okno jest skracane do daty pierwszego zakupu, żeby brak danych nie zaniżał średniej."""
@@ -517,32 +465,3 @@ def fuel_stats(bills, start, end):
             "avg_refuel": cost / refuels if refuels else 0.0,
             "avg_month": cost / days * DAYS_PER_MONTH if days > 0 else None,
             "price_per_l": float(with_l["amount_gross"].sum()) / liters if liters else None, "bills": b}
-
-
-def fuel_stats_prev_year(bills, start, end):
-    """To samo okno rok wcześniej; None, gdy sprzed roku nie ma jeszcze danych (pierwszy zakup później niż początek okna)."""
-    allb = fuel_bills(bills)
-    if allb.empty:
-        return None
-    ps, pe = pd.Timestamp(start) - pd.DateOffset(years=1), pd.Timestamp(end) - pd.DateOffset(years=1)
-    if allb["issue_date"].min().normalize() > ps:
-        return None
-    return fuel_stats(bills, ps, pe)
-
-
-def fuel_monthly_in(stats_dict):
-    """Koszt i liczba tankowań wg miesięcy w oknie (miesiące bez zakupów = 0)."""
-    b = stats_dict["bills"]
-    months = pd.period_range(stats_dict["eff_start"].to_period("M"), stats_dict["end"].to_period("M"), freq="M")
-    g = b.groupby(b["issue_date"].dt.to_period("M")).agg(cost=("amount_gross", "sum"), refuels=("amount_gross", "size"))
-    return g.reindex(months, fill_value=0.0)
-
-
-def fuel_by_kind_in(conn, bills, stats_dict):
-    items = pd.read_sql_query("SELECT bill_id, kind, quantity, unit, amount_gross FROM bill_items WHERE meter='paliwo'", conn)
-    ids = set(stats_dict["bills"]["id"])
-    x = items[items["bill_id"].isin(ids)].copy()
-    if x.empty:
-        return pd.DataFrame(columns=["liters", "cost"])
-    x["liters"] = x["quantity"].where(x["unit"] == "l", 0.0)
-    return x.groupby("kind").agg(liters=("liters", "sum"), cost=("amount_gross", "sum")).sort_values("cost", ascending=False)

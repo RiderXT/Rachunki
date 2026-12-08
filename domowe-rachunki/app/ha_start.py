@@ -1,5 +1,4 @@
-"""Start kontenera. Jako aplikacja Home Assistant (istnieje /data/options.json) uruchamia panel, wejście
-z menu HA i pobieranie faktur. Bez tego pliku (docker compose) uruchamia sam panel, jak dotąd."""
+"""Start aplikacji Home Assistant: interfejs, wejście z menu HA i pobieranie faktur."""
 import json
 import os
 import shutil
@@ -12,7 +11,6 @@ from pathlib import Path
 OPTIONS = Path("/data/options.json")
 DB = Path("/data/rachunki.sqlite")
 IMPORT_DIR = Path("/share/rachunki_import")
-PANEL = [sys.executable, "-m", "app.panel", "run", "app/dashboard.py", "--server.headless=true", "--server.port=8501"]
 
 
 def is_empty(db):
@@ -57,8 +55,6 @@ def link_pdf_dir(target):
 
 
 def main():
-    if not OPTIONS.exists():
-        os.execvp(PANEL[0], PANEL + ["--server.address=0.0.0.0"])
     options = json.loads(OPTIONS.read_text())
     link_pdf_dir(options.pop("pdf_dir", None) or "/share/rachunki")
     for key, value in options.items():
@@ -67,8 +63,7 @@ def main():
     os.environ.update(DB_PATH=str(DB), PDF_DIR="/pdf")
     import_database()
 
-    commands = [PANEL + ["--server.address=127.0.0.1", "--server.baseUrlPath=panel"],
-                [sys.executable, "-m", "app.web"], ["nginx", "-c", "/srv/nginx-ha.conf"]]
+    commands = [[sys.executable, "-m", "app.web"], ["nginx", "-c", "/srv/nginx-ha.conf"]]
     if os.environ.get("IMAP_HOST"):
         commands.append([sys.executable, "-m", "app.water_mail", "--loop"])
     if os.environ.get("PGNIG_LOGIN"):

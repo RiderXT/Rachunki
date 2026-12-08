@@ -1,0 +1,131 @@
+"""Paliwo w Rachunkach. Źródła, w kolejności ważności:
+1. aplikacja Tankowania (/share/tankowania/tankowania.json): bieżące dane, tylko z nich liczona jest średnia,
+2. historia zaimportowana z Drivvo (tabela fuel_history): poglądowe wydatki z poprzednich lat,
+3. dawne faktury za paliwo zapisane w Rachunkach: tylko tam, gdzie nie ma dwóch poprzednich źródeł."""
+import csv
+import io
+import json
+import os
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+from app import db, stats
+
+KINDS = {"LPG": "lpg", "Benzyna 95": "pb95", "Benzyna 98": "pb98", "Benzyna": "benzyna", "Diesel": "diesel"}
+
+
+def export_path():
+    return Path(os.environ.get("TANKOWANIA_PATH", "/share/tankowania/tankowania.json"))
+
+
+def frame(rows):
+    """Zakupy paliwa w tym samym układzie co faktury, żeby działały na nich zwykłe statystyki."""
+    f = pd.DataFrame(rows, columns=["date", "amount", "liters"])
+    day = pd.to_datetime(f["date"].astype("string").str[:10], errors="coerce")
+    out = pd.DataFrame({"utility": "paliwo", "issue_date": day, "period_start": day, "period_end": day,
+                        "amount_gross": pd.to_numeric(f["amount"]), "consumption": pd.to_numeric(f["liters"])})
+    return out[out["issue_date"].notna() & out["amount_gross"].notna()]
+
+
+def tankowania():
+    """Tankowania ze wszystkich pojazdów; None, gdy pliku nie ma albo nie da się go odczytać."""
+    try:
+        entries = json.loads(export_path().read_text(encoding="utf-8"))["entries"]
+        return frame([(e["date"], e["total"], e.get("liters")) for e in entries if e.get("kind") == "fuel"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def archive():
+    with db.conn() as c:
+        rows = c.execute("SELECT date, amount, liters FROM fuel_history").fetchall()
+    return frame([tuple(r) for r in rows])
+
+
+def combined(bills):
+    """Faktury za media plus całe znane paliwo, bez podwójnego liczenia tych samych okresów."""
+    current, old = tankowania(), archive()
+    legacy = bills[bills["utility"] == "paliwo"]
+    if current is not None and not current.empty:
+        start = current["issue_date"].min()
+        old = old[old["issue_date"] < start]
+        legacy = legacy[legacy["issue_date"] < start]
+    if not old.empty:
+        legacy = legacy[~legacy["issue_date"].between(old["issue_date"].min(), old["issue_date"].max())]
+    parts = [p for p in (bills[bills["utility"] != "paliwo"], current, old, legacy) if p is not None and not p.empty]
+    return pd.concat(parts, ignore_index=True) if parts else bills
+
+
+def average():
+    """Średni miesięczny wydatek z Tankowań (ostatnie 12 miesięcy albo od pierwszego wpisu)."""
+    current = tankowania()
+    if current is None or current.empty:
+        return None
+    result = stats.fuel_stats(current, *stats.fuel_window())
+    return result["avg_month"] if result else None
+
+
+def by_year(bills):
+    f = bills[(bills["utility"] == "paliwo") & bills["amount_gross"].notna() & bills["issue_date"].notna()]
+    if f.empty:
+        return []
+    out = []
+    for year, g in f.groupby(f["issue_date"].dt.year):
+        months = g["issue_date"].dt.month.nunique()
+        out.append({"year": int(year), "cost": float(g["amount_gross"].sum()), "liters": float(g["consumption"].sum()),
+                    "months": int(months), "avg": float(g["amount_gross"].sum()) / months})
+    return out[::-1]
+
+
+def parse_drivvo(data):
+    """(pojazd, zakupy) z eksportu CSV Drivvo: tankowania oraz wydatki nazwane jak benzyna."""
+    section, vehicle, header, out = "", "", True, []
+    for row in csv.reader(io.StringIO(data.decode("utf-8-sig"))):
+        if not row:
+            continue
+        if row[0].startswith("##"):
+            section, header = row[0][2:], True
+            continue
+        if header:
+            header = False
+            continue
+        try:
+            if section == "Vehicle":
+                vehicle = row[0]
+            elif section == "Refuelling":
+                for i in (2, 7, 12):                       # Drivvo pozwala na trzy paliwa w jednym wpisie
+                    if len(row) > i + 3 and row[i] and float(row[i + 2]) > 0:
+                        out.append((row[1], KINDS.get(row[i], row[i]), float(row[i + 3]) or None, float(row[i + 2])))
+            elif section == "Expense" and "benzyn" in row[3].lower() and float(row[2]) > 0:
+                out.append((row[1], "benzyna", None, float(row[2])))
+        except (ValueError, IndexError):
+            raise ValueError("To nie wygląda na eksport CSV z Drivvo.")
+    for when, *_ in out:
+        date.fromisoformat(when[:10])
+    if not out:
+        raise ValueError("W pliku nie ma tankowań. Czy to eksport CSV z Drivvo?")
+    return vehicle, out
+
+
+def import_drivvo(data):
+    vehicle, rows = parse_drivvo(data)
+    with db.conn() as c:
+        before = c.execute("SELECT COUNT(*) FROM fuel_history").fetchone()[0]
+        c.executemany("INSERT OR IGNORE INTO fuel_history (vehicle, date, kind, liters, amount) VALUES (?,?,?,?,?)",
+                      [(vehicle, *r) for r in rows])
+        added = c.execute("SELECT COUNT(*) FROM fuel_history").fetchone()[0] - before
+    return added, len(rows) - added
+
+
+def history_summary():
+    with db.conn() as c:
+        return [dict(r) for r in c.execute("SELECT vehicle, COUNT(*) AS n, MIN(substr(date,1,10)) AS first, "
+                                           "MAX(substr(date,1,10)) AS last, SUM(amount) AS amount "
+                                           "FROM fuel_history GROUP BY vehicle ORDER BY first")]
+
+
+def delete_history():
+    with db.conn() as c:
+        c.execute("DELETE FROM fuel_history")

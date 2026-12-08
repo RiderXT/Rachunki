@@ -1,40 +1,20 @@
 # Rachunki domowe
 
-Panel (Streamlit + SQLite) do śledzenia rachunków za prąd, gaz i wodę, ze statystykami
-i wyliczaniem miesięcznej kwoty do odkładania. Konektor wodociągów pobiera PDF-y z maili.
+Aplikacja Home Assistant (Python + SQLite) do śledzenia rachunków za prąd, gaz i wodę, ze statystykami,
+listą płatności i wyliczaniem miesięcznej kwoty do odkładania.
 
-## Uruchomienie (Proxmox, LXC/VM z Dockerem)
+## Instalacja
 
-1. Skopiuj folder na maszynę, `cp .env.example .env` i uzupełnij dane skrzynki IMAP
-   oraz `WATER_SENDER`. Dla Gmaila/Outlooka potrzebne jest hasło aplikacji.
-2. PDF-y na Synology: utwórz udział NFS/SMB, zamontuj go na hoście Proxmoksa i przekaż do
-   kontenera LXC jako bind mount (albo zamontuj w VM). Ustaw `PDF_HOST_DIR` w `.env`
-   na ścieżkę do tego montowania. Bez tego PDF-y trafią do `./pdf`.
-3. `docker compose up -d --build`, panel: `http://<adres>:8501`.
-
-Panel nie ma logowania. Trzymaj go tylko w sieci domowej lub za reverse proxy z autoryzacją.
-
-## Automatyczne wdrażanie z GitHuba
-
-Na hoście Dockera trzymaj repozytorium jako klon (repozytorium jest publiczne, więc `git clone`
-i `git pull` nie wymagają logowania):
-
-    git clone https://github.com/RiderXT/Rachunki.git ~/Rachunki
-    cd ~/Rachunki/domowe-rachunki
-    cp /ścieżka/do/starego/.env .env          # .env i data/ są poza repozytorium (.gitignore)
-    docker compose up -d --build
-
-`deploy.sh` sprawdza, czy na GitHubie są nowe commity, i tylko wtedy robi `git pull` oraz
-`docker compose up -d --build`. Wpis w cronie (`crontab -e`):
-
-    */5 * * * * /home/USER/Rachunki/domowe-rachunki/deploy.sh >> /home/USER/deploy.log 2>&1
+W Home Assistant dodaj repozytorium `https://github.com/RiderXT/Rachunki`, zainstaluj **Rachunki domowe**,
+uzupełnij konfigurację (skrzynka IMAP, PGNiG) i uruchom. Wejście jest z menu bocznego.
+Komendy diagnostyczne `python -m app...` z dalszej części uruchamia się wewnątrz kontenera aplikacji.
 
 ## Strojenie parsera faktur z wodociągów
 
 Wzorce w `app/water_mail.py` są ogólne, bo układ Twojej faktury nie był znany.
 Pobierz jedną fakturę i uruchom:
 
-    docker compose run --rm water-sync python -m app.water_mail --dump /pdf/woda/plik.pdf
+    python -m app.water_mail --dump /pdf/woda/plik.pdf
 
 Zobaczysz tekst wyciągnięty z PDF-a i to, co parser z niego odczytał (kwota, okres,
 numer faktury, zużycie). Gdy czegoś brakuje, popraw regexy `RE_*` albo przyślij mi ten tekst
@@ -68,8 +48,8 @@ Enea nie wysyła faktur mailem, a nowy eBOK nie ma już prostego formularza logo
 skryptem, a logowanie może wymagać kodu SMS), więc faktur nie pobiera się automatycznie. Zamiast tego:
 
 1. **Powiadomienie mailowe** o nowej fakturze zakłada w aplikacji rekord (numer i data). Włączasz je przez
-   `ENEA_SENDER=powiadomienia@ebok.enea.pl` w `.env` (korzysta z `IMAP_*`; obsługuje je usługa `water-sync`).
-2. Rekord czeka na PDF (informacja w zakładce „Wgraj PDF”). Po wgraniu PDF dopasowuje się po numerze,
+   `ENEA_SENDER=powiadomienia@ebok.enea.pl` w konfiguracji aplikacji (korzysta z `IMAP_*`; obsługuje je usługa `water-sync`).
+2. Rekord czeka na PDF (informacja w Faktury → Dodaj). Po wgraniu PDF dopasowuje się po numerze,
    uzupełnia kwotę, okres i datę, a duplikatów nie tworzy.
 3. Faktury Enei (rozliczeniowe, z energią i dystrybucją) są odczytywane w całości: kwota, okres, zużycie
    w kWh, **wynik rozliczenia** (nadpłata lub do zapłaty, czyli „skarbonka” u Enei) i pozycje kosztów
@@ -82,7 +62,7 @@ skryptem, a logowanie może wymagać kodu SMS), więc faktur nie pobiera się au
 Zaloguj się do eBOK Enei w przeglądarce (z kodem SMS), wejdź na stronę faktur i rozwiń pełną listę. Otwórz
 konsolę przeglądarki (F12, zakładka Console; Chrome wymaga wpisania `allow pasting`), wklej poniższy
 skrypt i naciśnij Enter. Działa wyłącznie w Twojej przeglądarce, na Twojej sesji, i tylko zapisuje pliki
-na dysk. Potem przeciągnij je do zakładki „Wgraj PDF”.
+na dysk. Potem przeciągnij je do Faktury → Dodaj.
 
 ```js
 (async () => {
@@ -108,32 +88,11 @@ na dysk. Potem przeciągnij je do zakładki „Wgraj PDF”.
 Skrypt jest napisany na podstawie elementów strony faktur (`data-action="download-document-api"`), ale nie
 był testowany na prawdziwej stronie. Jeśli coś nie zadziała, komunikat w konsoli powie, co zwrócił serwer.
 
-## Paliwo (ORLEN Pay)
+## Paliwo
 
-Po każdym tankowaniu przez aplikację ORLEN Pay przychodzi mail z e-fakturą i załączonym PDF-em. Konektor
-(włączany przez `FUEL_SENDER=orlenpay@orlen.pl` w `.env`, obsługuje go usługa `water-sync`) zakłada fakturę
-(numer, data, stacja z godziną, kwota), zapisuje PDF i odczytuje z niego litry oraz rodzaj paliwa (np. gaz LPG).
-Faktury za paliwo można też wgrać w zakładce „Wgraj PDF” (wystawcą bywa dealer stacji, np. spółdzielnia
-kółek rolniczych, a dostawca jest rozpoznawany po „ORLEN Pay” i „stacja paliw”) albo dodać ręcznie.
-Zakładka „Paliwo” pokazuje koszt, liczbę tankowań, litry, średnią cenę za litr, rok do roku, podział wg
-rodzaju paliwa i listę tankowań. Miesiąc bez tankowania liczy się jako zero, a dane są od pierwszej faktury.
-Maile mogą leżeć w etykiecie Gmaila (np. „faktury”) zamiast w skrzynce odbiorczej: wtedy ustaw w `.env`
-`FUEL_FOLDER=faktury` (albo kilka folderów po przecinku, `INBOX,faktury`; to samo dla Enei: `ENEA_FOLDER`). Etykieta
-jest dla IMAP folderem o tej samej nazwie. Ten sam mail w kilku folderach jest liczony raz.
-
-Gdy faktury za paliwo się nie pojawiają, sprawdź, co konektor widzi w skrzynce (niczego nie zapisuje):
-
-    docker compose run --rm water-sync python -m app.fuel_mail --check
-
-Dla każdego maila pokaże datę, temat, liczbę załączników PDF, to, co odczytano z treści i z PDF-a, oraz czy faktura
-jest już w bazie. Jeśli `FUEL_SENDER` dopisano do `.env` po uruchomieniu usługi, odtwórz kontener, bo zmienne są
-czytane tylko przy jego tworzeniu: `docker compose up -d --force-recreate water-sync`. Dane można brać z samej
-treści maila albo z samego PDF-a, więc zmiana wyglądu maila przez ORLEN nie blokuje importu, o ile jest załącznik.
-**Okres statystyk** wybierasz w zakładce „Paliwo”: ostatni miesiąc, 2, 3, 6, 12 miesięcy (okno kroczące do dziś, więc
-z bieżącym miesiącem), ostatnie 30 dni, rok albo „od wybranej daty”. Wybór jest zapamiętywany i określa też średnią paliwa w „Statystykach” oraz „Subskrypcjach”. Średnia
-miesięczna to koszt ÷ liczba dni okna × 30,44, a okno jest skracane do daty pierwszego zakupu. **Ręczne tankowanie**
-(płatność przy kasie, bez faktury): data, litry i cena za litr (kwota = litry × cena, albo wpisz kwotę z paragonu).
-Paliwo jest w statystykach osobno: „Odkładaj miesięcznie” dotyczy tylko mediów (prąd, gaz, woda).
+Rachunki same nie pobierają faktur za paliwo. Bieżące dane i średni miesięczny wydatek pochodzą z aplikacji
+Tankowania (plik `/share/tankowania/tankowania.json`). Poglądową historię z poprzednich lat można zaimportować
+z eksportu CSV Drivvo w **Więcej → Import**.
 
 ## Karta „Miesiąc”
 
@@ -169,7 +128,7 @@ subskrypcje na miesiąc i stałe wydatki (media + subskrypcje).
 
 ## Przeliczanie faktur z zapisanych PDF-ów
 
-Przycisk „Przelicz faktury z zapisanych PDF-ów” (zakładka „Wgraj PDF”) ponownie odczytuje wszystkie zapisane
+Przycisk „Przelicz faktury z zapisanych PDF-ów” (Faktury → Dodaj) ponownie odczytuje wszystkie zapisane
 PDF-y: odtwarza pozycje kosztów, stan konta, kwoty i okresy. Użyj go po aktualizacji programu albo gdy faktury
 wgrano starszą wersją. Wynik pokazuje dla każdej faktury liczbę pozycji i ostrzeżenia (brak pozycji, suma
 pozycji różna od kwoty). Pozycje kosztów są zapisywane tylko wtedy, gdy ich suma zgadza się z kwotą faktury (z tolerancją na zaokrąglenia);
@@ -178,7 +137,7 @@ Dla faktur Enei, których tabeli nie da się odczytać, program próbuje podzia�
 razem) z sum sekcji „Ogółem wartość - sprzedaż energii” i „... usługa dystrybucji”, ale tylko gdy po doliczeniu VAT
 dokładnie zgadzają się z kwotą faktury. Faktury bez pozycji widać w „Kontroli odczytu pozycji z faktur”.
 Przeliczenie można ograniczyć do jednego medium i obserwować na pasku postępu, a z terminala (bez limitów
-przeglądarki) uruchomić je poleceniem `docker compose run --rm water-sync python -m app.invoices --reparse prad`
+przeglądarki) uruchomić je poleceniem `python -m app.invoices --reparse prad`
 (lub `gaz`, `woda`, `paliwo`, bez argumentu: wszystkie). W zakładkach „Gaz” i „Prąd” jest też „Kontrola odczytu pozycji z faktur”, która
 wskazuje faktury odczytane niepełnie.
 
@@ -186,7 +145,7 @@ wskazuje faktury odczytane niepełnie.
 
 Zakładka „Faktury PDF”: wybierasz medium, rok i fakturę, klikasz „Pobierz PDF”. Faktury, które nie
 mają pliku (np. wpisane ręcznie), możesz uzupełnić, dołączając PDF w tej samej zakładce.
-Faktury zawierają dane osobowe i numer konta, więc ustaw `APP_PASSWORD` w `.env` (puste = bez hasła)
+Faktury zawierają dane osobowe i numer konta, więc ustaw `APP_PASSWORD` w konfiguracji aplikacji (puste = bez hasła)
 albo trzymaj panel wyłącznie w sieci domowej.
 
 ## Wgraj PDF
@@ -199,18 +158,18 @@ dom/ogród). Gaz i prąd mają odczyt ogólny, dopasowywany do prawdziwych faktu
 
 Konektor loguje się do `ebok.myorlen.pl` (nieoficjalne API tego samego serwisu co przeglądarka), pobiera
 listę faktur (numer, data, kwota, okres, zużycie w kWh) i PDF-y. Noty (numery zaczynające się od `N`) są
-pomijane (`PGNIG_SKIP_PREFIXES`). W `.env`: `PGNIG_LOGIN` i `PGNIG_PASSWORD`. Kolejność uruchamiania:
+pomijane (`PGNIG_SKIP_PREFIXES`). W konfiguracji aplikacji: `PGNIG_LOGIN` i `PGNIG_PASSWORD`. Kolejność uruchamiania:
 
-    docker compose run --rm water-sync python -m app.pgnig --probe             # logowanie i struktura odpowiedzi
-    docker compose run --rm water-sync python -m app.pgnig --sync --dry-run    # co zostałoby zaimportowane
-    docker compose run --rm water-sync python -m app.pgnig --sync              # import faktur i PDF-ów
+    python -m app.pgnig --probe             # logowanie i struktura odpowiedzi
+    python -m app.pgnig --sync --dry-run    # co zostałoby zaimportowane
+    python -m app.pgnig --sync              # import faktur i PDF-ów
 
-Automatyczne pobieranie co dobę: dopisz `COMPOSE_PROFILES=pgnig` do `.env` i uruchom `./deploy.sh`.
+Pobieranie rusza samo po wpisaniu loginu i hasła w konfiguracji aplikacji.
 
 ## Po zmianie parsera
 
-    docker compose run --rm water-sync python -m app.water_mail --reparse       # ponownie sparsuj zapisane PDF-y
-    docker compose run --rm water-sync python -m app.water_mail --reset --yes   # usuń faktury z maila i pobierz od nowa
+    python -m app.water_mail --reparse       # ponownie sparsuj zapisane PDF-y
+    python -m app.water_mail --reset --yes   # usuń faktury z maila i pobierz od nowa
 
 ## Link z maila prowadzi do strony pośredniej
 
@@ -218,7 +177,7 @@ Konektor sam wchodzi na stronę z linku, szuka „Pobierz dokument" (zwykły lin
 w ASP.NET albo przycisk submit) i pobiera PDF. Jeśli nie znajdzie, w logu pojawi się komunikat,
 a mail zostanie ponowiony przy następnym przebiegu. Sprawdź wtedy, co jest na stronie:
 
-    docker compose run --rm water-sync python -m app.water_mail --inspect "<link z maila>"
+    python -m app.water_mail --inspect "<link z maila>"
 
 Link zawiera token dostępu do Twojej faktury, więc przed wklejeniem wyniku gdziekolwiek
 usuń z niego `AccessPath`.

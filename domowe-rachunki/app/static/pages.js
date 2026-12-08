@@ -1,5 +1,5 @@
 // Ekrany Faktury, Statystyki i Więcej.
-const NAMES={prad:'Prąd',gaz:'Gaz',woda:'Woda',paliwo:'Paliwo'};
+const MEDIA={prad:'Prąd',gaz:'Gaz',woda:'Woda'},NAMES={...MEDIA,paliwo:'Paliwo'};
 const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',settings:'Ustawienia'};
 let page={name:'bills'}, data=null, msg=null, charts=[];
 const ui={filter:'',year:'',limit:40,tab:'',period:'',addTab:'pdf',hint:'prad',result:null,busy:false,edit:null};
@@ -26,12 +26,10 @@ function url(){
   if(p==='stats') return `api/stats?tab=${ui.tab}&period=${encodeURIComponent(ui.period)}`;
   if(p==='bill') return 'api/bill?id='+page.id;
   if(p==='more') return 'api/start';
-  if(p==='import') return null;
   return 'api/'+p;
 }
 async function loadPage(){
   const mine=++asked,u=url();
-  if(!u){data={};return render()}
   try{
     const r=await fetch(u),j=await r.json();
     if(!r.ok) throw new Error(j.error);
@@ -85,7 +83,7 @@ function block(b){
 function billsView(){
   const all=data.bills,years=[...new Set(all.map(b=>b.date?.slice(0,4)).filter(Boolean))];
   const list=all.filter(b=>(!ui.filter||(ui.filter==='partial'?b.partial:b.utility===ui.filter))&&(!ui.year||b.date?.startsWith(ui.year)));
-  let h='<button class="btn" data-open="add">Dodaj fakturę lub tankowanie</button>';
+  let h='<button class="btn" data-open="add">Dodaj fakturę</button>';
   const filters=[['','Wszystkie'],...Object.entries(NAMES)];
   if(all.some(b=>b.partial)) filters.push(['partial','Niepełne']);
   h+=chips('filter',filters,ui.filter)+select('Rok','year',[['','Wszystkie'],...years.map(y=>[y,y])],ui.year,'data-change="year"');
@@ -94,7 +92,7 @@ function billsView(){
   return h;
 }
 function billFields(b){
-  return select('Rodzaj','utility',Object.entries(NAMES),b.utility)+field('Kwota brutto (zł)','amount_gross',b.amount_gross,'num')+
+  return select('Rodzaj','utility',Object.entries(b.utility==='paliwo'?NAMES:MEDIA),b.utility)+field('Kwota brutto (zł)','amount_gross',b.amount_gross,'num')+
     field('Data wystawienia','issue_date',b.issue_date,'date')+field('Numer faktury','invoice_no',b.invoice_no)+
     field('Okres od','period_start',b.period_start,'date')+field('Okres do','period_end',b.period_end,'date')+
     field('Zużycie','consumption',b.consumption,'num')+select('Jednostka','unit',[['',' – '],['kWh','kWh'],['m3','m³'],['l','l']],b.unit)+
@@ -110,12 +108,10 @@ function resultTable(rows){
   return `<div class="card"><h3>Wynik</h3>${rows.map(r=>`<div class="row"><div class="mid">${esc(r.Numer||r.Plik)}<br><small>${esc([r.Dostawca,r.Kwota&&r.Kwota+' zł',r['Okres']].filter(Boolean).join(' · '))}</small><br><span class="tag">${esc(r.Wynik)}</span></div></div>`).join('')||'<small>Brak faktur z PDF.</small>'}</div>`;
 }
 function addView(){
-  let h=back('bills','Lista faktur')+chips('addtab',[['pdf','Faktura PDF'],['manual','Ręcznie'],['fuel','Tankowanie']],ui.addTab);
+  let h=back('bills','Lista faktur')+chips('addtab',[['pdf','Faktura PDF'],['manual','Ręcznie']],ui.addTab);
   if(ui.addTab==='manual') return h+form('bill-add','',billFields({utility:'prad',issue_date:data.today}),'Dodaj fakturę');
-  if(ui.addTab==='fuel') return h+form('refuel','',field('Data','day',data.today,'date')+select('Paliwo','kind',Object.entries(data.fuel_kinds),data.last_kind)+
-    field('Litry','liters','','num')+field('Cena za litr (zł)','price','','num')+field('Kwota razem (puste = litry × cena)','total','','num')+field('Stacja (opcjonalnie)','station',''),'Dodaj tankowanie');
   if(data.waiting.length) h+=`<div class="card accent"><h3>Czekają na PDF</h3>${data.waiting.map(esc).join('<br>')}<br><small>Wgraj te pliki, dopasują się po numerze.</small></div>`;
-  h+=`<div class="card">${select('Rodzaj, jeśli dostawca nie zostanie rozpoznany','hint',Object.entries(NAMES),ui.hint,'data-change="hint"')}<label style="margin:0">Pliki PDF (można kilka)<input type="file" accept="application/pdf" multiple data-upload="1"></label></div>`;
+  h+=`<div class="card">${select('Rodzaj, jeśli dostawca nie zostanie rozpoznany','hint',Object.entries(MEDIA),ui.hint,'data-change="hint"')}<label style="margin:0">Pliki PDF (można kilka)<input type="file" accept="application/pdf" multiple data-upload="1"></label></div>`;
   if(ui.busy) h+='<p class="muted">Przetwarzam…</p>';
   if(ui.result) h+=resultTable(ui.result);
   return h;
@@ -124,15 +120,14 @@ function addView(){
 // ---------- statystyki ----------
 function statsView(){
   let h=chips('tab',[['','Ogólne'],['prad','Prąd'],['gaz','Gaz'],['woda','Woda'],['fuel','Paliwo']],ui.tab);
-  if(data.periods) h+=select('Okres','period',data.periods,data.period,`data-change="${data.fuel?'fuelperiod':'period'}"`);
-  if(data.fuel&&data.period==='since') h+=field('Od dnia','since',data.since,'date','data-change="since"');
+  if(data.periods) h+=select('Okres','period',data.periods,data.period,'data-change="period"');
   return h+data.blocks.map(block).join('');
 }
 
 // ---------- więcej ----------
 function moreView(){
-  return `<div class="card">${menu('subs','sub','Subskrypcje','Spotify, telefon, internet')}${menu('periodic','per','Koszty roczne','OC, przeglądy, ubezpieczenia')}${menu('import','man','Import i przeliczanie','CSV, ponowny odczyt PDF')}${menu('settings','home','Ustawienia','zaległości, skarbonka')}</div>
-  <a class="btn ghost" href="panel/">Dotychczasowy panel</a><small>Wersja ${esc(data.version)}</small>`;
+  return `<div class="card">${menu('subs','sub','Subskrypcje','Spotify, telefon, internet')}${menu('periodic','per','Koszty roczne','OC, przeglądy, ubezpieczenia')}${menu('import','man','Import i przeliczanie','historia paliwa, CSV, odczyt PDF')}${menu('settings','home','Ustawienia','zaległości, skarbonka')}</div>
+  <small>Wersja ${esc(data.version)}</small>`;
 }
 function subForm(category,item){
   const i=item||{cycle:category==='sub'?'month':'year',active:true};
@@ -154,8 +149,8 @@ function subsView(category){
   return h;
 }
 function importView(){
-  let h=back('more','Więcej')+`<div class="card"><h3>Import CSV</h3><small>Kolumny: utility (prad/gaz/woda), provider, invoice_no, issue_date, period_start, period_end, amount_gross, consumption, unit. Daty RRRR-MM-DD.</small><input type="file" accept=".csv,text/csv" data-csv="1"></div>`;
-  h+=form('reparse','Przelicz faktury z zapisanych PDF',select('Które','utility',[['','Wszystkie'],...Object.entries(NAMES)],'')+'<p class="muted" style="margin-bottom:10px">Odtwarza kwoty, okresy, pozycje i stan konta. Może potrwać.</p>','Przelicz');
+  let h=back('more','Więcej')+`<div class="card"><h3>Historia paliwa z Drivvo</h3><small>Tylko poglądowe wydatki z poprzednich lat, nie trafia do Tankowań.</small>${data.history.map(x=>`<p style="margin-top:8px">${esc(x)}</p>`).join('')}<input type="file" accept=".csv,text/csv" data-drivvo="1">${data.history.length?'<button class="btn ghost" data-delhistory="1" style="margin:10px 0 0;color:var(--bad)">Usuń historię</button>':''}<p class="muted" style="margin-top:8px">${data.tankowania===null?'Nie widzę danych z aplikacji Tankowania.':'Z Tankowań odczytano wpisów: '+data.tankowania}</p></div><div class="card"><h3>Import faktur z CSV</h3><small>Kolumny: utility (prad/gaz/woda), provider, invoice_no, issue_date, period_start, period_end, amount_gross, consumption, unit. Daty RRRR-MM-DD.</small><input type="file" accept=".csv,text/csv" data-csv="1"></div>`;
+  h+=form('reparse','Przelicz faktury z zapisanych PDF',select('Które','utility',[['','Wszystkie'],...Object.entries(MEDIA)],'')+'<p class="muted" style="margin-bottom:10px">Odtwarza kwoty, okresy, pozycje i stan konta. Może potrwać.</p>','Przelicz');
   if(ui.busy) h+='<p class="muted">Przeliczam…</p>';
   if(ui.result) h+=resultTable(ui.result);
   return h;
@@ -183,6 +178,10 @@ function pageClick(b,d){
   else if('addtab' in d){ui.addTab=d.addtab;ui.result=null;msg=null;render()}
   else if('tab' in d){ui.tab=d.tab;ui.period='';data=null;render();loadPage()}
   else if('edit' in d){ui.edit=d.edit===''?null:d.edit;msg=null;render();scrollTo(0,0)}
+  else if(d.delhistory){
+    if(!d.sure){d.sure=1;b.textContent='Kliknij ponownie, aby usunąć';return true}
+    post('api/history-delete','{}').then(j=>{msg={text:j.message};loadPage()}).catch(e=>say(e.message,true));
+  }
   else if(d.delbill||d.delsub){
     if(!d.sure){d.sure=1;b.textContent='Kliknij ponownie, aby usunąć';return true}
     post(d.delbill?'api/bill-delete':'api/sub-delete',JSON.stringify({id:d.delbill||d.delsub})).then(j=>{
@@ -214,8 +213,6 @@ document.addEventListener('change',async ev=>{
     if(d.change==='year'){ui.year=el.value;ui.limit=40;render()}
     else if(d.change==='hint') ui.hint=el.value;
     else if(d.change==='period'){ui.period=el.value;loadPage()}
-    else if(d.change==='fuelperiod'||d.change==='since'){
-      await post('api/fuel-period',JSON.stringify(d.change==='since'?{period:'since',since:el.value}:{period:el.value}));loadPage()}
     else if(d.upload&&el.files.length){
       const files=[...el.files],rows=[],started=page;
       ui.busy=true;ui.result=null;msg=null;render();
@@ -228,6 +225,8 @@ document.addEventListener('change',async ev=>{
     }
     else if(d.attach&&el.files.length){
       const j=await post('api/attach?id='+d.attach,el.files[0],{'Content-Type':'application/pdf'});msg={text:j.message};loadPage()}
+    else if(d.drivvo&&el.files.length){
+      const j=await post('api/drivvo',el.files[0],{'Content-Type':'text/csv'});msg={text:j.message};loadPage()}
     else if(d.csv&&el.files.length){
       const j=await post('api/csv',el.files[0],{'Content-Type':'text/csv'});say(j.message);el.value=''}
   }catch(e){ui.busy=false;say(e.message,true)}

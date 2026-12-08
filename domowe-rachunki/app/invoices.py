@@ -7,7 +7,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from app import db, enea_pdf, fuel_pdf, gas_pdf
+from app import db, enea_pdf, gas_pdf
 from app import water_mail as water
 
 DEFAULT_PROVIDER = {"prad": "Enea", "gaz": "PGNiG", "woda": "Wodociągi", "paliwo": "ORLEN"}
@@ -85,14 +85,15 @@ def ingest(data, filename, hint, pdf_dir):
         row["Wynik"] = f"nie udało się odczytać PDF: {e}"
         return row
     utility, provider = detect(text) or (hint, DEFAULT_PROVIDER[hint])
+    if utility == "paliwo":
+        row.update(Dostawca=provider, Wynik="pominięto: paliwo liczone jest z aplikacji Tankowania")
+        return row
     if utility == "woda":
         fields, items = water.parse_text(text), water.parse_items(text)
     elif utility == "gaz":
         fields, items = gas_pdf.parse_text(text), gas_pdf.parse_items(text)
     elif utility == "prad" and re.search(r"\bEnea\b", text, re.I):
         fields, items = enea_pdf.parse_text(text), enea_pdf.parse_items(text)
-    elif utility == "paliwo":
-        fields, items = fuel_pdf.parse_text(text), fuel_pdf.parse_items(text)
     else:
         fields, items = generic_fields(text), []
 
@@ -145,7 +146,7 @@ def ingest(data, filename, hint, pdf_dir):
 
 
 PARSERS = {"woda": (water.parse_text, water.parse_items), "gaz": (gas_pdf.parse_text, gas_pdf.parse_items),
-           "prad": (enea_pdf.parse_text, enea_pdf.parse_items_safe), "paliwo": (fuel_pdf.parse_text, fuel_pdf.parse_items)}
+           "prad": (enea_pdf.parse_text, enea_pdf.parse_items_safe)}
 
 
 def reparse_all(utility=None, progress=None):
@@ -155,7 +156,7 @@ def reparse_all(utility=None, progress=None):
     rows = []
     with db.conn() as c:
         bills = c.execute("SELECT id, provider, utility, invoice_no, pdf_path FROM bills "
-                          "WHERE pdf_path IS NOT NULL AND (? IS NULL OR utility=?) ORDER BY issue_date, id",
+                          "WHERE pdf_path IS NOT NULL AND utility != 'paliwo' AND (? IS NULL OR utility=?) ORDER BY issue_date, id",
                           [utility, utility]).fetchall()
     for n, b in enumerate(bills, 1):
         path = Path(b["pdf_path"])
@@ -196,7 +197,7 @@ def _reparse_one(b, path, row):
         notes.append(f"stan konta: {fields['account_balance']:.2f} zł")
     if dropped:
         notes.append("POMINIĘTO POZYCJE: suma nie zgadza się z kwotą (inny układ PDF)")
-    elif not items and b["utility"] != "paliwo":
+    elif not items:
         notes.append("BRAK POZYCJI (inny układ PDF?)")
     elif any(i["kind"] == "dystrybucja" for i in items):
         notes.append("podział zbiorczy: energia i dystrybucja")
@@ -206,7 +207,7 @@ def _reparse_one(b, path, row):
 
 
 def main():
-    """python -m app.invoices --reparse [prad|gaz|woda|paliwo]: przeliczenie z terminala (bez limitów przeglądarki)."""
+    """python -m app.invoices --reparse [prad|gaz|woda]: przeliczenie z terminala (bez limitów przeglądarki)."""
     import logging
     import sys
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")

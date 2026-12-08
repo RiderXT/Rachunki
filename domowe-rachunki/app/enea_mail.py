@@ -4,7 +4,7 @@ Mail z powiadomienia zawiera numer faktury i datę, ale nie zawiera kwoty brutto
 "należność", czyli ile zostało do zapłaty), więc rekord ma status "niepełne" do czasu wgrania PDF-a
 (zakładka "Wgraj PDF"). Numer z PDF-a jest dopasowywany do rekordu automatycznie.
 
-Włączane przez ENEA_SENDER w .env (np. powiadomienia@ebok.enea.pl); korzysta z tych samych IMAP_*.
+Włączane przez ENEA_SENDER w konfiguracji aplikacji (np. powiadomienia@ebok.enea.pl); korzysta z tych samych IMAP_*.
 """
 import email.utils
 import logging

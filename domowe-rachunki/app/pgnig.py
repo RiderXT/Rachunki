@@ -6,7 +6,7 @@
   python -m app.pgnig --reparse           # ponownie odczytaj zapisane PDF-y (pozycje kosztów, stan konta)
   python -m app.pgnig --loop              # sync co PGNIG_INTERVAL_HOURS (domyślnie 24)
 
-Dane logowania w .env: PGNIG_LOGIN (login do eBOK) i PGNIG_PASSWORD. Token działa ok. godziny; każdy
+Dane logowania w konfiguracji aplikacji: PGNIG_LOGIN (login do eBOK) i PGNIG_PASSWORD. Token działa ok. godziny; każdy
 przebieg to jedno logowanie. Obsługiwane jest logowanie bezpośrednie (konto eBOK, dawniej PGNiG).
 """
 import json
@@ -153,7 +153,7 @@ def _d(v):
 def _client():
     missing = [k for k in ("PGNIG_LOGIN", "PGNIG_PASSWORD") if not os.environ.get(k)]
     if missing:
-        sys.exit("Ustaw w .env: " + ", ".join(missing))
+        sys.exit("Ustaw w konfiguracji aplikacji: " + ", ".join(missing))
     c = Client(os.environ["PGNIG_LOGIN"], os.environ["PGNIG_PASSWORD"])
     c.login()
     return c
@@ -250,7 +250,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     if "--probe" in sys.argv:
         if not (os.environ.get("PGNIG_LOGIN") and os.environ.get("PGNIG_PASSWORD")):
-            sys.exit("Ustaw w .env: PGNIG_LOGIN, PGNIG_PASSWORD")
+            sys.exit("Ustaw w konfiguracji aplikacji: PGNIG_LOGIN, PGNIG_PASSWORD")
         probe()
     elif "--loop" in sys.argv:
         hours = float(os.environ.get("PGNIG_INTERVAL_HOURS", "24"))

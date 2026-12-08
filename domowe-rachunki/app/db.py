@@ -70,6 +70,14 @@ CREATE TABLE IF NOT EXISTS manual_items (     -- własne pozycje miesiąca (np. 
   note TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS fuel_history (     -- poglądowa historia paliwa z Drivvo
+  vehicle TEXT NOT NULL,
+  date TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  liters REAL,
+  amount REAL NOT NULL,
+  PRIMARY KEY (vehicle, date, kind)
+);
 CREATE TABLE IF NOT EXISTS processed_mail (
   message_id TEXT PRIMARY KEY,
   processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
