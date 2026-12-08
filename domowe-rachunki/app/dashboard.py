@@ -114,6 +114,8 @@ st.sidebar.caption(f"Wersja {VERSION}" + (f" ({_sha})" if _sha else "") +
                    (f" · zbudowano {_built.read_text().strip()}" if _built.exists() else ""))
 
 st.title("Rachunki domowe")
+if Path("/data/options.json").exists():                 # w Home Assistant ten panel jest pod nowym widokiem
+    st.markdown('<a href="../" target="_self">‹ Wróć do nowego widoku</a>', unsafe_allow_html=True)
 if "flash" in st.session_state:
     st.success(st.session_state.pop("flash"))
 if not bills.empty:

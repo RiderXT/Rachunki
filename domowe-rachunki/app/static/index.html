@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rachunki</title>
+<style>
+:root{--bg:#12151c;--card:#1c222c;--line:#2b3340;--text:#eef1f6;--muted:#98a4b3;--main:#4f7cff;--warn:#ffb020;--bad:#f08a7c;--good:#8fce8f}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Roboto,sans-serif;padding-bottom:78px;font-variant-numeric:tabular-nums}
+.wrap{max-width:640px;margin:0 auto}main{padding:0 14px}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px;margin-bottom:12px}
+header .wrap{display:flex;align-items:center;gap:14px}
+#logo{width:56px;height:56px;border-radius:50%;background:var(--main);display:flex;align-items:center;justify-content:center;flex:none}
+header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:13px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#logo svg{width:30px;height:30px;stroke:#fff}
+button,input{font:inherit}button{cursor:pointer;color:var(--text)}
+.card{display:block;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;text-align:left}
+.card.accent{border-left:5px solid var(--warn)}.card.alert{border-left:5px solid var(--bad)}.card.done{border-left:5px solid var(--good)}
+h3{font-size:15px;margin-bottom:8px;color:var(--warn)}.big{font-size:27px;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{text-align:center;min-width:0}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border:0;border-bottom:1px solid var(--line);width:100%;background:none;text-align:left}
+.row:last-child{border:0}
+.dot{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.prad{background:#2a78d6}.gaz{background:#eb6834}.woda{background:#1baf7a}.sub{background:#8b6fe8}.per{background:#c2568f}.man{background:#6b7688}.paliwo{background:#d99413}
+.mid{flex:1;min-width:0;overflow-wrap:anywhere}.end{text-align:right;white-space:nowrap}
+.tick{width:30px;height:30px;border-radius:50%;border:2px solid var(--muted);display:flex;align-items:center;justify-content:center;flex:none;color:transparent}
+.paid .tick{background:var(--good);border-color:var(--good);color:#12151c}.paid .mid,.paid .end{opacity:.65}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;padding:9px 2px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--muted)}
+.tabs button.on{border-color:var(--main);color:var(--text);background:#4f7cff22}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:10px}
+input{width:100%;margin-top:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;font-size:16px}
+.btn{display:block;width:100%;padding:13px;border-radius:30px;border:0;background:var(--main);color:#fff;font-weight:700;text-align:center;text-decoration:none;margin-bottom:10px}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--text)}
+.err{color:var(--bad);margin-bottom:8px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0}
+nav button{background:none;border:0;color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;flex:1}
+nav button.on{color:var(--main);font-weight:700}nav svg{width:24px;height:24px}
+</style></head><body>
+<header><div class="wrap"><span id="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg></span><div><b id="title">Rachunki</b><small id="sub"></small></div></div></header>
+<main class="wrap" id="main">Wczytuję…</main>
+<nav><button data-v="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Start</button><button data-v="pay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18"/></svg>Płatności</button><button data-v="bills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>Faktury</button><button data-v="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></svg>Statystyki</button><button data-v="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Więcej</button></nav>
+<script>
+const ICONS={"home": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 11l9-8 9 8M5 10v10h14V10\"/></svg>", "prad": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M13 2L4 14h7l-1 8 9-12h-7z\"/></svg>", "gaz": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3c1 5 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 2 2s0-4 1-7z\"/></svg>", "woda": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3s7 8 7 12a7 7 0 0 1-14 0c0-4 7-12 7-12z\"/></svg>", "sub": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 0 0-15-3M4 4v4h4M4 13a8 8 0 0 0 15 3M20 20v-4h-4\"/></svg>", "per": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 6h16v15H4zM4 10h16M8 3v4M16 3v4\"/></svg>", "man": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 20l4-1 12-12-3-3L5 16z\"/></svg>", "paliwo": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 21V4h10v17M3 21h12M6 9h6M14 11h3v6a1.5 1.5 0 0 0 3 0V8l-3-3\"/></svg>", "check": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 13l4 4L19 7\"/></svg>"};
+const MONTHS=['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','sierpień','wrzesień','październik','listopad','grudzień'];
+const $=s=>document.querySelector(s), main=$('#main');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const zl=v=>Math.round(v).toLocaleString('pl-PL')+' zł';
+const exact=v=>v.toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł';
+const monthName=m=>MONTHS[+m.slice(5)-1]+' '+m.slice(0,4);
+const day=d=>new Date(d+'T00:00').toLocaleDateString('pl-PL',{day:'numeric',month:'short'});
+const shift=(m,k)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const items=n=>n===1?'1 pozycja':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?n+' pozycje':n+' pozycji';
+let view='start', S=null, M=null, month=null, adding=false, asked=0;
+
+const dot=t=>`<span class="dot ${esc(t)}">${ICONS[t]||ICONS.man}</span>`;
+const row=(t,name,info,right,extra='')=>`<div class="row">${dot(t)}<div class="mid">${esc(name)}<br><small>${esc(info)}</small></div><div class="end">${right}${extra?'<br>'+extra:''}</div></div>`;
+
+function startView(){
+  const t=S.totals;
+  let h='';
+  if(S.overdue.count) h+=`<button class="card alert" data-go="${esc(S.overdue.month)}"><b>Zaległe z poprzednich miesięcy</b><br><small>${items(S.overdue.count)} na ${zl(S.overdue.amount)} · dotknij, aby zobaczyć</small></button>`;
+  if(S.waiting.length) h+=`<button class="card alert" data-v="bills"><b>Faktury czekające na PDF</b><br><small>${S.waiting.map(esc).join(', ')}</small></button>`;
+  if(S.partial) h+=`<button class="card alert" data-v="bills"><b>Faktury z niepełnymi danymi: ${S.partial}</b><br><small>brak kwoty albo okresu rozliczenia</small></button>`;
+  h+=`<button class="card ${t.n_left?'accent':'done'}" data-go="${S.month}"><h3>Do zapłaty: ${MONTHS[+S.month.slice(5)-1]}</h3><div class="big">${zl(t.left)}</div><small>${t.n_left?items(t.n_left)+' · ':''}zapłacone ${t.n_paid} z ${t.n}</small></button>`;
+  h+=`<div class="grid"><div class="card"><small>Odkładaj na media</small><div class="big">${zl(S.savings)}</div><small>miesięcznie</small></div><div class="card"><small>Stałe wydatki</small><div class="big">${zl(S.fixed)}</div><small>miesięcznie</small></div></div>`;
+  if(S.fuel) h+=`<div class="card">${row('paliwo','Paliwo','średnio miesięcznie',zl(S.fuel))}</div>`;
+  if(S.balances.length) h+=`<div class="card"><h3>Konta u dostawców</h3>${S.balances.map(b=>row(b.type,b.name,b.date?'stan z '+day(b.date):'',zl(Math.abs(b.value)),b.value>=0?'<small style="color:var(--good)">nadpłata</small>':'<small style="color:var(--bad)">zaległość</small>')).join('')}</div>`;
+  h+=`<div class="card"><h3>Najbliższe płatności</h3>${S.upcoming.map(u=>row(u.type,u.name,u.days===0?'dzisiaj':u.days===1?'jutro':'za '+u.days+' dni · '+day(u.date),exact(u.amount))).join('')||'<small>Brak zaplanowanych w ciągu 30 dni.</small>'}</div>`;
+  return h;
+}
+
+const payRow=i=>`<button class="row ${i.paid?'paid':''}" data-key="${esc(i.key)}" aria-pressed="${i.paid}">${dot(i.type)}<div class="mid">${esc(i.name)}<br><small>${esc([i.due&&(i.bill?'wystawiona ':'termin ')+day(i.due),i.info].filter(Boolean).join(' · '))}</small></div><div class="end">${i.estimated?'ok. ':''}${exact(i.amount)}</div><span class="tick">${ICONS.check}</span></button>`;
+
+function payView(){
+  const todo=M.items.filter(i=>!i.paid), done=M.items.filter(i=>i.paid);
+  let h=`<div class="tabs"><button data-month="${shift(M.month,-1)}">‹ ${MONTHS[+shift(M.month,-1).slice(5)-1]}</button><button class="on">${MONTHS[+M.month.slice(5)-1]}</button><button data-month="${shift(M.month,1)}">${MONTHS[+shift(M.month,1).slice(5)-1]} ›</button></div><div class="err" id="err"></div>`;
+  h+=`<div class="card"><h3>Do zapłacenia · ${exact(M.totals.left)}</h3>${todo.map(payRow).join('')||'<small>Nic nie zostało.</small>'}</div>`;
+  if(done.length) h+=`<div class="card"><h3>Zapłacone · ${exact(M.totals.paid)}</h3>${done.map(payRow).join('')}</div>`;
+  if(adding) h+=`<form class="card" id="add"><h3>Własna pozycja</h3><label>Nazwa<input name="name" maxlength="80" required></label><label>Kwota (zł)<input name="amount" inputmode="decimal" required></label><label>Notatka<input name="note" maxlength="120"></label><button class="btn">Dodaj</button></form>`;
+  else h+='<button class="btn ghost" data-add="1">Dodaj własną pozycję</button>';
+  const own=M.items.filter(i=>i.manual_id);
+  if(own.length) h+=`<div class="card"><h3>Usuń własną pozycję</h3>${own.map(i=>`<button class="btn ghost" data-del="${i.manual_id}">${esc(i.name)} · ${exact(i.amount)}</button>`).join('')}</div>`;
+  return h;
+}
+
+// ekrany z kolejnych etapów: na razie prowadzą do dotychczasowego panelu
+const LATER={bills:['Faktury','Wgrywanie PDF, lista faktur, tankowania i faktury ręczne'],stats:['Statystyki','Wykresy i porównania prądu, gazu, wody i paliwa'],more:['Więcej','Subskrypcje, koszty roczne, import CSV']};
+function laterView(){
+  const [title,text]=LATER[view];
+  return `<div class="card"><h3>${title}</h3><p>${text} są jeszcze w dotychczasowym panelu.</p></div><a class="btn" href="panel/">Otwórz dotychczasowy panel</a>${view==='more'&&S?`<small>Wersja ${esc(S.version)}</small>`:''}`;
+}
+
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  $('#title').textContent={start:'Rachunki',pay:'Płatności',bills:'Faktury',stats:'Statystyki',more:'Więcej'}[view];
+  $('#sub').textContent=view==='pay'&&M?monthName(M.month)+' · zostało '+zl(M.totals.left):view==='start'&&S?monthName(S.month):'';
+  main.innerHTML=view==='start'?(S?startView():'Wczytuję…'):view==='pay'?(M?payView():'Wczytuję…'):laterView();
+  const f=$('#add');
+  if(f) f.onsubmit=ev=>{ev.preventDefault();send('api/manual',{...Object.fromEntries(new FormData(f)),month:M.month}).then(ok=>{if(ok){adding=false;render()}})};
+}
+
+async function load(){
+  const mine=++asked;
+  try{
+    const r=await fetch(view==='pay'?'api/month?m='+month:'api/start');
+    if(!r.ok) throw 0;
+    const j=await r.json();
+    if(mine!==asked) return;
+    if(view==='pay') M=j;else S=j;
+    month=month||j.month;
+    render();
+  }catch(e){main.textContent='Nie udało się wczytać danych. Spróbuj ponownie za chwilę.'}
+}
+
+async function send(url,body){
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j=await r.json();
+    if(!r.ok) throw new Error(j.error);
+    ++asked;M=j;render();return true;
+  }catch(e){const el=$('#err');if(el){el.textContent=e.message||'Nie udało się zapisać.';el.scrollIntoView({block:'center'})}return false}
+}
+
+function go(v,m){
+  view=v;adding=false;
+  if(m){month=m;M=null}
+  if(v==='pay'){month=month||S?.month;if(M&&M.month!==month) M=null}
+  render();scrollTo(0,0);
+  if(v==='start'||v==='pay') load();
+}
+
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');
+  if(!b) return;
+  const d=b.dataset;
+  if(d.v) go(d.v);
+  else if(d.go) go('pay',d.go);
+  else if(d.month){month=d.month;M=null;adding=false;render();load()}
+  else if(d.key){const i=M.items.find(x=>x.key===d.key);send('api/paid',{month:M.month,key:i.key,paid:!i.paid})}
+  else if(d.add){adding=true;render();$('#add input').focus()}
+  else if(d.del){if(d.sure) send('api/manual-delete',{id:d.del,month:M.month});else{d.sure=1;b.textContent='Kliknij ponownie, aby usunąć'}}
+});
+render();load();
+</script></body></html>

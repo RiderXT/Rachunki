@@ -67,7 +67,8 @@ def main():
     os.environ.update(DB_PATH=str(DB), PDF_DIR="/pdf")
     import_database()
 
-    commands = [PANEL + ["--server.address=127.0.0.1"], ["nginx", "-c", "/srv/nginx-ha.conf"]]
+    commands = [PANEL + ["--server.address=127.0.0.1", "--server.baseUrlPath=panel"],
+                [sys.executable, "-m", "app.web"], ["nginx", "-c", "/srv/nginx-ha.conf"]]
     if os.environ.get("IMAP_HOST"):
         commands.append([sys.executable, "-m", "app.water_mail", "--loop"])
     if os.environ.get("PGNIG_LOGIN"):
