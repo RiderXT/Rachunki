@@ -92,7 +92,9 @@ def fund(today=None):
     start = since or min((d["date"] for d in history), default=None)
     spent = sum(a for key, when, a in paid_periodic() if start and when and when >= start and key not in included)
     paid = sum(d["amount"] for d in new)
-    return {"balance": float(base["amount"]) + paid - spent, "start": float(base["amount"]), "since": since,
+    month = (today or date.today()).strftime("%Y-%m")
+    return {"this_month": sum(d["amount"] for d in new if d["date"][:7] == month),
+            "balance": float(base["amount"]) + paid - spent, "start": float(base["amount"]), "since": since,
             "paid": paid, "spent": spent}
 
 
@@ -103,3 +105,38 @@ def set_fund(amount, today=None):
         last_id = c.execute("SELECT COALESCE(MAX(id), 0) AS i FROM deposits").fetchone()["i"]
     db.set_setting("periodic_pool", {"amount": amount, "as_of": today.isoformat(), "last_id": last_id,
                                      "paid": [key for key, _, _ in paid_periodic()]})
+
+
+def fund_due(today=None):
+    """Pozycja „na koszty roczne” w płatnościach bieżącego miesiąca: ile dopłacić, żeby fundusz miał tyle, ile
+    powinien za miesiąc. Wpłaty z tego miesiąca się nie liczą, więc kwota nie znika po ich zrobieniu. None, gdy nie ma
+    kosztów rocznych."""
+    today = today or date.today()
+    table = subscriptions.periodic_table(subscriptions.load("periodic"), today)
+    if table.empty:
+        return None
+    s, f, r = subscriptions.periodic_summary(table), fund(today), rule(FUND)
+    surplus = f["balance"] - f["this_month"] - s["target_now"]
+    amount = round(max(0.0, s["monthly"] - surplus), 2)
+    if amount:
+        info = f"rata {s['monthly']:.0f} zł" + (f", brakuje {-surplus:.0f} zł" if surplus < -0.5 else "")
+    else:
+        info = f"nadwyżka {surplus:.0f} zł, można dopłacić"
+    if r:
+        info += f" · stała wpłata {r['amount']:.0f} zł liczy się sama"
+    return {"amount": amount, "info": info, "day": int(r["day"]) if r else None}
+
+
+def fund_tick(month, paid, today=None):
+    """Odhaczenie bez stałej wpłaty dopisuje wpłatę do funduszu; cofnięcie ją usuwa."""
+    today = today or date.today()
+    ticks = db.get_setting("fund_ticks", {})
+    if paid and month not in ticks and not rule(FUND):
+        due = fund_due(today)
+        if due and due["amount"]:
+            with db.conn() as c:
+                ticks[month] = c.execute("INSERT INTO deposits (utility, date, amount) VALUES (?,?,?)",
+                                         [FUND, today.isoformat(), due["amount"]]).lastrowid
+    elif not paid and month in ticks:
+        delete(ticks.pop(month))
+    db.set_setting("fund_ticks", ticks)

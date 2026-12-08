@@ -39,7 +39,7 @@ def items(rows, bills):
     for r in rows.itertuples():
         prefix = r.key.split(":")[0]
         kind = utility.get(r.key) or (r.key.split(":")[1] if prefix == "est" else
-                                      {"sub": "sub", "per": "per", "loan": "loan", "save": "save"}.get(prefix, "man"))
+                                      {"sub": "sub", "per": "per", "loan": "loan", "save": "save", "fund": "per"}.get(prefix, "man"))
         name = stats.UTILITIES.get(kind, r.name)
         due = None if r.due is None or pd.isna(r.due) else pd.Timestamp(r.due).date().isoformat()
         if prefix == "bill":
@@ -136,6 +136,8 @@ def set_paid(body):
     month = str(pd.Period(body["month"], "M"))
     if body["key"] not in {i["key"] for i in month_view(month)["items"]}:
         raise ValueError("Nie ma takiej pozycji.")
+    if body["key"].startswith("fund:"):
+        accounts.fund_tick(month, bool(body["paid"]))
     checklist.set_paid(month, body["key"], bool(body["paid"]))
     return month
 
