@@ -36,9 +36,10 @@ def _ratio(a, b):
 
 
 def report(entries, tank=50.0, main="LPG"):
-    """Statystyki paliwowe liczą tylko paliwo `main`; pozostałe są jedynie kosztem w zestawieniu ogólnym."""
+    """Koszty i litry obejmują wszystkie paliwa; spalanie, ceny i prognozy tankowania tylko paliwo `main`."""
     entries = sorted(entries, key=lambda e: (e["date"], e["id"]))
     fills = [e for e in entries if e["kind"] == "fuel" and e.get("fuel") == main]
+    every = [e for e in entries if e["kind"] == "fuel"]
     segs = segments(fills)
     by_start = {s[0]: s[3] / s[2] * 100 for s in segs}
     for e in entries:
@@ -51,10 +52,16 @@ def report(entries, tank=50.0, main="LPG"):
         return days, (max(odo) - min(odo) if odo else 0)
 
     days, km = span(entries)
-    fdays, fkm = span(fills)
+    fdays, fkm = span(every)
+    mkm = span(fills)[1]
     cost = sum(e["total"] for e in entries)
-    fcost = sum(e["total"] for e in fills)
-    liters = sum(e["liters"] for e in fills)
+    fcost = sum(e["total"] for e in every)
+    liters = sum(e["liters"] for e in every)
+    main_cost = sum(e["total"] for e in fills)
+    main_liters = sum(e["liters"] for e in fills)
+    by_fuel = [{"fuel": name, "cost": sum(e["total"] for e in every if e["fuel"] == name),
+                "liters": sum(e["liters"] for e in every if e["fuel"] == name)}
+               for name in sorted({e["fuel"] for e in every}, key=lambda f: (f != main, f))]
     cons = _consumption(segs)
     prices = [e["price"] for e in fills if e["price"]]
     visits = len(fills)
@@ -69,7 +76,7 @@ def report(entries, tank=50.0, main="LPG"):
         odo = [e["odometer"] for e in items if e["odometer"]]
         months.append({
             "month": key, "cost": sum(e["total"] for e in items),
-            "fuel": sum(e["total"] for e in mf),
+            "fuel": sum(e["total"] for e in items if e["kind"] == "fuel"),
             "km": max(odo) - (max(before) if before else min(odo)) if odo else 0,
             # odcinek należy do miesiąca tankowania, które go zamyka
             "consumption": _consumption([s for s in segs if s[1] in ids]),
@@ -92,11 +99,11 @@ def report(entries, tank=50.0, main="LPG"):
                     "km_day": _ratio(km, days), "count": len(entries)},
         "fuel": {"count": visits, "full": sum(1 for f in fills if f["full"]),
                  "cost": fcost, "per_day": _ratio(fcost, fdays), "per_km": _ratio(fcost, fkm),
-                 "liters": liters, "per_fill": _ratio(liters, visits), "liters_day": _ratio(liters, fdays),
-                 "price": _ratio(fcost, liters), "price_min": min(prices, default=None),
+                 "liters": liters, "per_fill": _ratio(main_liters, visits), "liters_day": _ratio(liters, fdays),
+                 "price": _ratio(main_cost, main_liters), "by_fuel": by_fuel, "price_min": min(prices, default=None),
                  "price_max": max(prices, default=None), "consumption": cons,
                  "cons_min": min(by_start.values(), default=None), "cons_max": max(by_start.values(), default=None),
-                 "km_between": _ratio(fkm, gaps) if gaps > 0 else None, "days_between": gap_days,
+                 "km_between": _ratio(mkm, gaps) if gaps > 0 else None, "days_between": gap_days,
                  "range": tank / cons * 100 if cons else None,
                  "month_forecast": fcost / fdays * 30 if fdays > 1 else None},
     }

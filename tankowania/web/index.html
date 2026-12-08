@@ -66,7 +66,7 @@ const n=(v,d=2)=>v==null?'–':v.toLocaleString('pl-PL',{minimumFractionDigits:d
 const day=s=>new Date(s).toLocaleDateString('pl-PL',{day:'numeric',month:'short'});
 const monthName=k=>new Date(k+'-01').toLocaleDateString('pl-PL',{month:'long',year:'numeric'}).toUpperCase();
 const now=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
-const card=(title,color,label,value,unit,a,b)=>`<div class="card" style="--c:${color}"><h3>${title}</h3><small>${label}</small><div class="big">${value} <span>${unit}</span></div>${a?`<div class="row"><div><small>${a[0]}</small><br>${a[1]}</div>${b?`<div><small>${b[0]}</small><br>${b[1]}</div>`:''}</div>`:''}</div>`;
+const card=(title,color,label,value,unit,a,b,extra='')=>`<div class="card" style="--c:${color}"><h3>${title}</h3><small>${label}</small><div class="big">${value} <span>${unit}</span></div>${extra}${a?`<div class="row"><div><small>${a[0]}</small><br>${a[1]}</div>${b?`<div><small>${b[0]}</small><br>${b[1]}</div>`:''}</div>`:''}</div>`;
 
 const PUMP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M3 21h12M6 9h6M14 11h2a1 1 0 0 1 1 1v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>';
 
@@ -124,7 +124,7 @@ function fuelCharts(){
   const price=own.map(e=>({d:e.date,v:e.price}));
   const m=D.months.slice(0,6).reverse(),max=Math.max(1,...m.map(x=>x.fuel));
   return line('Spalanie '+esc(main)+' (l/100km)',cons,D.fuel.consumption,1)+line('Cena '+esc(main)+' (zł/l)',price,D.fuel.price,2)
-   +`<div class="card" style="--c:var(--fuel)"><h3>${esc(main)} miesięcznie (zł)</h3><div class="bars">${m.map(x=>`<div class="bar">${Math.round(x.fuel)}<div style="height:${x.fuel/max*110}px;background:var(--fuel)"></div>${new Date(x.month+'-01').toLocaleDateString('pl-PL',{month:'short'})}</div>`).join('')}</div></div>`;
+   +`<div class="card" style="--c:var(--fuel)"><h3>Paliwo miesięcznie (zł)</h3><div class="bars">${m.map(x=>`<div class="bar">${Math.round(x.fuel)}<div style="height:${x.fuel/max*110}px;background:var(--fuel)"></div>${new Date(x.month+'-01').toLocaleDateString('pl-PL',{month:'short'})}</div>`).join('')}</div></div>`;
 }
 
 const SUGGEST=[['Wymiana oleju',15000,12],['Serwis okresowy',15000,12],['Opony - rotacja',10000,''],['Ubezpieczenie','',12],['Przegląd rejestracyjny','',12],['Podatek','',12]];
@@ -154,7 +154,8 @@ function reports(){
   const f=D.fuel,g=D.general, F='var(--fuel)';
   let h=`<div class="tabs"><button data-tab="general" class="${tab==='general'?'on':''}">Ogólne</button><button data-tab="fuel" class="${tab==='fuel'?'on':''}">Tankowanie</button></div>`;
   if(tab==='general') return h+`<div class="grid">${card('Koszt','var(--spend)','Łącznie',n(g.cost),'zł',['Na dzień',n(g.per_day)+' zł'],['Na km',n(g.per_km)+' zł'])}${card('Odległość','var(--main)','Łącznie',g.km,'km',['Średnio dziennie',n(g.km_day,0)+' km'])}</div>`+chart();
-  return h+`<div class="grid">${card('Koszt',F,'Łącznie',n(f.cost),'zł',['Na dzień',n(f.per_day)+' zł'],['Na km',n(f.per_km)+' zł'])}${card('Objętość',F,'Łącznie',n(f.liters,1),'l',['Na tankowanie',n(f.per_fill,1)+' l'],['Na dzień',n(f.liters_day,1)+' l'])}${card('Średnia cena',F,'Cena za litr',n(f.price,2),'zł',['Najniższa',n(f.price_min,2)],['Najwyższa',n(f.price_max,2)])}${card('Spalanie',F,'Średnie',n(f.consumption,1),'l/100km',['Najniższe',n(f.cons_min,1)],['Najwyższe',n(f.cons_max,1)])}</div>
+  const split=value=>f.by_fuel.length>1?f.by_fuel.map(x=>`<div><small>${esc(x.fuel)}:</small> ${value(x)}</div>`).join(''):'';
+  return h+`<div class="grid">${card('Koszt',F,'Łącznie',n(f.cost),'zł',['Na dzień',n(f.per_day)+' zł'],['Na km',n(f.per_km)+' zł'],split(x=>n(x.cost)+' zł'))}${card('Objętość',F,'Łącznie',n(f.liters,1),'l',['Na tankowanie '+esc(D.settings.fuel),n(f.per_fill,1)+' l'],['Na dzień',n(f.liters_day,1)+' l'],split(x=>n(x.liters,1)+' l'))}${card('Średnia cena',F,'Litr '+esc(D.settings.fuel),n(f.price,2),'zł',['Najniższa',n(f.price_min,2)],['Najwyższa',n(f.price_max,2)])}${card('Spalanie',F,'Średnie '+esc(D.settings.fuel),n(f.consumption,1),'l/100km',['Najniższe',n(f.cons_min,1)],['Najwyższe',n(f.cons_max,1)])}</div>
   <div class="card" style="--c:${F}"><h3>Rutyna tankowania</h3><div class="row"><div><small>Między tankowaniami</small><br>${n(f.km_between,0)} km</div><div><small>Częstotliwość</small><br>${n(f.days_between,0)} dni</div></div><div class="row"><div><small>Szacowany zasięg</small><br>${n(f.range,0)} km</div><div><small>Prognoza miesięczna</small><br>${n(f.month_forecast)} zł</div></div><div class="row"><div><small>${f.full} z ${f.count} tankowań do pełna</small></div></div></div>`+fuelCharts();
 }
 
