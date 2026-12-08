@@ -64,6 +64,11 @@ nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width
 .chip input:focus-visible+span{text-decoration:underline}
 .chip button{background:none;border:0;border-left:1px solid var(--line);color:var(--muted);padding:8px 11px}
 .own{display:flex;gap:8px;align-items:center}.own input{flex:1;min-width:0}.own button{margin:3px 0 0}
+.grid{grid-template-columns:1fr!important}
+.grid .card{text-align:center}
+.grid .main{display:flex;justify-content:center;align-items:baseline;flex-wrap:wrap;column-gap:10px}
+.grid .row{justify-content:center}.grid .row>div{flex:1;text-align:center!important}
+small.low{color:#8fce8f}small.high{color:#f08a7c}
 </style></head><body>
 <header><div class="wrap head-row"><span id="avatar"></span><div><b id="car"></b><small id="odo"></small></div></div></header>
 <main class="wrap" id="main"></main>
@@ -76,7 +81,8 @@ const n=(v,d=2)=>v==null?'–':v.toLocaleString('pl-PL',{minimumFractionDigits:d
 const day=s=>new Date(s).toLocaleDateString('pl-PL',{day:'numeric',month:'short'});
 const monthName=k=>new Date(k+'-01').toLocaleDateString('pl-PL',{month:'long',year:'numeric'}).toUpperCase();
 const now=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
-const card=(title,color,label,value,unit,a,b,extra='')=>`<div class="card" style="--c:${color}"><h3>${title}</h3><small>${label}</small><div class="big">${value} <span>${unit}</span></div>${extra}${a?`<div class="row"><div><small>${a[0]}</small><br>${a[1]}</div>${b?`<div><small>${b[0]}</small><br>${b[1]}</div>`:''}</div>`:''}</div>`;
+const tone=label=>label.startsWith('Najniż')?'low':label.startsWith('Najwyż')?'high':'';
+const card=(title,color,label,value,unit,a,b,extra='')=>`<div class="card" style="--c:${color}"><h3>${title}</h3><div class="main"><small>${label}</small><div class="big">${value} <span>${unit}</span></div></div>${extra}${a?`<div class="row"><div><small class="${tone(a[0])}">${a[0]}</small><br>${a[1]}</div>${b?`<div><small class="${tone(b[0])}">${b[0]}</small><br>${b[1]}</div>`:''}</div>`:''}</div>`;
 
 const WRENCH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a2.1 2.1 0 0 0 3 3l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.7 2.7-2.8-.7-.7-2.8z"/></svg>';
 const PUMP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M3 21h12M6 9h6M14 11h2a1 1 0 0 1 1 1v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>';
