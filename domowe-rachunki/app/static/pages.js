@@ -160,7 +160,7 @@ function importView(){
 }
 function settingsView(){
   return back('more','Więcej')+form('settings','',select('Zaległości licz od miesiąca','track_start',data.months.map(m=>[m,monthName(m)]),data.track_start)+
-    field(`Skarbonka: wpłata miesięczna (puste = ${data.piggy_default} zł)`,'piggy_amount',data.piggy_amount,'num')+field('Skarbonka: liczona od','piggy_from',data.piggy_from,'date'));
+    field('Skarbonka: kwota co miesiąc (zł), puste = wyłączona','piggy_amount',data.piggy_amount,'num')+field('Skarbonka: dzień miesiąca','piggy_day',data.piggy_day,'num'));
 }
 
 function accountView(){

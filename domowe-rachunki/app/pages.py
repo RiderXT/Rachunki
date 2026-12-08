@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from app import accounts, checklist, db, fuel, invoices, loans, meter, stats, subscriptions
+from app import accounts, checklist, db, fuel, invoices, loans, meter, piggy, stats, subscriptions
 
 MONTHS = "sty lut mar kwi maj cze lip sie wrz paź lis gru".split()
 COLORS = {"prad": "#2a78d6", "gaz": "#eb6834", "woda": "#1baf7a", "paliwo": "#d99413"}
@@ -135,14 +135,6 @@ def stats_general(bills, sav):
         out.append(table("Koszty roczne", ["Rok"] + [stats.UTILITIES[u] for u in yearly.columns],
                          [[str(y)] + [num(v) for v in r] for y, r in zip(yearly.index, yearly.values)],
                          "Wg kalendarza, bieżący rok niepełny."))
-    piggy = db.get_setting("piggy", {})
-    since = piggy.get("from") or date(date.today().year, 1, 1).isoformat()
-    paid_in = piggy.get("amount")
-    bal = stats.savings_balance(bills, round(media) if paid_in is None else paid_in, since)
-    if not bal.empty:
-        out.append(chart("lines", "Saldo skarbonki", bal[["saldo"]], {"saldo": "wpłaty − faktury"},
-                         note_=f"Wpłata {money(round(media) if paid_in is None else paid_in)} miesięcznie od {since}. "
-                               "Zmienisz w Więcej → Ustawienia."))
     return out
 
 
@@ -326,6 +318,9 @@ def breakdown_page(which):
                 credit.append({"type": "loan", "name": loan["name"], "amount": float(nxt["amount"]),
                                "info": f"rata {nxt['date']:%d.%m}"})
         groups.append(("Kredyty", credit))
+        if piggy.amount():
+            groups.append(("Skarbonka", [{"type": "save", "name": "Skarbonka", "amount": piggy.amount(),
+                                          "info": f"odkładane {piggy.get()['day']}. dnia miesiąca"}]))
         fuel_avg = fuel.average()
         if fuel_avg:
             groups.append(("Paliwo", [{"type": "paliwo", "name": "Paliwo", "amount": float(fuel_avg),
@@ -694,7 +689,7 @@ def subs_page():
     media = media_month(sav)
     fuel_avg = fuel.average() or 0.0
     parts = [("Subskrypcje", s["monthly"]), ("Koszty roczne (rata)", periodic), ("Media", media),
-             ("Raty kredytów", loans.monthly_total())]
+             ("Raty kredytów", loans.monthly_total()), ("Skarbonka", piggy.amount())]
     total = sum(v for _, v in parts)
     rows = [[n, money(v, 2), money(v * 12)] for n, v in parts + [("Razem", total), ("Paliwo", fuel_avg),
                                                                  ("Razem z paliwem", total + fuel_avg)]]
@@ -873,19 +868,16 @@ def loan_delete(body):
 
 # ---------- ustawienia ----------
 def settings_page():
-    _, sav = load()
-    piggy = db.get_setting("piggy", {})
+    box = piggy.get() or {}
     current = pd.Period(pd.Timestamp.today(), "M")
     return {"track_start": str(checklist.tracking_start()),
             "months": [str(m) for m in pd.period_range(current - 12, current, freq="M")][::-1],
-            "piggy_amount": piggy.get("amount"), "piggy_default": round(media_month(sav)),
-            "piggy_from": piggy.get("from") or date(date.today().year, 1, 1).isoformat()}
+            "piggy_amount": box.get("amount"), "piggy_day": box.get("day", 10)}
 
 
 def settings_save(body):
+    piggy.save(number(body.get("piggy_amount"), "Skarbonka"), int(number(body.get("piggy_day"), "Dzień") or 0))
     checklist.set_tracking_start(pd.Period(body["track_start"], "M"))
-    amount = number(body.get("piggy_amount"), "Wpłata")
-    db.set_setting("piggy", {"amount": amount, "from": day(body.get("piggy_from"), "Liczone od")})
     return "Zapisano ustawienia."
 
 

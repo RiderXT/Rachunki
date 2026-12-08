@@ -84,24 +84,6 @@ def suggested_savings(df, window=12):
     return pd.DataFrame(rows)
 
 
-def savings_balance(df, contribution, start_month):
-    """Saldo 'skarbonki': stałe wpłaty miesięczne minus faktury (wg daty wystawienia)."""
-    d = df[df["utility"] != "paliwo"].copy()   # paliwo to wydatek osobny od rachunków za media
-    d["pay_date"] = d["issue_date"].fillna(d["period_end"])
-    d = d.dropna(subset=["pay_date", "amount_gross"])
-    if d.empty:
-        return pd.DataFrame()
-    start = pd.Timestamp(start_month).to_period("M")
-    end = max(pd.Timestamp.today().to_period("M"), d["pay_date"].max().to_period("M"))
-    months = pd.period_range(start, end, freq="M")
-    paid = d.groupby(d["pay_date"].dt.to_period("M"))["amount_gross"].sum().reindex(
-        months, fill_value=0)
-    out = pd.DataFrame({"wplaty": float(contribution), "faktury": paid.values},
-                       index=months.to_timestamp())
-    out["saldo"] = (out["wplaty"] - out["faktury"]).cumsum()
-    return out
-
-
 # ----------------------------------------------------------------------------------
 # Woda: dom vs ogród, zużycie i koszty, porównanie rok do roku
 # ----------------------------------------------------------------------------------

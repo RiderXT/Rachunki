@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, unquote
 
 import pandas as pd
 
-from app import accounts, checklist, db, fuel, loans, meter, pages, stats, subscriptions
+from app import accounts, checklist, db, fuel, loans, meter, pages, piggy, stats, subscriptions
 from app.version import VERSION
 
 STATIC = Path(__file__).parent / "static"
@@ -38,7 +38,7 @@ def items(rows, bills):
     for r in rows.itertuples():
         prefix = r.key.split(":")[0]
         kind = utility.get(r.key) or (r.key.split(":")[1] if prefix == "est" else
-                                      {"sub": "sub", "per": "per", "loan": "loan"}.get(prefix, "man"))
+                                      {"sub": "sub", "per": "per", "loan": "loan", "save": "save"}.get(prefix, "man"))
         name = stats.UTILITIES.get(kind, r.name)
         due = None if r.due is None or pd.isna(r.due) else pd.Timestamp(r.due).date().isoformat()
         if prefix == "bill":
@@ -87,7 +87,7 @@ def start_view():
     periodic = subs_all[subs_all["category"] == "periodic"]
     media = float(sum(estimates.values()))
     fixed = media + subscriptions.summary(subs)["monthly"] \
-        + subscriptions.periodic_summary(subscriptions.periodic_table(periodic))["monthly"] + loans.monthly_total()
+        + subscriptions.periodic_summary(subscriptions.periodic_table(periodic))["monthly"] + loans.monthly_total() + piggy.amount()
 
     balances, waiting, partial = [], [], 0
     if not bills.empty:
@@ -111,6 +111,12 @@ def start_view():
                 for r in subscriptions.upcoming(subs_all, days=30).head(10).itertuples()]
     upcoming += [{"type": "loan", "name": u["name"], "amount": u["amount"], "date": u["date"].isoformat(),
                   "days": (u["date"] - today.date()).days} for u in loans.upcoming(days=30)]
+    box = piggy.in_month(month)
+    if box and box[0] < today.date():
+        box = piggy.in_month(month + 1)
+    if box and (box[0] - today.date()).days <= 30:
+        upcoming.append({"type": "save", "name": "Skarbonka", "amount": box[1], "date": box[0].isoformat(),
+                         "days": (box[0] - today.date()).days})
     upcoming = sorted(upcoming, key=lambda u: u["date"])[:10]
     fuel_avg = fuel.average()
     states = [loans.state(x) for x in loans.load()]
