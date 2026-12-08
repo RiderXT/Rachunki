@@ -52,7 +52,7 @@ def load():
 
 def data():
     entries, settings = load()
-    result = {"settings": settings, **calc.report(entries, float(settings["tank"]))}
+    result = {"settings": settings, **calc.report(entries, float(settings["tank"]), settings["fuel"])}
     with conn() as c:
         items = [dict(r) for r in c.execute("SELECT * FROM reminders")]
     result["car_odometer"] = car.odometer(settings["car_entity"])
@@ -125,13 +125,17 @@ def save(body):
            int(bool(body.get("full"))) if kind == "fuel" else None, note, missed]
     with conn() as c:
         if kind == "fuel":
-            others = "SELECT odometer FROM entries WHERE kind='fuel' AND id IS NOT ? AND date"
-            prev = c.execute(others + " < ? ORDER BY date DESC LIMIT 1", [eid, when]).fetchone()
-            nxt = c.execute(others + " > ? ORDER BY date LIMIT 1", [eid, when]).fetchone()
-            if prev and odometer <= prev[0]:
-                raise ValueError(f"Licznik musi być większy niż {prev[0]} km.")
-            if nxt and odometer >= nxt[0]:
-                raise ValueError(f"Licznik musi być mniejszy niż {nxt[0]} km (późniejsze tankowanie).")
+            # Między różnymi paliwami licznik może stać w miejscu (benzyna dolana bez jazdy);
+            # dla paliwa do statystyk musi rosnąć.
+            main = c.execute("SELECT value FROM settings WHERE key='fuel'").fetchone()
+            main = json.loads(main[0]) if main else SETTINGS["fuel"]
+            others = "SELECT odometer, fuel FROM entries WHERE kind='fuel' AND id IS NOT ? AND date"
+            for p in c.execute(others + " < ?", [eid, when]):
+                if odometer < p[0] or (odometer == p[0] and row[5] == p[1] == main):
+                    raise ValueError(f"Licznik musi być większy niż {p[0]} km.")
+            for n in c.execute(others + " > ?", [eid, when]):
+                if odometer > n[0] or (odometer == n[0] and row[5] == n[1] == main):
+                    raise ValueError(f"Licznik musi być mniejszy niż {n[0]} km (późniejsze tankowanie).")
         if eid:
             c.execute("UPDATE entries SET kind=?, date=?, odometer=?, liters=?, total=?, fuel=?, full=?, note=?, "
                       "missed=? WHERE id=?", [*row, int(eid)])

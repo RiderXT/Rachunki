@@ -4,7 +4,7 @@
 <style>
 :root{--bg:#12161c;--card:#1c222b;--line:#2d3541;--text:#eef1f5;--muted:#98a4b3;--main:#4f7cff;--fuel:#ffb020;--spend:#e5604d;--good:#56c288}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Roboto,sans-serif;padding-bottom:96px}
+body{background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Roboto,sans-serif;padding-bottom:76px}
 .wrap{max-width:640px;margin:0 auto;padding:0 14px}
 header{background:var(--card);border-bottom:1px solid var(--line);padding:14px;margin-bottom:12px}
 header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:13px}
@@ -23,7 +23,7 @@ header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:
 .dot.x{background:var(--spend)}.entry .mid{flex:1;min-width:0}.entry .end{text-align:right}
 .bars{display:flex;align-items:flex-end;gap:8px;height:150px}
 .bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:11px;color:var(--muted)}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding:2px 0}
 nav button{background:none;border:0;color:var(--muted);font-size:12px;padding:8px 6px}nav button.on{color:var(--main);font-weight:700}
 nav .add{width:58px;height:58px;border-radius:50%;background:var(--main);color:#fff;font-size:30px;margin-top:-30px}
 label{display:block;font-size:13px;color:var(--muted);margin-bottom:10px}
@@ -119,12 +119,12 @@ function line(title,pts,avg,digits){
 
 function fuelCharts(){
   const fills=D.entries.filter(e=>e.kind==='fuel').reverse();
-  const main=fills.at(-1)?.fuel, own=fills.filter(e=>e.fuel===main);
+  const main=D.settings.fuel, own=fills.filter(e=>e.fuel===main);
   const cons=own.filter(e=>e.consumption).map(e=>({d:e.date,v:e.consumption}));
   const price=own.map(e=>({d:e.date,v:e.price}));
   const m=D.months.slice(0,6).reverse(),max=Math.max(1,...m.map(x=>x.fuel));
   return line('Spalanie '+esc(main)+' (l/100km)',cons,D.fuel.consumption,1)+line('Cena '+esc(main)+' (zł/l)',price,D.fuel.price,2)
-   +`<div class="card" style="--c:var(--fuel)"><h3>Paliwo miesięcznie (zł)</h3><div class="bars">${m.map(x=>`<div class="bar">${Math.round(x.fuel)}<div style="height:${x.fuel/max*110}px;background:var(--fuel)"></div>${new Date(x.month+'-01').toLocaleDateString('pl-PL',{month:'short'})}</div>`).join('')}</div></div>`;
+   +`<div class="card" style="--c:var(--fuel)"><h3>${esc(main)} miesięcznie (zł)</h3><div class="bars">${m.map(x=>`<div class="bar">${Math.round(x.fuel)}<div style="height:${x.fuel/max*110}px;background:var(--fuel)"></div>${new Date(x.month+'-01').toLocaleDateString('pl-PL',{month:'short'})}</div>`).join('')}</div></div>`;
 }
 
 const SUGGEST=[['Wymiana oleju',15000,12],['Serwis okresowy',15000,12],['Opony - rotacja',10000,''],['Ubezpieczenie','',12],['Przegląd rejestracyjny','',12],['Podatek','',12]];
@@ -158,10 +158,30 @@ function reports(){
   <div class="card" style="--c:${F}"><h3>Rutyna tankowania</h3><div class="row"><div><small>Między tankowaniami</small><br>${n(f.km_between,0)} km</div><div><small>Częstotliwość</small><br>${n(f.days_between,0)} dni</div></div><div class="row"><div><small>Szacowany zasięg</small><br>${n(f.range,0)} km</div><div><small>Prognoza miesięczna</small><br>${n(f.month_forecast)} zł</div></div><div class="row"><div><small>${f.full} z ${f.count} tankowań do pełna</small></div></div></div>`+fuelCharts();
 }
 
+const lastPrice=fuel=>D.entries.find(x=>x.kind==='fuel'&&x.fuel===fuel)?.price?.toFixed(2)||'';
+
+// Czy przejechane km pasują do wlanych litrów? Sprawdzane tylko dla pełnego baku.
+function suspicious(d,id){
+  const num=x=>parseFloat(String(x).replace(',','.'));
+  const avg=D.fuel.consumption, odo=num(d.odometer);
+  let liters=num(d.liters);
+  if(!d.full||d.missed||d.fuel!==D.settings.fuel||!avg||!(liters>0)||!(odo>0)) return '';
+  for(const p of D.entries){                       // od najnowszych
+    if(p.kind!=='fuel'||p.fuel!==d.fuel||p.id===id||p.date>=d.date) continue;
+    if(!p.full){if(p.missed) return '';liters+=p.liters;continue}
+    const km=odo-p.odometer;
+    if(km<=0) return '';
+    const cons=liters/km*100;
+    if(Math.abs(cons/avg-1)<=.25) return '';
+    return `Sprawdź wpisane dane. Od ostatniego pełnego baku wychodzi ${km} km, a przy tylu litrach spodziewane ok. ${Math.round(liters/avg*100)} km (spalanie wyszłoby ${n(cons,1)} l/100km).`;
+  }
+  return '';
+}
+
 function form(kind){
   const e=editing||{date:now(),full:1,fuel:D.settings.fuel,note:kind==='fuel'?D.settings.station:''};
   const v=x=>x==null?'':esc(x);
-  const price=e.price?e.price.toFixed(2):(D.entries.find(x=>x.kind==='fuel')?.price?.toFixed(2)||'');
+  const price=e.price?e.price.toFixed(2):lastPrice(e.fuel);
   return `<form id="f" class="card"><h3>${editing?'Edytuj':'Nowe'} ${kind==='fuel'?'tankowanie':'wydatek'}</h3>
   <label>Data i godzina<input type="datetime-local" name="date" required value="${v(e.date)}"></label>
   <label>Licznik (km)${D.odometer?' · ostatni '+D.odometer:''}<input name="odometer" inputmode="numeric" value="${v(e.odometer)}"><small id="fromcar"></small></label>
@@ -174,7 +194,7 @@ function form(kind){
 
 function settingsForm(){
   const s=D.settings;
-  return `<form id="s" class="card"><h3>Ustawienia</h3><label>Nazwa auta<input name="vehicle" value="${esc(s.vehicle)}"></label><label>Pojemność baku (l)<input name="tank" inputmode="decimal" value="${esc(s.tank)}"></label><label>Domyślne paliwo<input name="fuel" value="${esc(s.fuel)}"></label><label>Domyślna stacja<input name="station" value="${esc(s.station)}"></label>
+  return `<form id="s" class="card"><h3>Ustawienia</h3><label>Nazwa auta<input name="vehicle" value="${esc(s.vehicle)}"></label><label>Pojemność baku (l)<input name="tank" inputmode="decimal" value="${esc(s.tank)}"></label><label>Paliwo do statystyk i domyślne<input name="fuel" value="${esc(s.fuel)}"></label><label>Domyślna stacja<input name="station" value="${esc(s.station)}"></label>
   <label>Przebieg z auta<select name="car_entity" id="carsel"><option value="${esc(s.car_entity)}">${esc(s.car_entity||'wykryj automatycznie')}</option></select></label>
   <label>Telefon do powiadomień<select name="notify" id="phone"><option value="${esc(s.notify)}">${esc(s.notify||'wyłączone')}</option></select></label>
   <label>Przypomnij tyle km wcześniej<input name="km_before" inputmode="numeric" value="${esc(s.km_before)}"></label>
@@ -219,7 +239,13 @@ function render(){
       if(t==='liters'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
       if(t==='price'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
     });
-    f.onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(f));post('api/save',{...d,kind:view,full:!!d.full,missed:!!d.missed,id:editing?.id})};
+    f.onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(f));const warn=view==='fuel'?suspicious(d,editing?.id):'';
+      if(warn&&f.dataset.ok!==warn){f.dataset.ok=warn;$('#err').textContent=warn;f.querySelector('.btn').textContent='Dane są poprawne, zapisz';return}
+      post('api/save',{...d,kind:view,full:!!d.full,missed:!!d.missed,id:editing?.id})};
+    f.addEventListener('input',ev=>{
+      if(ev.target.name==='fuel'&&!editing) f.price.value=lastPrice(ev.target.value);
+      if(f.dataset.ok){delete f.dataset.ok;$('#err').textContent='';f.querySelector('.btn').textContent='Zapisz'}
+    });
     const del=$('#del');
     if(del) del.onclick=()=>{if(del.dataset.sure) post('api/delete',{id:editing.id});else{del.dataset.sure=1;del.textContent='Kliknij ponownie, aby usunąć'}};
   }
