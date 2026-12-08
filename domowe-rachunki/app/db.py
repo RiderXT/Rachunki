@@ -109,6 +109,13 @@ CREATE TABLE IF NOT EXISTS loan_payments (
   effect TEXT,                        -- po nadpłacie: term (krócej) | installment (niższa rata)
   counted INTEGER NOT NULL DEFAULT 1  -- 0 = już uwzględniona w później przepisanym stanie z banku
 );
+CREATE TABLE IF NOT EXISTS piggy_ops (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  kind TEXT NOT NULL,   -- move (wypłata/zwrot, ze znakiem) | adjust (korekta stanu) | spend (wydane na cel)
+  amount REAL NOT NULL,
+  note TEXT
+);
 CREATE TABLE IF NOT EXISTS processed_mail (
   message_id TEXT PRIMARY KEY,
   processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP

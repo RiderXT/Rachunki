@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from app import accounts, checklist, db, fuel, invoices, loans, meter, piggy, stats, subscriptions
+from app import accounts, budget, checklist, db, fuel, invoices, loans, meter, piggy, stats, subscriptions
 
 MONTHS = "sty lut mar kwi maj cze lip sie wrz paź lis gru".split()
 COLORS = {"prad": "#2a78d6", "gaz": "#eb6834", "woda": "#1baf7a", "paliwo": "#d99413"}
@@ -882,19 +882,67 @@ def settings_save(body):
 def piggy_page():
     box = piggy.get() or {}
     dates = piggy.deposits()
+    ops = piggy.operations()
     blocks = []
     if dates:
-        frame = pd.DataFrame({"saldo": [(i + 1) * piggy.amount() for i in range(len(dates))]},
-                             index=pd.to_datetime(dates))
-        blocks.append(chart("lines", "Saldo skarbonki", frame, {"saldo": "odłożone"}))
-        rows = {}
-        for d in dates:
-            rows[d.year] = rows.get(d.year, 0) + 1
-        blocks.append(table("Wg lat", ["Rok", "Wpłat", "Kwota"],
-                            [[str(y), str(n), money(n * piggy.amount())] for y, n in sorted(rows.items(), reverse=True)],
-                            "Liczone obecną kwotą za cały okres."))
+        points = sorted({d.isoformat() for d in dates} | {o["date"] for o in ops})
+        should, real = [], []
+        for p in points:
+            plan = sum(1 for d in dates if d.isoformat() <= p) * piggy.amount()
+            spent = sum(o["amount"] for o in ops if o["kind"] == "spend" and o["date"] <= p)
+            should.append(plan - spent)
+            real.append(plan - spent + sum(o["amount"] for o in ops if o["kind"] != "spend" and o["date"] <= p))
+        frame = pd.DataFrame({"jest": real, "powinno": should}, index=pd.to_datetime(points))
+        blocks.append(chart("lines", "Saldo skarbonki", frame, {"jest": "jest", "powinno": "powinno być"},
+                            {"jest": "#4f7cff", "powinno": "#ffb020"}))
+    label = {"spend": "wydane na cel", "adjust": "korekta stanu"}
+    history = [{"id": o["id"], "date": o["date"],
+                "amount": -o["amount"] if o["kind"] == "spend" else o["amount"],
+                "label": label.get(o["kind"], "wypłata" if o["amount"] < 0 else "zwrot / dopłata")
+                + (f" · {o['note']}" if o["note"] else "")} for o in ops]
     return {"amount": box.get("amount"), "day": box.get("day", 10), "from": piggy.start() or date.today().isoformat(),
-            "balance": piggy.balance(), "count": len(dates), "blocks": blocks}
+            "balance": piggy.balance(), "target": piggy.target() if box else 0.0, "count": len(dates),
+            "history": history, "blocks": blocks, "today": date.today().isoformat()}
+
+
+def piggy_op(body):
+    piggy.add(body.get("kind"), number(body.get("amount"), "Kwota"), day(body.get("date"), "Data")
+              or date.today().isoformat(), str(body.get("note") or "").strip())
+    return "Zapisano."
+
+
+def piggy_delete(body):
+    piggy.delete(int(body["id"]))
+    return "Usunięto."
+
+
+# ---------- limity i powiadomienia ----------
+def budget_page():
+    bills, _ = load()
+    cfg = budget.config()
+    look = budget.outlook(bills)
+    blocks = [note(text_, "bad") for _, text_ in budget.alerts(bills)] \
+        or [note("Nic nie przekracza deklarowanych kwot.", "good")]
+    blocks.append(table("Plan i szacunek", ["", "Deklaruję", "Szacunek/mies.", "Za 3 mies."],
+                        [[budget.NAMES[u], money(o["declared"]) if o["declared"] else "–",
+                          money(o["month"]) if o["month"] else "–", money(o["ahead"]) if o["ahead"] else "–"]
+                         for u, o in look.items()],
+                        "Za 3 miesiące: te same miesiące rok wcześniej, skorygowane o ostatni trend."))
+    fields = {u: cfg.get(u) for u in budget.NAMES}
+    hints = {u: (accounts.rule(u) or {}).get("amount") for u in accounts.NAMES}
+    return {"blocks": blocks, "values": fields, "hints": hints, "yoy": cfg["yoy"], "notify": cfg["notify"],
+            "services": budget.services()}
+
+
+def budget_save(body):
+    budget.save({u: number(body.get(u), budget.NAMES[u]) for u in budget.NAMES},
+                int(number(body.get("yoy"), "Próg") or 0), str(body.get("notify") or ""))
+    return "Zapisano limity."
+
+
+def budget_test(body):
+    budget.send("Powiadomienie testowe z aplikacji Rachunki.")
+    return "Wysłano powiadomienie testowe."
 
 
 def piggy_save(body):
@@ -903,7 +951,7 @@ def piggy_save(body):
     return "Zapisano skarbonkę."
 
 
-ACTIONS = {"piggy-save": piggy_save, "fund-set": fund_set, "loan-payment-add": loan_payment_add, "loan-payment-delete": loan_payment_delete, "loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
+ACTIONS = {"piggy-op": piggy_op, "piggy-delete": piggy_delete, "budget-save": budget_save, "budget-test": budget_test, "piggy-save": piggy_save, "fund-set": fund_set, "loan-payment-add": loan_payment_add, "loan-payment-delete": loan_payment_delete, "loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
            "reading-add": reading_add, "reading-delete": reading_delete, "meter-sensor": meter_sensor,
            "history-delete": history_delete, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
            "sub-save": sub_save, "sub-delete": sub_delete, "periodic-settings": periodic_settings,

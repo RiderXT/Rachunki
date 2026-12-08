@@ -113,6 +113,15 @@ co miesiąc. Raty trafiają do Płatności i stałych wydatków.
 Na Starcie, w „Konta i odkładanie”, wiersz **Koszty roczne**: ile odłożone i ile powinno być. Wpłaty dodajesz ręcznie
 albo jako stałą co miesiąc; koszty oznaczone jako zapłacone odejmują się same.
 
+## Skarbonka, limity i powiadomienia
+
+**Start → Skarbonka**: stała kwota co miesiąc; wypłaty do oddania, zwroty, wydatki na cel (zmniejszają kwotę
+docelową) i poprawka stanu faktycznego.
+
+**Start → Limity i powiadomienia**: deklarowane kwoty na prąd, gaz, wodę i paliwo oraz telefon (aplikacja mobilna HA).
+Ostrzeżenie dostaniesz, gdy szacunek przekracza deklarację, gdy konto u dostawcy i wpłaty nie pokryją 3 miesięcy
+albo gdy ostatnie 3 miesiące zdrożały rok do roku. To samo ostrzeżenie przychodzi najwyżej raz w miesiącu.
+
 ## Paliwo
 
 Rachunki same nie pobierają faktur za paliwo. Bieżące dane i średni miesięczny wydatek pochodzą z aplikacji

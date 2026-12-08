@@ -42,8 +42,47 @@ def deposits(today=None):
     return [d for d in days if first <= d <= today]
 
 
+def operations():
+    with db.conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM piggy_ops ORDER BY date DESC, id DESC")]
+
+
+def target(today=None):
+    """Ile powinno być odłożone: wpłaty wg planu minus to, co wydano na cel."""
+    return len(deposits(today)) * amount() - sum(o["amount"] for o in operations() if o["kind"] == "spend")
+
+
 def balance(today=None):
-    return len(deposits(today)) * amount()
+    """Ile faktycznie jest: jak wyżej, plus wypłaty, zwroty i korekty."""
+    if not get():
+        return 0.0
+    return target(today) + sum(o["amount"] for o in operations() if o["kind"] != "spend")
+
+
+def add(kind, value, when, note="", today=None):
+    """kind: out (wypłata do oddania), back (zwrot/dopłata), spend (wydane na cel), set (obecny stan)."""
+    today = today or date.today()
+    if not get():
+        raise ValueError("Najpierw ustaw kwotę skarbonki.")
+    if value is None or value < 0 or (kind != "set" and value == 0):
+        raise ValueError("Podaj kwotę.")
+    if not when or when > today.isoformat():
+        raise ValueError("Data nie może być z przyszłości.")
+    if kind == "set":
+        kind, value = "adjust", value - balance(today)
+        if abs(value) < 0.005:
+            return
+    elif kind in ("out", "back"):
+        kind, value = "move", -value if kind == "out" else value
+    elif kind != "spend":
+        raise ValueError("Wybierz rodzaj operacji.")
+    with db.conn() as c:
+        c.execute("INSERT INTO piggy_ops (date, kind, amount, note) VALUES (?,?,?,?)", [when, kind, value, note[:80]])
+
+
+def delete(op_id):
+    with db.conn() as c:
+        c.execute("DELETE FROM piggy_ops WHERE id=?", [op_id])
 
 
 def save(value, day, since=None, today=None):

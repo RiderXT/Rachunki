@@ -1,6 +1,6 @@
 // Ekrany Faktury, Statystyki i Więcej.
 const MEDIA={prad:'Prąd',gaz:'Gaz',woda:'Woda'},NAMES={...MEDIA,paliwo:'Paliwo'};
-const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',loans:'Kredyty',piggy:'Skarbonka',loan:'Nadpłaty',meter:'Licznik prądu',settings:'Ustawienia'};
+const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',loans:'Kredyty',piggy:'Skarbonka',budget:'Limity',loan:'Nadpłaty',meter:'Licznik prądu',settings:'Ustawienia'};
 let page={name:'bills'}, data=null, msg=null, charts=[];
 const ui={filter:'',year:'',limit:40,tab:'',period:'',addTab:'pdf',hint:'prad',result:null,busy:false,edit:null,lump:'',monthly:''};
 
@@ -18,7 +18,7 @@ function openTab(v){open_(v==='bills'?'bills':v==='stats'?'stats':'more')}
 function open_(name,extra={}){
   if(name==='partial'){ui.filter='partial';ui.year='';name='bills'}
   page={name,...extra};data=null;msg=null;ui.edit=null;ui.result=null;
-  view=['bills','bill','add'].includes(name)?'bills':name==='stats'?'stats':name==='account'||name==='breakdown'||name==='piggy'?'account':'more';
+  view=['bills','bill','add'].includes(name)?'bills':name==='stats'?'stats':name==='account'||name==='breakdown'||name==='piggy'||name==='budget'?'account':'more';
   render();scrollTo(0,0);loadPage();
 }
 function url(){
@@ -77,7 +77,7 @@ document.addEventListener('pointerdown',ev=>{
 });
 function block(b){
   if(b.t==='tiles') return `<div class="grid">${b.items.map(i=>`<div class="card"><small>${esc(i.label)}</small><div class="big">${esc(i.value)}</div><small>${esc(i.sub)}</small></div>`).join('')}</div>`;
-  if(b.t==='note') return `<p class="muted" style="margin:0 4px 10px${b.kind==='good'?';color:var(--good)':''}">${esc(b.text)}</p>`;
+  if(b.t==='note') return `<p class="muted" style="margin:0 4px 10px${b.kind==='good'?';color:var(--good)':b.kind==='bad'?';color:var(--bad)':''}">${esc(b.text)}</p>`;
   if(b.t==='table') return `<div class="card"><h3>${esc(b.title)}</h3><div class="scroll"><table><tr>${b.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${b.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>${b.note?`<small>${esc(b.note)}</small>`:''}</div>`;
   return drawChart(b);
 }
@@ -182,9 +182,24 @@ function breakdownView(){
 }
 function piggyView(){
   let h=`<button class="btn ghost" data-v="start">‹ Start</button>`;
-  if(data.amount) h+=`<div class="card done"><h3>Odłożone</h3><div class="big">${exact(data.balance)}</div><small>${data.count} wpłat po ${exact(data.amount)}</small></div>`;
+  const missing=data.target-data.balance;
+  if(data.amount) h+=`<div class="card ${missing>0.5?'alert':'done'}"><h3>Jest w skarbonce</h3><div class="big">${exact(data.balance)}</div><small>powinno być ${exact(data.target)} · ${missing>0.5?'brakuje '+exact(missing):missing<-0.5?'nadwyżka '+exact(-missing):'wszystko się zgadza'}</small></div>`;
+  if(data.amount){
+    h+=form('piggy-op','Wypłata, zwrot, wydatek',select('Co robisz','kind',[['out','Wypłacam i oddam'],['back','Oddaję / dopłacam'],['spend','Wydane na cel (nie oddaję)']],'out')+field('Kwota (zł)','amount','','num','required')+field('Data','date',data.today,'date')+field('Notatka','note','','text','maxlength="80"'));
+    h+=form('piggy-op','Obecny stan',`<input type="hidden" name="kind" value="set">`+field('Ile faktycznie jest teraz (zł)','amount',Math.round(data.balance*100)/100,'num','required'),'Ustaw stan');
+  }
   h+=data.blocks.map(block).join('');
+  if(data.history.length) h+=`<div class="card"><h3>Historia</h3>${data.history.map(o=>`<div class="row"><div class="mid">${exact(o.amount)}<br><small>${day(o.date)} ${o.date.slice(0,4)} · ${esc(o.label)}</small></div><button class="btn ghost" data-delop="${o.id}" style="width:auto;margin:0">Usuń</button></div>`).join('')}</div>`;
   return h+form('piggy-save','Ustawienia skarbonki',field('Kwota co miesiąc (zł), puste = wyłączona','amount',data.amount,'num')+field('Dzień miesiąca','day',data.day,'num')+field('Liczona od','from',data.from,'date'));
+}
+function budgetView(){
+  const v=data.values;
+  const phones=[['','bez powiadomień'],...data.services.map(s=>[s,s.replace('mobile_app_','')])];
+  if(data.notify&&!data.services.includes(data.notify)) phones.push([data.notify,data.notify.replace('mobile_app_','')]);
+  let h=`<button class="btn ghost" data-v="start">‹ Start</button>`+data.blocks.map(block).join('');
+  const amount=(label,u)=>field(label+(data.hints[u]?` (puste = wpłata ${data.hints[u]} zł)`:''),u,v[u],'num');
+  h+=form('budget-save','Deklaruję co miesiąc (zł)',amount('Prąd','prad')+amount('Gaz','gaz')+amount('Woda','woda')+amount('Paliwo','paliwo')+field('Ostrzegaj o wzroście rok do roku od (%)','yoy',data.yoy,'num')+select('Telefon do powiadomień','notify',phones,data.notify));
+  return h+form('budget-test','','','Wyślij powiadomienie testowe');
 }
 function meterView(){
   let h=back('more','Więcej')+data.blocks.map(block).join('');
@@ -234,7 +249,7 @@ function renderPage(){
   if(!data){main.textContent='Wczytuję…';return}
   const p=page.name;
   const html=p==='bills'?billsView():p==='bill'?billView():p==='add'?addView():p==='stats'?statsView():p==='more'?moreView():
-    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='piggy'?piggyView():p==='breakdown'?breakdownView():p==='loan'?loanView():p==='meter'?meterView():settingsView();
+    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='piggy'?piggyView():p==='budget'?budgetView():p==='breakdown'?breakdownView():p==='loan'?loanView():p==='meter'?meterView():settingsView();
   main.innerHTML=`<div id="msg" class="${msg?.bad?'err':'ok'}">${esc(msg?.text||'')}</div>`+html;
 }
 
@@ -244,6 +259,10 @@ function pageClick(b,d){
   else if(d.break) open_('breakdown',{id:d.break});
   else if(d.account) open_('account',{id:d.account});
   else if(d.loan){ui.lump='';ui.monthly='';open_('loan',{id:d.loan})}
+  else if(d.delop){
+    if(!d.sure){d.sure=1;b.textContent='Na pewno?';return true}
+    post('api/piggy-delete',JSON.stringify({id:d.delop})).then(j=>{msg={text:j.message};loadPage()}).catch(e=>say(e.message,true));
+  }
   else if(d.delpay){
     if(!d.sure){d.sure=1;b.textContent='Na pewno?';return true}
     post('api/loan-payment-delete',JSON.stringify({id:d.delpay})).then(j=>{msg={text:j.message};loadPage()}).catch(e=>say(e.message,true));
