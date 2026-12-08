@@ -65,11 +65,9 @@ nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width
 .chip button{background:none;border:0;border-left:1px solid var(--line);color:var(--muted);padding:8px 11px}
 .own{display:flex;gap:8px;align-items:center}.own input{flex:1;min-width:0}.own button{margin:3px 0 0}
 .grid .card{text-align:center;padding-left:6px;padding-right:6px;min-width:0}
-.grid .main{display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:5px;white-space:nowrap}
-.grid .main small{text-align:left}
-.grid .split{display:grid;grid-template-columns:62px 1fr;align-items:baseline;column-gap:5px;white-space:nowrap}
-.grid .split small{text-align:left;font-size:11px}
-.grid .main small{font-size:11px}.grid .main .big{font-size:20px}.grid .main .big span{font-size:11px}
+.grid .card{font-variant-numeric:tabular-nums}
+.grid .main small{display:block}.grid .main .big{white-space:nowrap}.grid .main .big span{font-size:12px}
+.grid .split{text-align:left;white-space:nowrap;font-size:14px;padding:2px 0}.grid .main+.split{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}.grid .split small{margin-right:5px}
 .grid .row{justify-content:center}.grid .row>div{flex:1;text-align:center!important}
 small.low{color:#8fce8f}small.high{color:#f08a7c}
 </style></head><body>
@@ -177,7 +175,7 @@ function reports(){
   let h=`<div class="tabs"><button data-tab="general" class="${tab==='general'?'on':''}">Ogólne</button><button data-tab="fuel" class="${tab==='fuel'?'on':''}">Tankowanie</button></div>`;
   if(tab==='general') return h+`<div class="grid">${card('Koszt','var(--spend)','Łącznie',n(g.cost),'zł',['Na dzień',n(g.per_day)+' zł'],['Na km',n(g.per_km)+' zł'])}${card('Odległość','var(--main)','Łącznie',g.km,'km',['Średnio dziennie',n(g.km_day,0)+' km'])}</div>`+chart();
   const split=value=>f.by_fuel.length>1?f.by_fuel.map(x=>`<div class="split"><small>${esc(x.fuel)}:</small><span>${value(x)}</span></div>`).join(''):'';
-  return h+`<div class="grid">${card('Koszt',F,'Łącznie',n(f.cost),'zł',['Na dzień',n(f.per_day)+' zł'],['Na km',n(f.per_km)+' zł'],split(x=>n(x.cost)+' zł'))}${card('Objętość',F,'Łącznie',n(f.liters,1),'l',['Na tankowanie',n(f.per_fill,1)+' l'],['Na dzień',n(f.liters_day,1)+' l'],split(x=>n(x.liters,1)+' l'))}${card('Średnia cena',F,'Litr '+esc(D.settings.fuel),n(f.price,2),'zł',['Najniższa',n(f.price_min,2)],['Najwyższa',n(f.price_max,2)])}${card('Spalanie',F,'Średnie '+esc(D.settings.fuel),n(f.consumption,1),'l/100km',['Najniższe',n(f.cons_min,1)],['Najwyższe',n(f.cons_max,1)])}</div>
+  return h+`<div class="grid">${card('Koszt',F,'Łącznie',n(f.cost),'zł',['Na dzień',n(f.per_day)+' zł'],['Na km',n(f.per_km)+' zł'],split(x=>n(x.cost)+' zł'))}${card('Objętość',F,'Łącznie',n(f.liters,1),'l',['Na dzień',n(f.liters_day,1)+' l'],['Na tankow.',n(f.per_fill,1)+' l'],split(x=>n(x.liters,1)+' l'))}${card('Średnia cena',F,'Litr '+esc(D.settings.fuel),n(f.price,2),'zł',['Najniższa',n(f.price_min,2)],['Najwyższa',n(f.price_max,2)])}${card('Spalanie',F,'Średnie '+esc(D.settings.fuel),n(f.consumption,1),'l/100km',['Najniższe',n(f.cons_min,1)],['Najwyższe',n(f.cons_max,1)])}</div>
   <div class="card" style="--c:${F}"><h3>Rutyna tankowania</h3><div class="row"><div><small>Między tankowaniami</small><br>${n(f.km_between,0)} km</div><div><small>Częstotliwość</small><br>${n(f.days_between,0)} dni</div></div><div class="row"><div><small>Szacowany zasięg</small><br>${n(f.range,0)} km</div><div><small>Prognoza miesięczna</small><br>${n(f.month_forecast)} zł</div></div><div class="row"><div><small>${f.full} z ${f.count} tankowań do pełna</small></div></div></div>`+fuelCharts();
 }
 
