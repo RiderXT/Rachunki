@@ -21,7 +21,11 @@ EXPORT = Path(os.environ.get("EXPORT_PATH", "/share/tankowania/tankowania.json")
 ALLOW = os.environ.get("ALLOW_IP", "172.30.32.2")      # bramka ingress Home Assistant
 WEB = Path(__file__).parent / "web" / "index.html"
 SETTINGS = {"vehicle": "Moje auto", "tank": 50.0, "fuel": "LPG", "station": "Orlen",
-            "notify": "", "car_entity": "", "avatar": "", "km_before": 500, "days_before": 14}
+            "notify": "", "car_entity": "", "avatar": "", "services": [], "km_before": 500, "days_before": 14}
+ACTIVITIES = ["Wymiana oleju", "Filtr oleju", "Filtr powietrza", "Filtr kabinowy", "Filtry LPG", "Przegląd LPG",
+              "Przegląd okresowy", "Badanie techniczne", "Klocki hamulcowe", "Tarcze hamulcowe", "Płyn hamulcowy",
+              "Płyn chłodniczy", "Świece zapłonowe", "Wymiana opon", "Wyważanie kół", "Akumulator", "Wycieraczki",
+              "Serwis klimatyzacji"]
 LOCK = threading.Lock()                                  # powiadomienie nie może wyjść dwa razy
 
 
@@ -36,6 +40,12 @@ def conn():
     c.execute("""CREATE TABLE IF NOT EXISTS reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
         due_odo INTEGER, due_date TEXT, every_km INTEGER, every_months INTEGER, notified TEXT)""")
     c.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
+    if c.execute("PRAGMA user_version").fetchone()[0] < 1:
+        # serwisy zaimportowane wcześniej jako wydatki dostają własny rodzaj
+        for name in ACTIVITIES:
+            c.execute("UPDATE entries SET kind='service' WHERE kind='expense' AND (note=? OR note LIKE ?)",
+                      [name, name + " · %"])
+        c.execute("PRAGMA user_version = 1")
     try:
         yield c
         c.commit()
@@ -61,6 +71,7 @@ def data():
     for r in items:
         r["state"], r["km_left"], r["days_left"] = reminders.status(
             r, current, date.today(), settings["km_before"], settings["days_before"])
+    result["activities"] = ACTIVITIES + settings["services"]
     order = {"due": 0, "soon": 1, "ok": 2}
     result["reminders"] = sorted(items, key=lambda r: (order[r["state"]], r["name"]))
     return result
@@ -111,18 +122,31 @@ def number(v, name):
 
 def save(body):
     kind = body.get("kind")
-    if kind not in ("fuel", "expense"):
+    if kind not in ("fuel", "expense", "service"):
         raise ValueError("Nieznany rodzaj wpisu.")
     when = datetime.fromisoformat(str(body.get("date"))).strftime("%Y-%m-%dT%H:%M")
-    total = round(number(body.get("total"), "koszt"), 2)
+    cost = str(body.get("total") or "").strip()
+    free = kind == "service" and cost in ("", "0", "0.0", "0,00", "0.00")     # np. serwis w cenie
+    total = 0.0 if free else round(number(cost, "koszt"), 2)
     eid = body.get("id")
     odometer = body.get("odometer")
     odometer = int(number(odometer, "licznik")) if kind == "fuel" or odometer else None
     liters = round(number(body.get("liters"), "litry"), 3) if kind == "fuel" else None
     note = str(body.get("note") or "")[:100]
+    activity = ""
+    if kind == "service":
+        activity = str(body.get("activity") or "").replace(" · ", " ").strip()[:60]
+        if not activity:
+            raise ValueError("Wybierz albo wpisz czynność serwisową.")
+        place = str(body.get("place") or "").strip()
+        note = (f"{activity} · {place}" if place else activity)[:100]
     missed = int(bool(body.get("missed"))) if kind == "fuel" else 0
     row = [kind, when, odometer, liters, total, str(body.get("fuel") or "")[:20] if kind == "fuel" else None,
            int(bool(body.get("full"))) if kind == "fuel" else None, note, missed]
+    if activity:
+        custom = load()[1]["services"]
+        if activity not in ACTIVITIES + custom:
+            store({"services": custom + [activity]})
     with conn() as c:
         if kind == "fuel":
             # Między różnymi paliwami licznik może stać w miejscu (benzyna dolana bez jazdy);
@@ -210,7 +234,7 @@ def import_csv(body):
     keys = ("kind", "date", "odometer", "liters", "total", "fuel", "full", "note", "missed")
     with conn() as c:
         for e in rows:                                   # ponowny import nie dubluje wpisów
-            same = c.execute("SELECT 1 FROM entries WHERE kind=? AND date=? AND total=? AND IFNULL(fuel,'')=? "
+            same = c.execute("SELECT 1 FROM entries WHERE (kind='fuel')=(?='fuel') AND date=? AND total=? AND IFNULL(fuel,'')=? "
                              "AND (kind='fuel' OR note=?)",
                              [e["kind"], e["date"], e["total"], e["fuel"] or "", e["note"]]).fetchone()
             if not same:
@@ -226,13 +250,19 @@ def avatar(body):
     store({"avatar": image})
 
 
+def service_remove(body):
+    """Usuwa własną czynność z listy; zapisane wpisy zostają."""
+    store({"services": [a for a in load()[1]["services"] if a != body.get("activity")]})
+
+
 def test_notify(body):
     reminders.send(str(body.get("notify") or ""), "Powiadomienia z aplikacji Tankowania działają.")
 
 
 ACTIONS = {"/api/save": save, "/api/delete": delete, "/api/settings": settings, "/api/reminder": reminder_save,
            "/api/reminder-done": reminder_done, "/api/reminder-delete": reminder_delete,
-           "/api/import": import_csv, "/api/test-notify": test_notify, "/api/avatar": avatar}
+           "/api/import": import_csv, "/api/test-notify": test_notify, "/api/avatar": avatar,
+           "/api/service-remove": service_remove}
 
 
 class Handler(BaseHTTPRequestHandler):

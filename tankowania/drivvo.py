@@ -59,7 +59,7 @@ def parse(text):
     for name, title_col in (("Expense", (3, 8)), ("Service", (3, 4))):
         for row in data.get(name, (None, []))[1]:
             note = " · ".join(row[i] for i in title_col if row[i])[:100]
-            entries.append({"kind": "expense", "date": row[1][:16].replace(" ", "T"),
+            entries.append({"kind": name.lower(), "date": row[1][:16].replace(" ", "T"),
                             "odometer": int(num(row[0])) or None, "liters": None, "total": round(num(row[2]), 2),
                             "fuel": None, "full": None, "note": note, "missed": 0})
     return vehicle, entries

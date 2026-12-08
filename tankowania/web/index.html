@@ -54,6 +54,8 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--muted);font-size:11
 #avatar svg{width:40px;height:40px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button:not(.add){display:flex;flex-direction:column;align-items:center;gap:3px}
 nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dot.s{background:var(--main)}
+[hidden]{display:none!important}
 </style></head><body>
 <header><div class="wrap head-row"><span id="avatar"></span><div><b id="car"></b><small id="odo"></small></div></div></header>
 <main class="wrap" id="main"></main>
@@ -68,6 +70,7 @@ const monthName=k=>new Date(k+'-01').toLocaleDateString('pl-PL',{month:'long',ye
 const now=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 const card=(title,color,label,value,unit,a,b,extra='')=>`<div class="card" style="--c:${color}"><h3>${title}</h3><small>${label}</small><div class="big">${value} <span>${unit}</span></div>${extra}${a?`<div class="row"><div><small>${a[0]}</small><br>${a[1]}</div>${b?`<div><small>${b[0]}</small><br>${b[1]}</div>`:''}</div>`:''}</div>`;
 
+const WRENCH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a2.1 2.1 0 0 0 3 3l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.7 2.7-2.8-.7-.7-2.8z"/></svg>';
 const PUMP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M3 21h12M6 9h6M14 11h2a1 1 0 0 1 1 1v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>';
 
 function nextCard(){
@@ -93,7 +96,9 @@ function history(){
     D.entries.filter(e=>e.date.startsWith(m.month)).forEach(e=>{
       const fuel=e.kind==='fuel';
       const lines=fuel?[[e.odometer+' km',e.consumption?`<b>${n(e.consumption,1)} l/100km</b>`:''],[n(e.liters,1)+' l',n(e.price,2)+' zł/l',e.full?'':'niepełny']]:[[e.odometer?e.odometer+' km':'']];
-      h+=`<div class="entry" data-id="${e.id}"><div class="dot ${fuel?'':'x'}">${fuel?PUMP:'W'}</div><div class="mid">${esc(fuel?e.fuel:e.note||'Wydatek')}${lines.map(l=>`<br><small>${l.filter(Boolean).join(' · ')}</small>`).join('')}</div><div class="end">${n(e.total)} zł<br><small>${day(e.date)}</small></div></div>`;
+      const parts=(e.note||'').split(' · ');
+      if(e.kind==='service'&&parts[1]) lines.push([esc(parts.slice(1).join(' · '))]);
+      h+=`<div class="entry" data-id="${e.id}"><div class="dot ${fuel?'':e.kind==='service'?'s':'x'}">${fuel?PUMP:e.kind==='service'?WRENCH:'W'}</div><div class="mid">${esc(fuel?e.fuel:e.kind==='service'?parts[0]:e.note||'Wydatek')}${lines.map(l=>`<br><small>${l.filter(Boolean).join(' · ')}</small>`).join('')}</div><div class="end">${n(e.total)} zł<br><small>${day(e.date)}</small></div></div>`;
     });
   });
   return h;
@@ -179,17 +184,31 @@ function suspicious(d,id){
   return '';
 }
 
+function serviceFields(e,note){
+  const [activity,...place]=note.split(' · ');
+  const list=D.activities.includes(activity)||!activity?D.activities:[...D.activities,activity];
+  return `<label>Czynność serwisowa<select id="activity"><option value="">wybierz…</option>${list.map(a=>`<option ${a===activity?'selected':''}>${esc(a)}</option>`).join('')}<option value="+">+ Własna czynność…</option></select></label>
+  <label id="own" hidden>Nazwa własnej czynności<input id="ownname" maxlength="60"></label>
+  <button type="button" class="small" id="unlist" hidden>Usuń z listy</button>
+  <label>Koszt (zł)<input name="total" inputmode="decimal" value="${e.total==null?'':esc(e.total)}"></label>
+  <label>Warsztat / miejsce<input name="place" value="${esc(place.join(' · '))}"></label>`;
+}
+
 function form(kind){
   const e=editing||{date:now(),full:1,fuel:D.settings.fuel,note:kind==='fuel'?D.settings.station:''};
   const v=x=>x==null?'':esc(x);
   const price=e.price?e.price.toFixed(2):lastPrice(e.fuel);
-  return `<form id="f" class="card"><h3>${editing?'Edytuj':'Nowe'} ${kind==='fuel'?'tankowanie':'wydatek'}</h3>
+  const titles={fuel:'tankowanie',expense:'wydatek',service:'serwis'};
+  const tabs=editing?'':`<div class="tabs">${[['fuel','Tankowanie'],['expense','Wydatek'],['service','Serwis']].map(([k,t])=>`<button type="button" data-kind="${k}" class="${k===kind?'on':''}">${t}</button>`).join('')}</div>`;
+  const fuels=['LPG','Benzyna 95','Benzyna 98','Diesel'];
+  if(e.fuel&&!fuels.includes(e.fuel)) fuels.push(e.fuel);
+  return tabs+`<form id="f" class="card"><h3>${editing?'Edytuj '+titles[kind]:kind==='expense'?'Nowy wydatek':kind==='service'?'Nowy serwis':'Nowe tankowanie'}</h3>
   <label>Data i godzina<input type="datetime-local" name="date" required value="${v(e.date)}"></label>
   <label>Licznik (km)${D.odometer?' · ostatni '+D.odometer:''}<input name="odometer" inputmode="numeric" value="${v(e.odometer)}"><small id="fromcar"></small></label>
-  ${kind==='fuel'?`<label>Paliwo<select name="fuel">${['LPG','Benzyna 95','Benzyna 98','Diesel'].map(x=>`<option ${x===e.fuel?'selected':''}>${x}</option>`).join('')}</select></label>
+  ${kind==='fuel'?`<label>Paliwo<select name="fuel">${fuels.map(x=>`<option ${x===e.fuel?'selected':''}>${x}</option>`).join('')}</select></label>
   <div class="three"><label>Cena / l<input name="price" inputmode="decimal" value="${price}"></label><label>Koszt<input name="total" inputmode="decimal" value="${v(e.total)}"></label><label>Litry<input name="liters" inputmode="decimal" value="${e.liters?+e.liters.toFixed(2):''}"></label></div>
   <label><input type="checkbox" name="full" ${e.full?'checked':''}>Tankowanie do pełna</label><label>Stacja<input name="note" value="${v(e.note)}"></label><label><input type="checkbox" name="missed" ${e.missed?'checked':''}>Pominąłem poprzednie tankowanie</label>`
-  :`<label>Koszt (zł)<input name="total" inputmode="decimal" value="${v(e.total)}"></label><label>Opis<input name="note" value="${v(e.note)}"></label>`}
+  :kind==='service'?serviceFields(e,editing?editing.note||'':''):`<label>Koszt (zł)<input name="total" inputmode="decimal" value="${v(e.total)}"></label><label>Opis<input name="note" value="${v(e.note)}"></label>`}
   <div class="err" id="err"></div><button class="btn">Zapisz</button>${editing?'<button type="button" class="btn ghost" id="del">Usuń wpis</button>':''}</form>`;
 }
 
@@ -201,7 +220,6 @@ function settingsForm(){
   <label>Przypomnij tyle km wcześniej<input name="km_before" inputmode="numeric" value="${esc(s.km_before)}"></label>
   <label>Przypomnij tyle dni wcześniej<input name="days_before" inputmode="numeric" value="${esc(s.days_before)}"></label>
   <button type="button" class="small" id="test">Wyślij testowe powiadomienie</button><div class="err" id="err"></div><button class="btn">Zapisz</button></form>
-  <button class="btn ghost" data-new-expense="1">Dodaj wydatek</button>
   <div class="card" style="margin-top:10px"><h3>Obrazek auta</h3><input type="file" id="photo" accept="image/*">${s.avatar?'<button type="button" class="small" id="nophoto">Usuń obrazek</button>':''}</div>
   <div class="card"><h3>Import z Drivvo</h3><input type="file" id="csv" accept=".csv,text/csv"><div class="err" id="imp"></div></div>`;
 }
@@ -211,7 +229,7 @@ async function post(url,body){
     const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const j=await r.json();
     if(!r.ok) throw new Error(j.error);
-    D=j;editing=null;view=url.includes('reminder')?'reminders':url.endsWith('settings')?'settings':'history';render();
+    D=j;editing=null;view=url.endsWith('service-remove')?'service':url.includes('reminder')?'reminders':url.endsWith('settings')?'settings':'history';render();
   }catch(e){($('#err')||$('#imp')||main).textContent=e.message||'Nie udało się zapisać.'}
 }
 
@@ -240,13 +258,21 @@ function render(){
       if(t==='liters'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
       if(t==='price'&&p>0&&l>0) f.total.value=(l*p).toFixed(2);
     });
-    f.onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(f));const warn=view==='fuel'?suspicious(d,editing?.id):'';
+    f.onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(f));if(view==='service') d.activity=$('#activity').value==='+'?$('#ownname').value:$('#activity').value;
+      const warn=view==='fuel'?suspicious(d,editing?.id):'';
       if(warn&&f.dataset.ok!==warn){f.dataset.ok=warn;$('#err').textContent=warn;f.querySelector('.btn').textContent='Dane są poprawne, zapisz';return}
       post('api/save',{...d,kind:view,full:!!d.full,missed:!!d.missed,id:editing?.id})};
     f.addEventListener('input',ev=>{
       if(ev.target.name==='fuel'&&!editing) f.price.value=lastPrice(ev.target.value);
       if(f.dataset.ok){delete f.dataset.ok;$('#err').textContent='';f.querySelector('.btn').textContent='Zapisz'}
     });
+    const act=$('#activity');
+    if(act){
+      const custom=D.settings.services;
+      const sync=()=>{$('#own').hidden=act.value!=='+';$('#unlist').hidden=!custom.includes(act.value)};
+      act.onchange=sync;sync();
+      $('#unlist').onclick=()=>post('api/service-remove',{activity:act.value});
+    }
     const del=$('#del');
     if(del) del.onclick=()=>{if(del.dataset.sure) post('api/delete',{id:editing.id});else{del.dataset.sure=1;del.textContent='Kliknij ponownie, aby usunąć'}};
   }
@@ -296,7 +322,7 @@ document.addEventListener('click',ev=>{
   }
   else if(b?.dataset.edit){editing=D.reminders.find(x=>x.id==b.dataset.edit);view='reminder';render();scrollTo(0,0)}
   else if(b?.dataset.new){const s=SUGGEST[b.dataset.new];editing=s?{name:s[0],every_km:s[1],every_months:s[2],due_odo:s[1]?D.current_odometer+s[1]:''}:null;view='reminder';render();scrollTo(0,0)}
-  else if(b?.dataset.newExpense){editing=null;view='expense';render();scrollTo(0,0)}
+  else if(b?.dataset.kind){view=b.dataset.kind;render()}
   else if(nav){view=nav.dataset.v;editing=null;render();scrollTo(0,0)}
   else if(t){tab=t.dataset.tab;render()}
   else if(e){editing=D.entries.find(x=>x.id==e.dataset.id);view=editing.kind;render();scrollTo(0,0)}
