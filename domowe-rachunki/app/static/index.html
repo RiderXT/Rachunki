@@ -20,7 +20,7 @@ h3{font-size:15px;margin-bottom:8px;color:var(--warn)}.big{font-size:27px;font-w
 .row{display:flex;align-items:center;gap:12px;padding:10px 0;border:0;border-bottom:1px solid var(--line);width:100%;background:none;text-align:left}
 .row:last-child{border:0}
 .dot{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
-.prad{background:#2a78d6}.gaz{background:#eb6834}.woda{background:#1baf7a}.sub{background:#8b6fe8}.per{background:#c2568f}.man{background:#6b7688}.paliwo{background:#d99413}
+.prad{background:#2a78d6}.gaz{background:#eb6834}.woda{background:#1baf7a}.sub{background:#8b6fe8}.per{background:#c2568f}.man{background:#6b7688}.home{background:var(--main)}.paliwo{background:#d99413}
 .mid{flex:1;min-width:0;overflow-wrap:anywhere}.end{text-align:right;white-space:nowrap}
 .tick{width:30px;height:30px;border-radius:50%;border:2px solid var(--muted);display:flex;align-items:center;justify-content:center;flex:none;color:transparent}
 .paid .tick{background:var(--good);border-color:var(--good);color:#12151c}.paid .mid,.paid .end{opacity:.65}
@@ -28,10 +28,22 @@ h3{font-size:15px;margin-bottom:8px;color:var(--warn)}.big{font-size:27px;font-w
 .tabs button{flex:1;padding:9px 2px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--muted)}
 .tabs button.on{border-color:var(--main);color:var(--text);background:#4f7cff22}
 label{display:block;font-size:13px;color:var(--muted);margin-bottom:10px}
-input{width:100%;margin-top:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;font-size:16px}
+input,select{width:100%;margin-top:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;font-size:16px}
 .btn{display:block;width:100%;padding:13px;border-radius:30px;border:0;background:var(--main);color:#fff;font-weight:700;text-align:center;text-decoration:none;margin-bottom:10px}
 .btn.ghost{background:none;border:1px solid var(--line);color:var(--text)}
-.err{color:var(--bad);margin-bottom:8px}
+.err{color:var(--bad);margin-bottom:8px}.ok{color:var(--good);margin-bottom:8px}
+.chips{display:flex;gap:4px;overflow-x:auto;margin-bottom:12px}
+.chips button{flex:1 0 auto;padding:8px 9px;font-size:14px;border-radius:20px;border:1px solid var(--line);background:none;color:var(--muted)}
+.chips button.on{border-color:var(--main);color:var(--text);background:#4f7cff22}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:400;font-size:12px}
+th:first-child,td:first-child{text-align:left}td+td{white-space:nowrap}tr:last-child td{border:0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+svg.chart{width:100%;height:auto;stroke-width:1}.chart text{fill:var(--muted);stroke:none;font-size:11px}
+.readout{font-size:13px;min-height:18px;margin-top:4px}
+.check{display:flex;align-items:center;gap:10px;color:var(--text);font-size:15px}.check input{width:22px;height:22px;margin:0}
+.tag{color:var(--warn);font-size:12px}.off{opacity:.5}.grid .big{font-size:21px}.grid{margin-bottom:10px}.grid .card{margin:0}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0}
 nav button{background:none;border:0;color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;flex:1}
 nav button.on{color:var(--main);font-weight:700}nav svg{width:24px;height:24px}
@@ -59,8 +71,8 @@ function startView(){
   const t=S.totals;
   let h='';
   if(S.overdue.count) h+=`<button class="card alert" data-go="${esc(S.overdue.month)}"><b>Zaległe z poprzednich miesięcy</b><br><small>${items(S.overdue.count)} na ${zl(S.overdue.amount)} · dotknij, aby zobaczyć</small></button>`;
-  if(S.waiting.length) h+=`<button class="card alert" data-v="bills"><b>Faktury czekające na PDF</b><br><small>${S.waiting.map(esc).join(', ')}</small></button>`;
-  if(S.partial) h+=`<button class="card alert" data-v="bills"><b>Faktury z niepełnymi danymi: ${S.partial}</b><br><small>brak kwoty albo okresu rozliczenia</small></button>`;
+  if(S.waiting.length) h+=`<button class="card alert" data-open="add"><b>Faktury czekające na PDF</b><br><small>${S.waiting.map(esc).join(', ')}</small></button>`;
+  if(S.partial) h+=`<button class="card alert" data-open="partial"><b>Faktury z niepełnymi danymi: ${S.partial}</b><br><small>brak kwoty albo okresu rozliczenia</small></button>`;
   h+=`<button class="card ${t.n_left?'accent':'done'}" data-go="${S.month}"><h3>Do zapłaty: ${MONTHS[+S.month.slice(5)-1]}</h3><div class="big">${zl(t.left)}</div><small>${t.n_left?items(t.n_left)+' · ':''}zapłacone ${t.n_paid} z ${t.n}</small></button>`;
   h+=`<div class="grid"><div class="card"><small>Odkładaj na media</small><div class="big">${zl(S.savings)}</div><small>miesięcznie</small></div><div class="card"><small>Stałe wydatki</small><div class="big">${zl(S.fixed)}</div><small>miesięcznie</small></div></div>`;
   if(S.fuel) h+=`<div class="card">${row('paliwo','Paliwo','średnio miesięcznie',zl(S.fuel))}</div>`;
@@ -83,18 +95,12 @@ function payView(){
   return h;
 }
 
-// ekrany z kolejnych etapów: na razie prowadzą do dotychczasowego panelu
-const LATER={bills:['Faktury','Wgrywanie PDF, lista faktur, tankowania i faktury ręczne'],stats:['Statystyki','Wykresy i porównania prądu, gazu, wody i paliwa'],more:['Więcej','Subskrypcje, koszty roczne, import CSV']};
-function laterView(){
-  const [title,text]=LATER[view];
-  return `<div class="card"><h3>${title}</h3><p>${text} są jeszcze w dotychczasowym panelu.</p></div><a class="btn" href="panel/">Otwórz dotychczasowy panel</a>${view==='more'&&S?`<small>Wersja ${esc(S.version)}</small>`:''}`;
-}
-
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
-  $('#title').textContent={start:'Rachunki',pay:'Płatności',bills:'Faktury',stats:'Statystyki',more:'Więcej'}[view];
+  $('#title').textContent=view==='start'?'Rachunki':view==='pay'?'Płatności':pageTitle();
   $('#sub').textContent=view==='pay'&&M?monthName(M.month)+' · zostało '+zl(M.totals.left):view==='start'&&S?monthName(S.month):'';
-  main.innerHTML=view==='start'?(S?startView():'Wczytuję…'):view==='pay'?(M?payView():'Wczytuję…'):laterView();
+  if(view!=='start'&&view!=='pay') return renderPage();
+  main.innerHTML=view==='start'?(S?startView():'Wczytuję…'):(M?payView():'Wczytuję…');
   const f=$('#add');
   if(f) f.onsubmit=ev=>{ev.preventDefault();send('api/manual',{...Object.fromEntries(new FormData(f)),month:M.month}).then(ok=>{if(ok){adding=false;render()}})};
 }
@@ -126,13 +132,14 @@ function go(v,m){
   if(m){month=m;M=null}
   if(v==='pay'){month=month||S?.month;if(M&&M.month!==month) M=null}
   render();scrollTo(0,0);
-  if(v==='start'||v==='pay') load();
+  if(v==='start'||v==='pay') load();else openTab(v);
 }
 
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('button');
   if(!b) return;
   const d=b.dataset;
+  if(pageClick(b,d)) return;
   if(d.v) go(d.v);
   else if(d.go) go('pay',d.go);
   else if(d.month){month=d.month;M=null;adding=false;render();load()}
@@ -140,5 +147,6 @@ document.addEventListener('click',ev=>{
   else if(d.add){adding=true;render();$('#add input').focus()}
   else if(d.del){if(d.sure) send('api/manual-delete',{id:d.del,month:M.month});else{d.sure=1;b.textContent='Kliknij ponownie, aby usunąć'}}
 });
-render();load();
-</script></body></html>
+</script>
+<script src="pages.js"></script>
+<script>render();load();</script></body></html>

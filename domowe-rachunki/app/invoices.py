@@ -140,7 +140,7 @@ def ingest(data, filename, hint, pdf_dir):
         elif db.compute_status({**fields}) == "ok":
             row["Wynik"] = "dodano"
         else:
-            row["Wynik"] = "dodano, ale dane niepełne: uzupełnij w zakładce Lista"
+            row["Wynik"] = "dodano, ale dane niepełne: uzupełnij na liście faktur"
     return row
 
 

@@ -1,17 +1,23 @@
-"""Nowy interfejs Rachunków (etap 1: Start i Płatności). Mały serwer HTTP nad tą samą bazą i logiką,
+"""Nowy interfejs Rachunków. Mały serwer HTTP nad tą samą bazą i logiką,
 której używa stary panel. Słucha tylko lokalnie; z zewnątrz dostępny przez nginx i ingress Home Assistant."""
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, quote, unquote
 
 import pandas as pd
 
-from app import checklist, db, stats, subscriptions
+from app import checklist, db, pages, stats, subscriptions
 from app.version import VERSION
 
-PAGE = Path(__file__).parent / "static" / "index.html"
+STATIC = Path(__file__).parent / "static"
+FILES = {"": ("index.html", "text/html"), "pages.js": ("pages.js", "text/javascript")}
+GETS = {"start": lambda q: start_view(), "month": lambda q: month_view(q["m"]),
+        "stats": lambda q: pages.stats_page(q.get("tab", ""), q.get("period", "")),
+        "bills": lambda q: pages.bills_page(), "bill": lambda q: pages.bill_page(q["id"]),
+        "add": lambda q: pages.add_page(), "subs": lambda q: pages.subs_page(),
+        "periodic": lambda q: pages.periodic_page(), "settings": lambda q: pages.settings_page()}
 
 
 def context():
@@ -115,44 +121,80 @@ def manual_delete(body):
     return str(pd.Period(body["month"], "M"))
 
 
-ACTIONS = {"/api/paid": set_paid, "/api/manual": manual_add, "/api/manual-delete": manual_delete}
+MONTH_ACTIONS = {"paid": set_paid, "manual": manual_add, "manual-delete": manual_delete}
+
 
 
 class Handler(BaseHTTPRequestHandler):
-    def send(self, status, body, mime="application/json"):
-        raw = body if isinstance(body, bytes) else json.dumps(body).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(raw)
+    def send(self, status, body, mime="application/json", headers=()):
+        raw = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False, default=str).encode()
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", mime if mime == "application/pdf" else mime + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            for name, value in headers:
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError):      # przeglądarka przeszła dalej
+            pass
+
+    def route(self):
+        path, _, query = self.path.partition("?")
+        path = path.lstrip("/")
+        return path, {k: v[0] for k, v in parse_qs(query).items()}
 
     def do_GET(self):
-        path, _, query = self.path.partition("?")
+        path, q = self.route()
         try:
-            if path.endswith("/api/start"):
-                self.send(200, start_view())
-            elif path.endswith("/api/month"):
-                self.send(200, month_view(parse_qs(query)["m"][0]))
-            elif path.endswith("/"):
-                self.send(200, PAGE.read_bytes(), "text/html")
+            if path in FILES:
+                name, mime = FILES[path]
+                self.send(200, (STATIC / name).read_bytes(), mime)
+            elif path == "api/pdf":
+                pdf = pages.safe_pdf(pages.bill_row(q["id"])["pdf_path"])
+                if not pdf:
+                    return self.send(404, {"error": "Brak pliku PDF."})
+                self.send(200, pdf.read_bytes(), "application/pdf",
+                          [("Content-Disposition", f"attachment; filename*=UTF-8''{quote(pdf.name)}")])
+            elif path.startswith("api/") and path[4:] in GETS:
+                self.send(200, GETS[path[4:]](q))
             else:
                 self.send(404, {"error": "not found"})
         except (ValueError, KeyError) as e:
             self.send(400, {"error": str(e)})
 
     def do_POST(self):
-        action = ACTIONS.get(self.path.replace("//", "/"))
+        path, q = self.route()
+        name = path.removeprefix("api/")
         size = int(self.headers.get("Content-Length") or 0)
-        # tylko JSON: zwykły formularz z obcej strony nie przejdzie
-        if not action or size > 10_000 or not self.headers.get("Content-Type", "").startswith("application/json"):
-            return self.send(400, {"error": "złe żądanie"})
+        kind = self.headers.get("Content-Type", "").split(";")[0]
+        # Zwykły formularz z obcej strony nie potrafi wysłać żadnego z tych typów treści.
+        wanted = {"upload": "application/pdf", "attach": "application/pdf", "csv": "text/csv"}.get(name, "application/json")
+        if kind != wanted or size > (50_000_000 if wanted != "application/json" else 20_000):
+            return self.send(400, {"error": "Złe żądanie albo plik jest za duży."})
         try:
-            month = action(json.loads(self.rfile.read(size)))
-        except (ValueError, KeyError, TypeError) as e:
+            data = self.rfile.read(size)
+            if name == "upload":
+                result = pages.upload(data, unquote(self.headers.get("X-Filename", "faktura.pdf")), q.get("hint", "prad"))
+            elif name == "attach":
+                result = pages.attach(data, q["id"])
+            elif name == "csv":
+                result = pages.import_csv(data)
+            elif name == "reparse":
+                result = pages.reparse(json.loads(data))
+            elif name in MONTH_ACTIONS:
+                result = month_view(MONTH_ACTIONS[name](json.loads(data)))
+            elif name in pages.ACTIONS:
+                result = {"message": pages.ACTIONS[name](json.loads(data))}
+            else:
+                return self.send(404, {"error": "not found"})
+        except (ValueError, KeyError, TypeError, IndexError) as e:
             return self.send(400, {"error": str(e)})
-        self.send(200, month_view(month))
+        except Exception as e:  # noqa: BLE001
+            print(f"web: {name}: {e!r}", flush=True)
+            return self.send(500, {"error": "Nie udało się wykonać operacji."})
+        self.send(200, result)
 
     def log_message(self, *args):
         pass
