@@ -6,7 +6,7 @@ import csv
 import io
 import json
 import os
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -77,6 +77,80 @@ def average(today=None):
         if days > 1 and (today - last).days <= 90:
             total = (total or 0.0) + sum(v for _, v in fills) / days * 30
     return total
+
+
+def fills():
+    """Surowe tankowania z aplikacji Tankowania, od najstarszego; [] gdy brak danych."""
+    try:
+        entries = json.loads(export_path().read_text(encoding="utf-8"))["entries"]
+        return sorted((e for e in entries if e.get("kind") == "fuel"),
+                      key=lambda e: (e["date"][:10], e.get("id") or 0))
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def month_status(budget, today=None):
+    """Ile z miesięcznego limitu wydano i czy reszta starczy do końca miesiąca (tempo jak w prognozie Tankowań)."""
+    today = today or date.today()
+    now = [e for e in fills() if e["date"][:7] == today.strftime("%Y-%m")]
+    spent = sum(e["total"] for e in now)
+    out = {"spent": spent, "count": len(now), "liters": sum(e.get("liters") or 0 for e in now),
+           "left": None, "until": None, "enough": None, "missing": 0.0}
+    if not budget:
+        return out
+    end = (today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    daily = (average(today) or 0.0) / 30
+    out["left"] = budget - spent
+    if out["left"] < 0:
+        out.update(enough=False, until=today, missing=-out["left"] + daily * (end - today).days)
+    elif daily:
+        need = daily * (end - today).days
+        out["enough"] = out["left"] >= need
+        out["until"] = end if out["enough"] else today + timedelta(days=int(out["left"] / daily))
+        out["missing"] = max(0.0, need - out["left"])
+    return out
+
+
+def status_text(s):
+    if s["left"] is None:
+        return f"w tym miesiącu {s['spent']:.0f} zł"
+    text = f"wydane {s['spent']:.0f} zł, " + (f"zostało {s['left']:.0f} zł" if s["left"] >= 0
+                                            else f"przekroczone o {-s['left']:.0f} zł")
+    if s["enough"] is True:
+        text += " · starczy do końca miesiąca"
+    elif s["enough"] is False and s["left"] >= 0:
+        text += f" · starczy do ok. {s['until']:%d.%m}"
+    return text
+
+
+def vehicles():
+    """Najważniejsze liczby dla każdego auta."""
+    groups = {}
+    for e in fills():
+        groups.setdefault(e.get("vehicle") or "Auto", []).append(e)
+    out = []
+    for name, items in groups.items():
+        last = items[-1]
+        consumption = {}
+        for kind in sorted({e.get("fuel") or "" for e in items}):      # od pełnego do pełnego, jak w Tankowaniach
+            start, liters, km, used = None, 0.0, 0, 0.0
+            for e in (x for x in items if (x.get("fuel") or "") == kind):
+                if e.get("missed"):
+                    start = None
+                if start is not None:
+                    liters += e.get("liters") or 0
+                if e.get("full") and e.get("odometer"):
+                    if start is not None and e["odometer"] > start["odometer"]:
+                        km, used = km + e["odometer"] - start["odometer"], used + liters
+                    start, liters = e, 0.0
+            if km:
+                consumption[kind] = used / km * 100
+        days = [date.fromisoformat(e["date"][:10]) for e in items]
+        gap = (days[-1] - days[0]).days / (len(days) - 1) if len(days) > 1 else None
+        out.append({"name": name, "last": last, "consumption": consumption, "gap": gap,
+                    "next": days[-1] + timedelta(days=round(gap)) if gap else None,
+                    "price": last["total"] / last["liters"] if last.get("liters") else None})
+    return out
 
 
 def by_year(bills):

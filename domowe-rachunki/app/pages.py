@@ -321,10 +321,11 @@ def breakdown_page(which):
         if piggy.amount():
             groups.append(("Skarbonka", [{"type": "save", "name": "Skarbonka", "amount": piggy.amount(),
                                           "info": f"odkładane {piggy.get()['day']}. dnia miesiąca"}]))
-        fuel_avg = fuel.average()
+        fuel_avg = budget.fuel_monthly()
         if fuel_avg:
             groups.append(("Paliwo", [{"type": "paliwo", "name": "Paliwo", "amount": float(fuel_avg),
-                                       "info": "średnio miesięcznie z Tankowań"}]))
+                                       "info": "zadeklarowana kwota" if budget.declared("paliwo")
+                                       else "średnio miesięcznie z Tankowań"}]))
     out = [{"title": t, "total": sum(i["amount"] for i in items), "items": items} for t, items in groups if items]
     return {"name": "Odkładaj na media" if which == "media" else "Stałe wydatki",
             "total": sum(g["total"] for g in out), "groups": out}
@@ -687,7 +688,7 @@ def subs_page():
     periodic = subscriptions.periodic_summary(
         subscriptions.periodic_table(everything[everything["category"] == "periodic"]))["monthly"]
     media = media_month(sav)
-    fuel_avg = fuel.average() or 0.0
+    fuel_avg = budget.fuel_monthly()
     parts = [("Subskrypcje", s["monthly"]), ("Koszty roczne (rata)", periodic), ("Media", media),
              ("Raty kredytów", loans.monthly_total()), ("Skarbonka", piggy.amount())]
     total = sum(v for _, v in parts)
@@ -914,6 +915,32 @@ def piggy_op(body):
 def piggy_delete(body):
     piggy.delete(int(body["id"]))
     return "Usunięto."
+
+
+# ---------- paliwo ----------
+def fuel_page():
+    plan, average = budget.declared("paliwo"), fuel.average()
+    status = fuel.month_status(plan)
+    blocks = [tiles(("W tym miesiącu", money(status["spent"]), f"{num(status['liters'], 1)} l · {status['count']} tank."),
+                    ("Prognoza miesięczna", money(average, 2), "jak w Tankowaniach"))]
+    for v in fuel.vehicles():
+        last = v["last"]
+        rows = [["Ostatnie tankowanie", f"{date.fromisoformat(last['date'][:10]):%d.%m} · {money(last['total'], 2)}"],
+                ["Litry i cena", f"{num(last.get('liters'), 1)} l · {num(v['price'], 2)} zł/l"]]
+        rows += [[f"Spalanie {kind}".strip(), f"{num(value, 1)} l/100 km"] for kind, value in v["consumption"].items()]
+        if v["gap"]:
+            rows.append(["Tankujesz co", f"{v['gap']:.0f} dni"])
+            rows.append(["Następne ok.", f"{v['next']:%d.%m.%Y}"])
+        blocks.append(table(v["name"], ["", ""], rows))
+    current = fuel.tankowania()
+    if current is None or current.empty:
+        blocks.append(note("Nie widzę danych z aplikacji Tankowania."))
+    else:
+        monthly = stats.monthly_costs(current)
+        blocks.append(chart("bars", "Wydatki w miesiącach", monthly[["paliwo"]].tail(12), {"paliwo": "Paliwo"},
+                            {"paliwo": COLORS["paliwo"]}))
+    return {"plan": plan, "left": status["left"], "enough": status["enough"], "text": fuel.status_text(status),
+            "missing": status["missing"], "blocks": blocks}
 
 
 # ---------- limity i powiadomienia ----------

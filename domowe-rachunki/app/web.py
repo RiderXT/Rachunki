@@ -17,7 +17,7 @@ FILES = {"": ("index.html", "text/html"), "pages.js": ("pages.js", "text/javascr
 GETS = {"start": lambda q: start_view(), "month": lambda q: month_view(q["m"]),
         "stats": lambda q: pages.stats_page(q.get("tab", ""), q.get("period", "")),
         "bills": lambda q: pages.bills_page(), "bill": lambda q: pages.bill_page(q["id"]),
-        "add": lambda q: pages.add_page(), "loans": lambda q: pages.loans_page(), "piggy": lambda q: pages.piggy_page(), "budget": lambda q: pages.budget_page(), "breakdown": lambda q: pages.breakdown_page(q["id"]),
+        "add": lambda q: pages.add_page(), "loans": lambda q: pages.loans_page(), "piggy": lambda q: pages.piggy_page(), "fuel": lambda q: pages.fuel_page(), "budget": lambda q: pages.budget_page(), "breakdown": lambda q: pages.breakdown_page(q["id"]),
         "loan": lambda q: pages.loan_page(q["id"], q.get("lump", ""), q.get("monthly", "")), "account": lambda q: pages.account_page(q["id"]), "meter": lambda q: pages.meter_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
         "periodic": lambda q: pages.periodic_page(), "settings": lambda q: pages.settings_page()}
 
@@ -39,7 +39,7 @@ def items(rows, bills):
     for r in rows.itertuples():
         prefix = r.key.split(":")[0]
         kind = utility.get(r.key) or (r.key.split(":")[1] if prefix == "est" else
-                                      {"sub": "sub", "per": "per", "loan": "loan", "save": "save", "fund": "per"}.get(prefix, "man"))
+                                      {"sub": "sub", "per": "per", "loan": "loan", "save": "save", "fund": "per", "fuelbudget": "paliwo"}.get(prefix, "man"))
         name = stats.UTILITIES.get(kind, r.name)
         due = None if r.due is None or pd.isna(r.due) else pd.Timestamp(r.due).date().isoformat()
         if prefix == "bill":
@@ -75,6 +75,16 @@ def month_view(month):
             i["info"] = from_meter
     out.sort(key=lambda i: (i["due"] is None, i["due"] or ""))     # wg dat, bez daty na końcu
     return {"month": str(month), "items": out, "totals": checklist.totals(rows)}
+
+
+def fuel_row():
+    """Wiersz paliwa na Starcie; None, gdy nie ma ani danych z Tankowań, ani limitu."""
+    plan = budget.declared("paliwo")
+    average = fuel.average()
+    if not plan and average is None:
+        return None
+    s = fuel.month_status(plan)
+    return {"plan": plan, "average": average, "text": fuel.status_text(s), "left": s["left"], "enough": s["enough"]}
 
 
 def start_view():
@@ -123,7 +133,8 @@ def start_view():
     states = [loans.state(x) for x in loans.load()]
     debt = {"balance": sum(s["balance"] for s in states), "monthly": loans.monthly_total(),
             "count": sum(1 for s in states if s["next"])}
-    return {"loans": debt, "month": str(month), "totals": totals, "savings": media, "fixed": fixed + (fuel_avg or 0.0),
+    return {"loans": debt, "month": str(month), "totals": totals, "savings": media, "fixed": fixed + budget.fuel_monthly(),
+            "tank": fuel_row(),
             "fuel": fuel_avg, "balances": balances, "piggy": {"balance": piggy.balance(), "amount": piggy.amount(),
                                           "target": piggy.target() if piggy.amount() else 0.0},
             "alerts": [t for _, t in budget.alerts(bills)], "fund": fund, "upcoming": upcoming,

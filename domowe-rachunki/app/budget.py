@@ -28,6 +28,11 @@ def declared(utility):
     return float(rule["amount"]) if rule else None
 
 
+def fuel_monthly():
+    """Miesięczna kwota na paliwo do planu: zadeklarowana, a bez niej średnia z Tankowań."""
+    return declared("paliwo") or fuel.average() or 0.0
+
+
 def save(values, yoy, notify):
     if any(v is not None and v < 0 for v in values.values()) or not 5 <= yoy <= 300:
         raise ValueError("Kwoty nie mogą być ujemne, a próg wzrostu musi być z zakresu 5–300%.")
@@ -94,6 +99,10 @@ def alerts(bills, today=None):
             if now / old - 1 >= threshold / 100:
                 found.append((f"{u}:yoy", f"{name}: ostatnie 3 miesiące droższe o {(now / old - 1) * 100:.0f}% niż "
                                           f"rok wcześniej ({now:.0f} zł wobec {old:.0f} zł)."))
+    plan = declared("paliwo")
+    status = fuel.month_status(plan, pd.Timestamp(today or datetime.now()).date())
+    if plan and status["enough"] is False:
+        found.append(("paliwo:short", f"Paliwo: {fuel.status_text(status)} (limit {plan:.0f} zł)."))
     return found
 
 

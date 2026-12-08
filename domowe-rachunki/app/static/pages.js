@@ -1,6 +1,6 @@
 // Ekrany Faktury, Statystyki i Więcej.
 const MEDIA={prad:'Prąd',gaz:'Gaz',woda:'Woda'},NAMES={...MEDIA,paliwo:'Paliwo'};
-const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',loans:'Kredyty',piggy:'Skarbonka',budget:'Limity',loan:'Nadpłaty',meter:'Licznik prądu',settings:'Ustawienia'};
+const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',loans:'Kredyty',piggy:'Skarbonka',fuel:'Paliwo',budget:'Limity',loan:'Nadpłaty',meter:'Licznik prądu',settings:'Ustawienia'};
 let page={name:'bills'}, data=null, msg=null, charts=[];
 const ui={filter:'',year:'',limit:40,tab:'',period:'',addTab:'pdf',hint:'prad',result:null,busy:false,edit:null,lump:'',monthly:''};
 
@@ -18,7 +18,7 @@ function openTab(v){open_(v==='bills'?'bills':v==='stats'?'stats':'more')}
 function open_(name,extra={}){
   if(name==='partial'){ui.filter='partial';ui.year='';name='bills'}
   page={name,...extra};data=null;msg=null;ui.edit=null;ui.result=null;
-  view=['bills','bill','add'].includes(name)?'bills':name==='stats'?'stats':name==='account'||name==='breakdown'||name==='piggy'||name==='budget'?'account':'more';
+  view=['bills','bill','add'].includes(name)?'bills':name==='stats'?'stats':name==='account'||name==='breakdown'||name==='piggy'||name==='budget'||name==='fuel'?'account':'more';
   render();scrollTo(0,0);loadPage();
 }
 function url(){
@@ -192,6 +192,11 @@ function piggyView(){
   if(data.history.length) h+=`<div class="card"><h3>Historia</h3>${data.history.map(o=>`<div class="row"><div class="mid">${exact(o.amount)}<br><small>${day(o.date)} ${o.date.slice(0,4)} · ${esc(o.label)}</small></div><button class="btn ghost" data-delop="${o.id}" style="width:auto;margin:0">Usuń</button></div>`).join('')}</div>`;
   return h+form('piggy-save','Ustawienia skarbonki',field('Kwota co miesiąc (zł), puste = wyłączona','amount',data.amount,'num')+field('Dzień miesiąca','day',data.day,'num')+field('Liczona od','from',data.from,'date'));
 }
+function fuelView(){
+  let h=`<button class="btn ghost" data-v="start">‹ Start</button>`;
+  if(data.plan) h+=`<div class="card ${data.enough===false?'alert':'done'}"><h3>${data.left>=0?'Zostało z '+zl(data.plan):'Limit '+zl(data.plan)+' przekroczony'}</h3><div class="big">${exact(Math.abs(data.left))}</div><small>${esc(data.text)}${data.missing>0.5?' · do końca miesiąca zabraknie ok. '+zl(data.missing):''}</small></div>`;
+  return h+data.blocks.map(block).join('')+`<button class="btn ghost" data-open="budget">${data.plan?'Zmień limit':'Ustaw limit na paliwo'}</button>`;
+}
 function budgetView(){
   const v=data.values;
   const phones=[['','bez powiadomień'],...data.services.map(s=>[s,s.replace('mobile_app_','')])];
@@ -249,7 +254,7 @@ function renderPage(){
   if(!data){main.textContent='Wczytuję…';return}
   const p=page.name;
   const html=p==='bills'?billsView():p==='bill'?billView():p==='add'?addView():p==='stats'?statsView():p==='more'?moreView():
-    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='piggy'?piggyView():p==='budget'?budgetView():p==='breakdown'?breakdownView():p==='loan'?loanView():p==='meter'?meterView():settingsView();
+    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='piggy'?piggyView():p==='budget'?budgetView():p==='fuel'?fuelView():p==='breakdown'?breakdownView():p==='loan'?loanView():p==='meter'?meterView():settingsView();
   main.innerHTML=`<div id="msg" class="${msg?.bad?'err':'ok'}">${esc(msg?.text||'')}</div>`+html;
 }
 

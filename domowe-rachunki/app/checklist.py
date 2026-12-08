@@ -6,7 +6,7 @@ są zapamiętywane osobno (klucz pozycji + miesiąc), więc kolejna faktura czy 
 """
 import pandas as pd
 
-from app import db, subscriptions as S, loans, piggy, accounts
+from app import db, subscriptions as S, loans, piggy, accounts, budget, fuel
 
 UTILITIES = (("prad", "Prąd"), ("gaz", "Gaz"), ("woda", "Woda"))
 COLUMNS = ["key", "name", "kind", "amount", "due", "estimated", "settled", "detail", "paid", "paid_date"]
@@ -102,6 +102,13 @@ def build(month, bills, subs, estimates=None):
                                                               min(due["day"], month.days_in_month))
             rows.append(dict(key=f"fund:{month}", name="Na koszty roczne", kind="odkładane", amount=due["amount"],
                              due=day, estimated=False, settled=False, detail=due["info"]))
+
+    current = pd.Period(pd.Timestamp.today(), "M")
+    plan = budget.declared("paliwo")                     # miesięczny limit na paliwo
+    if plan and month >= current:
+        info = fuel.status_text(fuel.month_status(plan)) if month == current else "plan na miesiąc"
+        rows.append(dict(key=f"fuelbudget:{month}", name="Paliwo", kind="limit", amount=float(plan),
+                         due=None, estimated=False, settled=False, detail=info))
 
     with db.conn() as c:                                 # własne pozycje
         manual = c.execute("SELECT id, name, amount, note FROM manual_items WHERE month=? ORDER BY id", [str(month)]).fetchall()
