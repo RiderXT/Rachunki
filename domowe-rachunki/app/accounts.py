@@ -4,9 +4,10 @@ from datetime import date
 
 import pandas as pd
 
-from app import db, stats
+from app import db, stats, subscriptions
 
 NAMES = {"prad": "Enea", "gaz": "PGNiG"}
+FUND = "roczne"          # skarbonka na koszty roczne: te same wpłaty, bez faktur
 
 
 def rule(utility):
@@ -53,7 +54,7 @@ def state(bills, utility, today=None):
 
 
 def add(utility, day, amount):
-    if utility not in NAMES or not amount or amount <= 0:
+    if utility not in (*NAMES, FUND) or not amount or amount <= 0:
         raise ValueError("Podaj kwotę wpłaty większą od zera.")
     with db.conn() as c:
         c.execute("INSERT INTO deposits (utility, date, amount) VALUES (?,?,?)", [utility, day, amount])
@@ -65,10 +66,40 @@ def delete(deposit_id):
 
 
 def set_rule(utility, amount, day, since):
-    if utility not in NAMES:
+    if utility not in (*NAMES, FUND):
         raise ValueError("Nie ma takiego konta.")
     if not amount:
         return db.set_setting(f"deposit_rule_{utility}", None)
     if amount < 0 or not 1 <= day <= 31 or not since:
         raise ValueError("Podaj kwotę, dzień miesiąca (1–31) i datę, od której liczyć.")
     db.set_setting(f"deposit_rule_{utility}", {"amount": amount, "day": day, "from": since})
+
+
+def paid_periodic():
+    """Koszty roczne oznaczone jako zapłacone: (klucz, data, kwota)."""
+    with db.conn() as c:
+        rows = c.execute("SELECT item_key, paid_date FROM payment_marks WHERE paid=1 AND item_key LIKE 'per:%'").fetchall()
+        amounts = {r["id"]: r["amount"] for r in c.execute("SELECT id, amount FROM subscriptions")}
+    return [(r["item_key"], r["paid_date"], float(amounts.get(int(r["item_key"].split(":")[1]), 0))) for r in rows]
+
+
+def fund(today=None):
+    """Odłożone na koszty roczne: stan wpisany ręcznie + późniejsze wpłaty - koszty zapłacone po tym wpisie."""
+    base = db.get_setting("periodic_pool", {"amount": 0.0, "as_of": None})
+    since, last_id, included = base.get("as_of"), base.get("last_id", 0), set(base.get("paid", []))
+    history = deposits(FUND, today)
+    new = [d for d in history if not since or d["date"] > since or (d["date"] == since and (d["id"] or 0) > last_id)]
+    start = since or min((d["date"] for d in history), default=None)
+    spent = sum(a for key, when, a in paid_periodic() if start and when and when >= start and key not in included)
+    paid = sum(d["amount"] for d in new)
+    return {"balance": float(base["amount"]) + paid - spent, "start": float(base["amount"]), "since": since,
+            "paid": paid, "spent": spent}
+
+
+def set_fund(amount, today=None):
+    """Zapisuje, ile jest odłożone teraz (obejmuje dotychczasowe wpłaty i zapłacone koszty)."""
+    today = today or date.today()
+    with db.conn() as c:
+        last_id = c.execute("SELECT COALESCE(MAX(id), 0) AS i FROM deposits").fetchone()["i"]
+    db.set_setting("periodic_pool", {"amount": amount, "as_of": today.isoformat(), "last_id": last_id,
+                                     "paid": [key for key, _, _ in paid_periodic()]})

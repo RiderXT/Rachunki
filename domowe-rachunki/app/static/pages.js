@@ -4,7 +4,7 @@ const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more
 let page={name:'bills'}, data=null, msg=null, charts=[];
 const ui={filter:'',year:'',limit:40,tab:'',period:'',addTab:'pdf',hint:'prad',result:null,busy:false,edit:null,lump:'',monthly:''};
 
-const pageTitle=()=>page.name==='account'&&data?'Konto '+data.name:TITLES[page.name];
+const pageTitle=()=>page.name==='breakdown'?(data?data.name:''):page.name==='account'&&data?(data.fund?data.name:'Konto '+data.name):TITLES[page.name];
 const option=(v,label,sel)=>`<option value="${esc(v)}"${String(v)===String(sel??'')?' selected':''}>${esc(label)}</option>`;
 const select=(label,name,opts,sel,extra='')=>`<label>${label}<select name="${name}" ${extra}>${opts.map(o=>option(o[0],o[1],sel)).join('')}</select></label>`;
 const field=(label,name,value,type='text',extra='')=>`<label>${label}<input name="${name}" type="${type==='num'?'text':type}" ${type==='num'?'inputmode="decimal"':''} value="${esc(value??'')}" ${extra}></label>`;
@@ -18,7 +18,7 @@ function openTab(v){open_(v==='bills'?'bills':v==='stats'?'stats':'more')}
 function open_(name,extra={}){
   if(name==='partial'){ui.filter='partial';ui.year='';name='bills'}
   page={name,...extra};data=null;msg=null;ui.edit=null;ui.result=null;
-  view=['bills','bill','add'].includes(name)?'bills':name==='stats'?'stats':name==='account'?'account':'more';
+  view=['bills','bill','add'].includes(name)?'bills':name==='stats'?'stats':name==='account'||name==='breakdown'?'account':'more';
   render();scrollTo(0,0);loadPage();
 }
 function url(){
@@ -26,6 +26,7 @@ function url(){
   if(p==='loan') return `api/loan?id=${page.id}&lump=${encodeURIComponent(ui.lump)}&monthly=${encodeURIComponent(ui.monthly)}`;
   if(p==='stats') return `api/stats?tab=${ui.tab}&period=${encodeURIComponent(ui.period)}`;
   if(p==='account') return 'api/account?id='+page.id;
+  if(p==='breakdown') return 'api/breakdown?id='+page.id;
   if(p==='bill') return 'api/bill?id='+page.id;
   if(p==='more') return 'api/start';
   return 'api/'+p;
@@ -165,12 +166,19 @@ function settingsView(){
 function accountView(){
   const s=data.state;
   let h=`<button class="btn ghost" data-v="start">‹ Start</button>`;
+  const f=data.fund;
+  if(f) h+=`<div class="card ${f.balance>=f.target?'done':'alert'}"><h3>Odłożone</h3><div class="big">${exact(f.balance)}</div><small>powinno być dziś ${exact(f.target)} · rata ${exact(f.monthly)} miesięcznie</small></div>`;
   if(s) h+=`<div class="card ${s.balance>=0?'done':'alert'}"><h3>${s.balance>=0?'Nadpłata':'Zaległość'}</h3><div class="big">${exact(Math.abs(s.balance))}</div></div>`;
   h+=form('deposit-add','Nowa wpłata',`<input type="hidden" name="utility" value="${data.utility}">`+field('Kwota (zł)','amount',data.last_amount,'num','required')+field('Data','date',data.today,'date','required'),'Dodaj wpłatę');
   h+=data.blocks.map(block).join('');
+  if(f) h+=form('fund-set','Popraw stan',field('Ile jest odłożone teraz (zł)','amount',Math.round(f.balance*100)/100,'num','required'));
   h+=form('deposit-rule','Wpłacam co miesiąc',`<input type="hidden" name="utility" value="${data.utility}">`+field('Kwota (zł), puste = wyłączone','amount',data.rule.amount,'num')+field('Dzień miesiąca','day',data.rule.day,'num')+field('Licz od dnia','from',data.rule.from,'date')+'<p class="muted" style="margin-bottom:10px">Takie wpłaty doliczają się same, nie dodawaj ich drugi raz ręcznie.</p>');
   if(data.deposits.length) h+=`<div class="card"><h3>Wpłaty</h3>${data.deposits.map(d=>`<div class="row"><div class="mid">${day(d.date)} ${d.date.slice(0,4)}<br><small>${d.id?'dodana ręcznie':'co miesiąc'}</small></div><div class="end">${exact(d.amount)}</div>${d.id?`<button class="tick" data-deldep="${d.id}" aria-label="Usuń" style="color:var(--bad);background:none">✕</button>`:'<span style="width:30px"></span>'}</div>`).join('')}</div>`;
   return h;
+}
+function breakdownView(){
+  let h=`<button class="btn ghost" data-v="start">‹ Start</button><div class="card accent"><h3>Razem miesięcznie</h3><div class="big">${exact(data.total)}</div></div>`;
+  return h+(data.groups.map(g=>`<div class="card"><h3>${esc(g.title)} · ${exact(g.total)}</h3>${g.items.map(i=>row(i.type,i.name,i.info,exact(i.amount))).join('')}</div>`).join('')||'<div class="card"><small>Jeszcze nic tu nie ma.</small></div>');
 }
 function meterView(){
   let h=back('more','Więcej')+data.blocks.map(block).join('');
@@ -184,7 +192,7 @@ function loanForm(item){
   let h=item?'':chips('loankind',[['fixed','Stała rata'],['interest','Z odsetkami']],i.kind);
   let body=`<input type="hidden" name="kind" value="${i.kind}"><input type="hidden" name="id" value="${i.id??''}">`+field('Nazwa','name',i.name,'text','required maxlength="80"')+
     field(i.kind==='fixed'?'Rata miesięczna (zł)':'Następna rata (zł)','installment',i.installment,'num','required');
-  if(i.kind==='fixed') body+=field('Data ostatniej raty','end_date',i.end_date,'date','required')+field('Kwota do spłaty (puste = rata × liczba rat)','remaining',i.remaining,'num');
+  if(i.kind==='fixed') body+=field('Dzień spłaty w miesiącu (1–31)','day',i.day,'num','required')+field('Data ostatniej raty (liczy się miesiąc i rok)','end_date',i.end_date,'date','required')+field('Kwota do spłaty (puste = rata × liczba rat)','remaining',i.remaining,'num');
   else body+=field('Stan z banku na dzień (puste = dziś)','as_of','','date')+field('Data następnej spłaty','next_date',i.next_date,'date','required')+field('Pozostały kapitał (zł)','capital',i.capital,'num','required')+
     field('Odsetki naliczone w tym miesiącu (zł)','interest',i.interest,'num')+field('Oprocentowanie roczne (%)','rate',i.rate,'num','required')+
     field('RRSO (%), informacyjnie','rrso',i.rrso,'num')+field('Pozostało rat','count',i.count,'num','required');
@@ -220,13 +228,14 @@ function renderPage(){
   if(!data){main.textContent='Wczytuję…';return}
   const p=page.name;
   const html=p==='bills'?billsView():p==='bill'?billView():p==='add'?addView():p==='stats'?statsView():p==='more'?moreView():
-    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='loan'?loanView():p==='meter'?meterView():settingsView();
+    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='breakdown'?breakdownView():p==='loan'?loanView():p==='meter'?meterView():settingsView();
   main.innerHTML=`<div id="msg" class="${msg?.bad?'err':'ok'}">${esc(msg?.text||'')}</div>`+html;
 }
 
 // ---------- zdarzenia ----------
 function pageClick(b,d){
   if(d.open) open_(d.open);
+  else if(d.break) open_('breakdown',{id:d.break});
   else if(d.account) open_('account',{id:d.account});
   else if(d.loan){ui.lump='';ui.monthly='';open_('loan',{id:d.loan})}
   else if(d.delpay){

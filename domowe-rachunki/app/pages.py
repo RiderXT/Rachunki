@@ -201,7 +201,67 @@ def meter_blocks(e):
     return out
 
 
+def fund_page():
+    f = accounts.fund()
+    tbl = subscriptions.periodic_table(subscriptions.load("periodic"))
+    summ = subscriptions.periodic_summary(tbl)
+    history = accounts.deposits(accounts.FUND)
+    rows = [[f"Stan wpisany {f['since']}" if f["since"] else "Stan początkowy", money(f["start"], 2)],
+            ["Późniejsze wpłaty", money(f["paid"], 2)]]
+    if f["spent"]:
+        rows.append(["Zapłacone koszty", money(-f["spent"], 2)])
+    blocks = [table("Skąd ta kwota", ["", "zł"], rows + [["Odłożone teraz", money(f["balance"], 2)]])]
+    if not tbl.empty:
+        blocks.append(table("Najbliższe koszty", ["Koszt", "Termin", "Kwota"],
+                            [[r.name, iso(r.next_due) or "–", money(r.amount)] for r in tbl.head(6).itertuples()]))
+    return {"utility": accounts.FUND, "name": "Koszty roczne", "fund": {**f, "target": summ["target_now"],
+            "monthly": summ["monthly"]}, "state": None, "blocks": blocks, "deposits": history[:24],
+            "today": date.today().isoformat(), "last_amount": history[0]["amount"] if history else None,
+            "rule": accounts.rule(accounts.FUND) or {"amount": None, "day": 11, "from": date.today().isoformat()}}
+
+
+def fund_set(body):
+    amount = number(body.get("amount"), "Odłożono")
+    if amount is None or amount < 0:
+        raise ValueError("Podaj, ile jest odłożone (0 lub więcej).")
+    accounts.set_fund(amount)
+    return "Zapisano stan."
+
+
+def breakdown_page(which):
+    """Z czego składa się kwota z kafelka na Starcie."""
+    _, sav = load()
+    groups = []
+    media = []
+    for u in ("prad", "gaz", "woda"):
+        r = sav[sav["utility"] == u] if sav is not None else None
+        if r is not None and not r.empty and r.iloc[0]["per_month"] > 0:
+            media.append({"type": u, "name": stats.UTILITIES[u], "amount": float(r.iloc[0]["per_month"]),
+                          "info": f"średnia z {int(r.iloc[0]['months_used'])} mies."})
+    groups.append(("Media", media))
+    if which == "fixed":
+        everything = subscriptions.load()
+        for title, category, kind in (("Subskrypcje", "sub", "sub"), ("Koszty roczne", "periodic", "per")):
+            rows = everything[(everything["category"] == category) & everything["active"]]
+            groups.append((title, [{"type": kind, "name": r.name,
+                                    "amount": float(subscriptions.monthly_equiv(r.amount, r.cycle)),
+                                    "info": f"{money(r.amount, 2)} · {subscriptions.CYCLES[r.cycle]}"}
+                                   for r in rows.itertuples()]))
+        credit = []
+        for loan in loans.load():
+            nxt = loans.state(loan)["next"]
+            if nxt:
+                credit.append({"type": "loan", "name": loan["name"], "amount": float(nxt["amount"]),
+                               "info": f"rata {nxt['date']:%d.%m}"})
+        groups.append(("Kredyty", credit))
+    out = [{"title": t, "total": sum(i["amount"] for i in items), "items": items} for t, items in groups if items]
+    return {"name": "Odkładaj na media" if which == "media" else "Stałe wydatki",
+            "total": sum(g["total"] for g in out), "groups": out}
+
+
 def account_page(utility):
+    if utility == accounts.FUND:
+        return fund_page()
     if utility not in accounts.NAMES:
         raise ValueError("Nie ma takiego konta.")
     bills, _ = load()
@@ -569,12 +629,12 @@ def periodic_page():
     df = subscriptions.load("periodic")
     tbl = subscriptions.periodic_table(df)
     summ = subscriptions.periodic_summary(tbl)
-    pool_cfg = db.get_setting("periodic_pool", {"amount": 0.0, "as_of": None})
+    f = accounts.fund()
     buffer, horizon = float(db.get_setting("periodic_buffer", 0.0)), int(db.get_setting("periodic_horizon", 12))
-    pool = float(pool_cfg["amount"])
+    pool = f["balance"]
     plan = subscriptions.fund_plan(df, pool, buffer, horizon_months=horizon)
     head = [tiles((f"Odkładaj miesięcznie", money(plan["monthly"], 2), f"plan na {horizon} mies."),
-                  ("Odłożono", money(pool), f"stan z {pool_cfg['as_of']}" if pool_cfg.get("as_of") else ""),
+                  ("Odłożono", money(pool), "z wpłatami" if f["paid"] else ""),
                   ("Powinno być dziś", money(summ["target_now"]), f"różnica {pool - summ['target_now']:+.0f} zł"),
                   ("Średnia rata", money(summ["monthly"], 2)),
                   (f"Do zapłaty w {horizon} mies.", money(plan["total_due"])),
@@ -595,7 +655,7 @@ def periodic_page():
         blocks.append(table("Na poszczególne koszty", ["Koszt", "Rata", "Do terminu", "Na dziś"],
                             [[r.name, money(r.monthly), money(r.to_due), money(r.target_now)] for r in tbl.itertuples()],
                             "Rata: kwota przez długość cyklu. Do terminu: miesięcznie, gdyby zbierać od zera."))
-    return {"head": head, "blocks": blocks, "items": sub_list(df), "pool": pool, "buffer": buffer, "horizon": horizon,
+    return {"head": head, "blocks": blocks, "items": sub_list(df), "pool": round(pool, 2), "buffer": buffer, "horizon": horizon,
             "cycles": {k: subscriptions.CYCLES[k] for k in subscriptions.PERIODIC_CYCLES}}
 
 
@@ -623,7 +683,8 @@ def periodic_settings(body):
     buffer = number(body.get("buffer"), "Zapas") or 0.0
     if pool < 0 or buffer < 0 or horizon not in (6, 12, 18, 24, 36):
         raise ValueError("Wartości muszą być nieujemne.")
-    db.set_setting("periodic_pool", {"amount": pool, "as_of": date.today().isoformat()})
+    if abs(pool - accounts.fund()["balance"]) >= 0.01:      # nie ruszaj stanu, gdy zmieniono tylko plan
+        accounts.set_fund(pool)
     db.set_setting("periodic_buffer", buffer)
     db.set_setting("periodic_horizon", horizon)
     return "Zapisano ustawienia planu."
@@ -643,7 +704,7 @@ def loans_page():
                      ["Odsetki do końca", money(s["interest_left"])],
                      ["Oprocentowanie", num(loan["rate"], 2, "%") + (f" · RRSO {num(loan['rrso'], 2, '%')}" if loan["rrso"] else "")]]
         rows += [["Pozostało rat", str(s["left"])], ["Ostatnia rata", f"{s['end']:%m.%Y}" if s["end"] else "–"]]
-        out.append({**{k: loan[k] for k in ("id", "name", "kind", "end_date", "rate", "rrso", "next_date")},
+        out.append({**{k: loan[k] for k in ("id", "name", "kind", "day", "end_date", "rate", "rrso", "next_date")},
                     "installment": round(nxt["amount"], 2) if nxt and s["left"] > 1 else loan["installment"],
                     "balance": s["balance"], "rows": rows,
                     # formularz aktualizacji podpowiada wartości przeliczone na dziś
@@ -717,7 +778,8 @@ def loan_save(body):
                 "interest": value("interest", "Odsetki"), "rate": value("rate", "Oprocentowanie"),
                 "rrso": value("rrso", "RRSO"), "count": value("count", "Liczba rat"),
                 "next_date": day(body.get("next_date"), "Następna spłata"),
-                "as_of": day(body.get("as_of"), "Stan na dzień")}, int(body["id"]) if body.get("id") else None)
+                "as_of": day(body.get("as_of"), "Stan na dzień"),
+                "day": value("day", "Dzień spłaty")}, int(body["id"]) if body.get("id") else None)
     return "Zapisano kredyt."
 
 
@@ -744,7 +806,7 @@ def settings_save(body):
     return "Zapisano ustawienia."
 
 
-ACTIONS = {"loan-payment-add": loan_payment_add, "loan-payment-delete": loan_payment_delete, "loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
+ACTIONS = {"fund-set": fund_set, "loan-payment-add": loan_payment_add, "loan-payment-delete": loan_payment_delete, "loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
            "reading-add": reading_add, "reading-delete": reading_delete, "meter-sensor": meter_sensor,
            "history-delete": history_delete, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
            "sub-save": sub_save, "sub-delete": sub_delete, "periodic-settings": periodic_settings,

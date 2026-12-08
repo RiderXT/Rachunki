@@ -108,6 +108,11 @@ i przepisz stan z banku.
 z datą wsteczną i dopisać wpłaty od tego dnia. Kalkulator pokazuje skutek nadpłaty jednorazowej i stałej kwoty
 co miesiąc. Raty trafiają do Płatności i stałych wydatków.
 
+## Odkładanie na koszty roczne
+
+Na Starcie, w „Konta i odkładanie”, wiersz **Koszty roczne**: ile odłożone i ile powinno być. Wpłaty dodajesz ręcznie
+albo jako stałą co miesiąc; koszty oznaczone jako zapłacone odejmują się same.
+
 ## Paliwo
 
 Rachunki same nie pobierają faktur za paliwo. Bieżące dane i średni miesięczny wydatek pochodzą z aplikacji

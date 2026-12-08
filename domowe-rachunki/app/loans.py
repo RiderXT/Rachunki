@@ -227,7 +227,11 @@ def save(data, loan_id=None, today=None):
             raise ValueError("Podaj datę ostatniej raty (w przyszłości).")
         if data.get("remaining") is not None and data["remaining"] <= 0:
             raise ValueError("Kwota do spłaty musi być większa od zera.")
-        row.update(end_date=end, remaining=data.get("remaining"), day=date.fromisoformat(end).day)
+        pay_day = int(data.get("day") or date.fromisoformat(end).day)
+        if not 1 <= pay_day <= 31:
+            raise ValueError("Dzień spłaty to liczba od 1 do 31.")
+        end = pay_date(pd.Period(end, "M"), pay_day).isoformat()     # ostatnia rata w dniu spłaty
+        row.update(end_date=end, remaining=data.get("remaining"), day=pay_day)
         first = dates_after(today, row["day"], 1)[0]
     elif data["kind"] == "interest":
         next_date = data.get("next_date")

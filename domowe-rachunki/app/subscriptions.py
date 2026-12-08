@@ -102,8 +102,8 @@ def upcoming(df, today=None, days=30):
     for r in df[df["active"]].itertuples():
         due = next_due(r.next_date, r.cycle, today)
         if due is not None and due <= today + pd.Timedelta(days=days):
-            rows.append({"date": due, "name": r.name, "amount": r.amount})
-    return pd.DataFrame(rows, columns=["date", "name", "amount"]).sort_values("date").reset_index(drop=True)
+            rows.append({"date": due, "name": r.name, "amount": r.amount, "category": r.category})
+    return pd.DataFrame(rows, columns=["date", "name", "amount", "category"]).sort_values("date").reset_index(drop=True)
 
 
 def occurrence_in_month(base, cycle, month):

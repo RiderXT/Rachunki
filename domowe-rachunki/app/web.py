@@ -16,7 +16,7 @@ FILES = {"": ("index.html", "text/html"), "pages.js": ("pages.js", "text/javascr
 GETS = {"start": lambda q: start_view(), "month": lambda q: month_view(q["m"]),
         "stats": lambda q: pages.stats_page(q.get("tab", ""), q.get("period", "")),
         "bills": lambda q: pages.bills_page(), "bill": lambda q: pages.bill_page(q["id"]),
-        "add": lambda q: pages.add_page(), "loans": lambda q: pages.loans_page(),
+        "add": lambda q: pages.add_page(), "loans": lambda q: pages.loans_page(), "breakdown": lambda q: pages.breakdown_page(q["id"]),
         "loan": lambda q: pages.loan_page(q["id"], q.get("lump", ""), q.get("monthly", "")), "account": lambda q: pages.account_page(q["id"]), "meter": lambda q: pages.meter_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
         "periodic": lambda q: pages.periodic_page(), "settings": lambda q: pages.settings_page()}
 
@@ -99,17 +99,23 @@ def start_view():
         balances.append({"type": utility, "name": owner, "value": state and state["balance"],
                          "paid": state and state["paid"], "date": state and state["invoice_date"]})
 
-    upcoming = [{"type": "sub", "name": r.name, "amount": float(r.amount), "date": r.date.date().isoformat(),
+    table = subscriptions.periodic_table(periodic)
+    f = accounts.fund()
+    fund = None if table.empty and not f["balance"] else {
+        "value": f["balance"], "target": subscriptions.periodic_summary(table)["target_now"],
+        "monthly": subscriptions.periodic_summary(table)["monthly"]}
+
+    upcoming = [{"type": "per" if r.category == "periodic" else "sub", "name": r.name, "amount": float(r.amount), "date": r.date.date().isoformat(),
                  "days": (r.date - today.normalize()).days}
-                for r in subscriptions.upcoming(subs_all, days=30).head(5).itertuples()]
+                for r in subscriptions.upcoming(subs_all, days=30).head(10).itertuples()]
     upcoming += [{"type": "loan", "name": u["name"], "amount": u["amount"], "date": u["date"].isoformat(),
                   "days": (u["date"] - today.date()).days} for u in loans.upcoming(days=30)]
-    upcoming = sorted(upcoming, key=lambda u: u["date"])[:6]
+    upcoming = sorted(upcoming, key=lambda u: u["date"])[:10]
     states = [loans.state(x) for x in loans.load()]
     debt = {"balance": sum(s["balance"] for s in states), "monthly": loans.monthly_total(),
             "count": sum(1 for s in states if s["next"])}
     return {"loans": debt, "month": str(month), "totals": totals, "savings": media, "fixed": fixed,
-            "fuel": fuel.average(), "balances": balances, "upcoming": upcoming,
+            "fuel": fuel.average(), "balances": balances, "fund": fund, "upcoming": upcoming,
             "overdue": {"count": len(overdue), "amount": float(overdue["amount"].sum()),
                         "month": None if overdue.empty else str(overdue["month"].min())},
             "waiting": waiting, "partial": partial, "version": VERSION}
