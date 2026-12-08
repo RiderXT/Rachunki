@@ -183,7 +183,12 @@ def delete_payment(payment_id):
 def in_month(loan, month):
     """Rata przypadająca w miesiącu (data, kwota) albo None. Nie sięga przed dodanie kredytu."""
     d = pay_date(month, loan["day"])
-    if d < date.fromisoformat(loan["since"]):
+    since = date.fromisoformat(loan["since"])
+    if loan["kind"] == "fixed":        # stała rata jest na liście od miesiąca dodania, także gdy jej dzień już minął
+        since = min(since, date.fromisoformat(loan["as_of"]).replace(day=1))
+        if d > date.fromisoformat(loan["end_date"]):
+            return None
+    if d < since:
         return None
     if d <= date.fromisoformat(loan["as_of"]):                 # sprzed aktualizacji z banku: sama rata
         return d, loan["installment"]
@@ -254,10 +259,13 @@ def save(data, loan_id=None, today=None):
         if loan_id:
             old = c.execute("SELECT * FROM loans WHERE id=?", [loan_id]).fetchone()
             c.execute(f"UPDATE loans SET {', '.join(f'{k}=?' for k in row)} WHERE id=?", [*row.values(), loan_id])
+            if old and row["kind"] == "fixed":
+                c.execute("UPDATE loans SET since=? WHERE id=?",
+                          [min(old["since"], old["as_of"][:8] + "01", today.replace(day=1).isoformat()), loan_id])
             if old and old["as_of"] != row["as_of"]:             # nowszy stan z banku zawiera starsze wpłaty
                 c.execute("UPDATE loan_payments SET counted = (date >= ?) WHERE loan_id=?", [row["as_of"], loan_id])
         else:
-            row["since"] = first.replace(day=1).isoformat()
+            row["since"] = (today if row["kind"] == "fixed" else first).replace(day=1).isoformat()
             c.execute(f"INSERT INTO loans ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
 
 

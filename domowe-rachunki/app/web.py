@@ -72,6 +72,7 @@ def month_view(month):
     for i in out:
         if i["key"] == "est:prad" and from_meter:
             i["info"] = from_meter
+    out.sort(key=lambda i: (i["due"] is None, i["due"] or ""))     # wg dat, bez daty na końcu
     return {"month": str(month), "items": out, "totals": checklist.totals(rows)}
 
 
@@ -111,11 +112,12 @@ def start_view():
     upcoming += [{"type": "loan", "name": u["name"], "amount": u["amount"], "date": u["date"].isoformat(),
                   "days": (u["date"] - today.date()).days} for u in loans.upcoming(days=30)]
     upcoming = sorted(upcoming, key=lambda u: u["date"])[:10]
+    fuel_avg = fuel.average()
     states = [loans.state(x) for x in loans.load()]
     debt = {"balance": sum(s["balance"] for s in states), "monthly": loans.monthly_total(),
             "count": sum(1 for s in states if s["next"])}
-    return {"loans": debt, "month": str(month), "totals": totals, "savings": media, "fixed": fixed,
-            "fuel": fuel.average(), "balances": balances, "fund": fund, "upcoming": upcoming,
+    return {"loans": debt, "month": str(month), "totals": totals, "savings": media, "fixed": fixed + (fuel_avg or 0.0),
+            "fuel": fuel_avg, "balances": balances, "fund": fund, "upcoming": upcoming,
             "overdue": {"count": len(overdue), "amount": float(overdue["amount"].sum()),
                         "month": None if overdue.empty else str(overdue["month"].min())},
             "waiting": waiting, "partial": partial, "version": VERSION}

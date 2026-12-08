@@ -254,6 +254,10 @@ def breakdown_page(which):
                 credit.append({"type": "loan", "name": loan["name"], "amount": float(nxt["amount"]),
                                "info": f"rata {nxt['date']:%d.%m}"})
         groups.append(("Kredyty", credit))
+        fuel_avg = fuel.average()
+        if fuel_avg:
+            groups.append(("Paliwo", [{"type": "paliwo", "name": "Paliwo", "amount": float(fuel_avg),
+                                       "info": "średnio miesięcznie z Tankowań"}]))
     out = [{"title": t, "total": sum(i["amount"] for i in items), "items": items} for t, items in groups if items]
     return {"name": "Odkładaj na media" if which == "media" else "Stałe wydatki",
             "total": sum(g["total"] for g in out), "groups": out}
