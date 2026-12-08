@@ -10,10 +10,10 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import calc
 import car
-import drivvo
 import reminders
 
 DB = os.environ.get("DB_PATH", "/data/tankowania.sqlite")
@@ -75,6 +75,14 @@ def data():
     order = {"due": 0, "soon": 1, "ok": 2}
     result["reminders"] = sorted(items, key=lambda r: (order[r["state"]], r["name"]))
     return result
+
+
+def period_report(query):
+    """Raport z wybranego okresu: ?from=RRRR-MM-DD&to=RRRR-MM-DD (oba opcjonalne)."""
+    params = parse_qs(query)
+    day = lambda key: date.fromisoformat(params[key][0]).isoformat() if key in params else None
+    entries, settings = load()
+    return calc.report(entries, float(settings["tank"]), settings["fuel"], day("from"), day("to"))
 
 
 def current_odometer(entries, values):
@@ -237,19 +245,6 @@ def reminder_delete(body):
         c.execute("DELETE FROM reminders WHERE id=?", [int(body["id"])])
 
 
-def import_csv(body):
-    vehicle, rows = drivvo.parse(str(body.get("csv") or ""))
-    keys = ("kind", "date", "odometer", "liters", "total", "fuel", "full", "note", "missed")
-    with conn() as c:
-        for e in rows:                                   # ponowny import nie dubluje wpisów
-            same = c.execute("SELECT 1 FROM entries WHERE (kind='fuel')=(?='fuel') AND date=? AND total=? AND IFNULL(fuel,'')=? "
-                             "AND (kind='fuel' OR note=?)",
-                             [e["kind"], e["date"], e["total"], e["fuel"] or "", e["note"]]).fetchone()
-            if not same:
-                c.execute(f"INSERT INTO entries ({','.join(keys)}) VALUES (?,?,?,?,?,?,?,?,?)", [e[k] for k in keys])
-    store(vehicle)
-
-
 def avatar(body):
     """Własny obrazek auta (pomniejszony w przeglądarce); pusty przywraca ikonę."""
     image = str(body.get("image") or "")
@@ -269,7 +264,7 @@ def test_notify(body):
 
 ACTIONS = {"/api/save": save, "/api/delete": delete, "/api/settings": settings, "/api/reminder": reminder_save,
            "/api/reminder-done": reminder_done, "/api/reminder-delete": reminder_delete,
-           "/api/import": import_csv, "/api/test-notify": test_notify, "/api/avatar": avatar,
+           "/api/test-notify": test_notify, "/api/avatar": avatar,
            "/api/service-remove": service_remove}
 
 
@@ -295,6 +290,11 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path.endswith("/api/data"):
             self.send(200, data())
+        elif path.endswith("/api/report"):
+            try:
+                self.send(200, period_report(self.path.partition("?")[2]))
+            except ValueError:
+                self.send(400, {"error": "Niepoprawna data."})
         elif path.endswith("/api/phones"):
             self.send(200, reminders.services())
         elif path.endswith("/api/sensors"):
@@ -310,7 +310,7 @@ class Handler(BaseHTTPRequestHandler):
         action = ACTIONS.get(self.path.replace("//", "/"))
         size = int(self.headers.get("Content-Length") or 0)
         # tylko JSON: zwykły formularz z obcej strony nie przejdzie
-        if not action or size > 500_000 or not self.headers.get("Content-Type", "").startswith("application/json"):
+        if not action or size > 300_000 or not self.headers.get("Content-Type", "").startswith("application/json"):
             return self.send(400, {"error": "złe żądanie"})
         try:
             action(json.loads(self.rfile.read(size)))

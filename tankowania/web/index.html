@@ -70,6 +70,7 @@ nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width
 .grid .split{display:flex;justify-content:space-between;align-items:baseline;gap:5px;white-space:nowrap;font-size:14px;padding:2px 0}.grid .main+.split{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
 .grid .row{justify-content:center}.grid .row>div{flex:1;text-align:center!important}
 small.low{color:#8fce8f}small.high{color:#f08a7c}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{min-width:0}
 </style></head><body>
 <header><div class="wrap head-row"><span id="avatar"></span><div><b id="car"></b><small id="odo"></small></div></div></header>
 <main class="wrap" id="main"></main>
@@ -138,12 +139,12 @@ function line(title,pts,avg,digits){
 }
 
 function fuelCharts(){
-  const fills=D.entries.filter(e=>e.kind==='fuel').reverse();
+  const fills=R.entries.filter(e=>e.kind==='fuel').reverse();
   const main=D.settings.fuel, own=fills.filter(e=>e.fuel===main);
   const cons=own.filter(e=>e.consumption).map(e=>({d:e.date,v:e.consumption}));
   const price=own.map(e=>({d:e.date,v:e.price}));
-  const m=D.months.slice(0,6).reverse(),max=Math.max(1,...m.map(x=>x.fuel));
-  return line('Spalanie '+esc(main)+' (l/100km)',cons,D.fuel.consumption,1)+line('Cena '+esc(main)+' (zł/l)',price,D.fuel.price,2)
+  const m=R.months.slice(0,12).reverse(),max=Math.max(1,...m.map(x=>x.fuel));
+  return line('Spalanie '+esc(main)+' (l/100km)',cons,R.fuel.consumption,1)+line('Cena '+esc(main)+' (zł/l)',price,R.fuel.price,2)
    +`<div class="card" style="--c:var(--fuel)"><h3>Paliwo miesięcznie (zł)</h3><div class="bars">${m.map(x=>`<div class="bar">${Math.round(x.fuel)}<div style="height:${x.fuel/max*110}px;background:var(--fuel)"></div>${new Date(x.month+'-01').toLocaleDateString('pl-PL',{month:'short'})}</div>`).join('')}</div></div>`;
 }
 
@@ -170,9 +171,40 @@ function reminderForm(){
   <div class="err" id="err"></div><button class="btn">Zapisz</button>${r.id?'<button type="button" class="btn ghost" id="rdel">Usuń</button>':''}</form>`;
 }
 
+const PERIODS=[['all','Cały okres'],['month','Bieżący miesiąc'],['prev','Poprzedni miesiąc'],['3','Ostatnie 3 miesiące'],['6','Ostatnie 6 miesięcy'],['12','Ostatni rok'],['own','Własny okres']];
+let period='all', own={from:'',to:''}, R=null, asked=0;
+
+function range(){
+  const iso=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const t=new Date(),y=t.getFullYear(),m=t.getMonth();
+  if(period==='month') return {from:iso(new Date(y,m,1)),to:iso(t)};
+  if(period==='prev') return {from:iso(new Date(y,m-1,1)),to:iso(new Date(y,m,0))};
+  if(period==='own') return own;
+  if(period==='all') return {};
+  const back=m-Number(period),last=new Date(y,back+1,0).getDate();
+  return {from:iso(new Date(y,back,Math.min(t.getDate(),last)+1)),to:iso(t)};
+}
+
+async function loadReport(){
+  const q=new URLSearchParams(Object.entries(range()).filter(x=>x[1])).toString(), mine=++asked;
+  try{
+    const r=await fetch('api/report'+(q?'?'+q:''));
+    if(!r.ok) throw 0;
+    const j=await r.json();
+    if(mine!==asked) return;                      // wybrano już inny okres
+    R=j;if(view==='reports') render();
+  }catch(e){if(view==='reports') main.textContent='Nie udało się wczytać raportu.'}
+}
+
+function periodPicker(){
+  return `<label>Okres<select id="period">${PERIODS.map(([v,t])=>`<option value="${v}" ${v===period?'selected':''}>${t}</option>`).join('')}</select></label>
+  ${period==='own'?`<div class="two"><label>Od<input type="date" id="from" value="${esc(own.from)}"></label><label>Do<input type="date" id="to" value="${esc(own.to)}"></label></div>`:''}`;
+}
+
 function reports(){
-  const f=D.fuel,g=D.general, F='var(--fuel)';
-  let h=`<div class="tabs"><button data-tab="general" class="${tab==='general'?'on':''}">Ogólne</button><button data-tab="fuel" class="${tab==='fuel'?'on':''}">Tankowanie</button></div>`;
+  if(!R){loadReport();return periodPicker()+'<div class="card">Wczytuję…</div>'}
+  const f=R.fuel,g=R.general, F='var(--fuel)';
+  let h=periodPicker()+`<div class="tabs"><button data-tab="general" class="${tab==='general'?'on':''}">Ogólne</button><button data-tab="fuel" class="${tab==='fuel'?'on':''}">Tankowanie</button></div>`;
   if(tab==='general') return h+`<div class="grid">${card('Koszt','var(--spend)','Łącznie',n(g.cost),'zł',['Na dzień',n(g.per_day)+' zł'],['Na km',n(g.per_km)+' zł'])}${card('Odległość','var(--main)','Łącznie',g.km,'km',['Średnio dziennie',n(g.km_day,0)+' km'])}</div>`+chart();
   const split=value=>f.by_fuel.length>1?f.by_fuel.map(x=>`<div class="split"><small>${esc(x.fuel)}</small><span>${value(x)}</span></div>`).join(''):'';
   return h+`<div class="grid">${card('Koszt',F,'Łącznie',n(f.cost),'zł',['Na dzień',n(f.per_day)+' zł'],['Na km',n(f.per_km)+' zł'],split(x=>n(x.cost)+' zł'))}${card('Objętość',F,'Łącznie',n(f.liters,1),'l',['Na dzień',n(f.liters_day,1)+' l'],['Na tankow.',n(f.per_fill,1)+' l'],split(x=>n(x.liters,1)+' l'))}${card('Średnia cena',F,'Litr '+esc(D.settings.fuel),n(f.price,2),'zł',['Najniższa',n(f.price_min,2)],['Najwyższa',n(f.price_max,2)])}${card('Spalanie',F,'Średnie '+esc(D.settings.fuel),n(f.consumption,1),'l/100km',['Najniższe',n(f.cons_min,1)],['Najwyższe',n(f.cons_max,1)])}</div>
@@ -246,8 +278,7 @@ function settingsForm(){
   <label>Przypomnij tyle km wcześniej<input name="km_before" inputmode="numeric" value="${esc(s.km_before)}"></label>
   <label>Przypomnij tyle dni wcześniej<input name="days_before" inputmode="numeric" value="${esc(s.days_before)}"></label>
   <button type="button" class="small" id="test">Wyślij testowe powiadomienie</button><div class="err" id="err"></div><button class="btn">Zapisz</button></form>
-  <div class="card" style="margin-top:10px"><h3>Obrazek auta</h3><input type="file" id="photo" accept="image/*">${s.avatar?'<button type="button" class="small" id="nophoto">Usuń obrazek</button>':''}</div>
-  <div class="card"><h3>Import z Drivvo</h3><input type="file" id="csv" accept=".csv,text/csv"><div class="err" id="imp"></div></div>`;
+  <div class="card" style="margin-top:10px"><h3>Obrazek auta</h3><input type="file" id="photo" accept="image/*">${s.avatar?'<button type="button" class="small" id="nophoto">Usuń obrazek</button>':''}<div class="err" id="imp"></div></div>`;
 }
 
 async function post(url,body){
@@ -255,7 +286,7 @@ async function post(url,body){
     const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const j=await r.json();
     if(!r.ok) throw new Error(j.error);
-    D=j;editing=null;view=url.includes('reminder')?'reminders':url.endsWith('settings')?'settings':'history';render();
+    D=j;R=null;editing=null;view=url.includes('reminder')?'reminders':url.endsWith('settings')?'settings':'history';render();
   }catch(e){($('#err')||$('#imp')||main).textContent=e.message||'Nie udało się zapisać.'}
 }
 
@@ -268,6 +299,11 @@ function render(){
   $('#odo').textContent=D.odometer?D.odometer+' km':'';
   main.innerHTML=view==='history'?history():view==='reports'?reports():view==='settings'?settingsForm():view==='reminders'?remindersView():view==='reminder'?reminderForm():form(view);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view&&view!=='fuel'));
+  const per=$('#period');
+  if(per){
+    per.onchange=()=>{period=per.value;R=null;render()};
+    ['from','to'].forEach(k=>{const el=$('#'+k);if(el) el.onchange=()=>{own[k]=el.value;R=null;render()}});
+  }
   const f=$('#f');
   if(f){
     // nowy wpis: świeży przebieg z auta, o ile nie jest starszy niż ostatni wpis i pole jest puste
@@ -336,7 +372,6 @@ function render(){
     };
     const np=$('#nophoto');
     if(np) np.onclick=()=>post('api/avatar',{image:''});
-    $('#csv').onchange=async ev=>{const file=ev.target.files[0];if(file) post('api/import',{csv:await file.text()})};
   }
   const r=$('#r');
   if(r){
@@ -355,7 +390,7 @@ document.addEventListener('click',ev=>{
   else if(b?.dataset.edit){editing=D.reminders.find(x=>x.id==b.dataset.edit);view='reminder';render();scrollTo(0,0)}
   else if(b?.dataset.new){const s=SUGGEST[b.dataset.new];editing=s?{name:s[0],every_km:s[1],every_months:s[2],due_odo:s[1]?D.current_odometer+s[1]:''}:null;view='reminder';render();scrollTo(0,0)}
   else if(b?.dataset.kind){view=b.dataset.kind;render()}
-  else if(nav){view=nav.dataset.v;editing=null;render();scrollTo(0,0)}
+  else if(nav){view=nav.dataset.v;if(view==='reports') R=null;editing=null;render();scrollTo(0,0)}
   else if(t){tab=t.dataset.tab;render()}
   else if(e){editing=D.entries.find(x=>x.id==e.dataset.id);view=editing.kind;render();scrollTo(0,0)}
 });

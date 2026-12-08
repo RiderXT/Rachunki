@@ -35,12 +35,19 @@ def _ratio(a, b):
     return a / b if b else None
 
 
-def report(entries, tank=50.0, main="LPG"):
+def report(entries, tank=50.0, main="LPG", start=None, end=None, today=None):
     """Koszty i litry obejmują wszystkie paliwa; spalanie, ceny i prognozy tankowania tylko paliwo `main`."""
     entries = sorted(entries, key=lambda e: (e["date"], e["id"]))
+    # Odcinki spalania liczone są z całej historii; do okresu należą te, które się w nim kończą.
+    segs = segments([e for e in entries if e["kind"] == "fuel" and e.get("fuel") == main])
+    first = entries[0]["date"][:10] if entries else None
+    before_odo = max((e["odometer"] for e in entries if start and e["date"][:10] < start and e["odometer"]), default=None)
+    history = entries
+    entries = [e for e in entries if (not start or e["date"][:10] >= start) and (not end or e["date"][:10] <= end)]
+    chosen = {e["id"] for e in entries}
+    segs = [s for s in segs if s[1] in chosen]
     fills = [e for e in entries if e["kind"] == "fuel" and e.get("fuel") == main]
     every = [e for e in entries if e["kind"] == "fuel"]
-    segs = segments(fills)
     by_start = {s[0]: s[3] / s[2] * 100 for s in segs}
     for e in entries:
         e["consumption"] = by_start.get(e["id"])
@@ -49,6 +56,13 @@ def report(entries, tank=50.0, main="LPG"):
     def span(items):
         days = (_day(items[-1]) - _day(items[0])).days + 1 if items else 0
         odo = [e["odometer"] for e in items if e["odometer"]]
+        if start or end:
+            # wybrany okres liczy się w całości, ale nie przed pierwszym wpisem i nie w przyszłość
+            now = (today or date.today()).isoformat()
+            since, until = max(start or first or now, first or now), min(end or now, now)
+            days = max((date.fromisoformat(until) - date.fromisoformat(since)).days + 1, 0) if items else 0
+        if before_odo is not None and odo:
+            odo = odo + [before_odo]
         return days, (max(odo) - min(odo) if odo else 0)
 
     days, km = span(entries)
@@ -72,7 +86,7 @@ def report(entries, tank=50.0, main="LPG"):
         items = [e for e in entries if e["date"][:7] == key]
         ids = {e["id"] for e in items}
         mf = [e for e in fills if e["id"] in ids]
-        before = [e["odometer"] for e in entries if e["date"][:7] < key and e["odometer"]]
+        before = [e["odometer"] for e in history if e["date"][:7] < key and e["odometer"]]
         odo = [e["odometer"] for e in items if e["odometer"]]
         months.append({
             "month": key, "cost": sum(e["total"] for e in items),
