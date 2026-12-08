@@ -868,20 +868,42 @@ def loan_delete(body):
 
 # ---------- ustawienia ----------
 def settings_page():
-    box = piggy.get() or {}
     current = pd.Period(pd.Timestamp.today(), "M")
     return {"track_start": str(checklist.tracking_start()),
-            "months": [str(m) for m in pd.period_range(current - 12, current, freq="M")][::-1],
-            "piggy_amount": box.get("amount"), "piggy_day": box.get("day", 10)}
+            "months": [str(m) for m in pd.period_range(current - 12, current, freq="M")][::-1]}
 
 
 def settings_save(body):
-    piggy.save(number(body.get("piggy_amount"), "Skarbonka"), int(number(body.get("piggy_day"), "Dzień") or 0))
     checklist.set_tracking_start(pd.Period(body["track_start"], "M"))
     return "Zapisano ustawienia."
 
 
-ACTIONS = {"fund-set": fund_set, "loan-payment-add": loan_payment_add, "loan-payment-delete": loan_payment_delete, "loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
+# ---------- skarbonka ----------
+def piggy_page():
+    box = piggy.get() or {}
+    dates = piggy.deposits()
+    blocks = []
+    if dates:
+        frame = pd.DataFrame({"saldo": [(i + 1) * piggy.amount() for i in range(len(dates))]},
+                             index=pd.to_datetime(dates))
+        blocks.append(chart("lines", "Saldo skarbonki", frame, {"saldo": "odłożone"}))
+        rows = {}
+        for d in dates:
+            rows[d.year] = rows.get(d.year, 0) + 1
+        blocks.append(table("Wg lat", ["Rok", "Wpłat", "Kwota"],
+                            [[str(y), str(n), money(n * piggy.amount())] for y, n in sorted(rows.items(), reverse=True)],
+                            "Liczone obecną kwotą za cały okres."))
+    return {"amount": box.get("amount"), "day": box.get("day", 10), "from": piggy.start() or date.today().isoformat(),
+            "balance": piggy.balance(), "count": len(dates), "blocks": blocks}
+
+
+def piggy_save(body):
+    piggy.save(number(body.get("amount"), "Kwota"), int(number(body.get("day"), "Dzień") or 0),
+               day(body.get("from"), "Liczona od"))
+    return "Zapisano skarbonkę."
+
+
+ACTIONS = {"piggy-save": piggy_save, "fund-set": fund_set, "loan-payment-add": loan_payment_add, "loan-payment-delete": loan_payment_delete, "loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
            "reading-add": reading_add, "reading-delete": reading_delete, "meter-sensor": meter_sensor,
            "history-delete": history_delete, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
            "sub-save": sub_save, "sub-delete": sub_delete, "periodic-settings": periodic_settings,

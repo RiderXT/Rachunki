@@ -16,7 +16,7 @@ FILES = {"": ("index.html", "text/html"), "pages.js": ("pages.js", "text/javascr
 GETS = {"start": lambda q: start_view(), "month": lambda q: month_view(q["m"]),
         "stats": lambda q: pages.stats_page(q.get("tab", ""), q.get("period", "")),
         "bills": lambda q: pages.bills_page(), "bill": lambda q: pages.bill_page(q["id"]),
-        "add": lambda q: pages.add_page(), "loans": lambda q: pages.loans_page(), "breakdown": lambda q: pages.breakdown_page(q["id"]),
+        "add": lambda q: pages.add_page(), "loans": lambda q: pages.loans_page(), "piggy": lambda q: pages.piggy_page(), "breakdown": lambda q: pages.breakdown_page(q["id"]),
         "loan": lambda q: pages.loan_page(q["id"], q.get("lump", ""), q.get("monthly", "")), "account": lambda q: pages.account_page(q["id"]), "meter": lambda q: pages.meter_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
         "periodic": lambda q: pages.periodic_page(), "settings": lambda q: pages.settings_page()}
 
@@ -123,7 +123,7 @@ def start_view():
     debt = {"balance": sum(s["balance"] for s in states), "monthly": loans.monthly_total(),
             "count": sum(1 for s in states if s["next"])}
     return {"loans": debt, "month": str(month), "totals": totals, "savings": media, "fixed": fixed + (fuel_avg or 0.0),
-            "fuel": fuel_avg, "balances": balances, "fund": fund, "upcoming": upcoming,
+            "fuel": fuel_avg, "balances": balances, "piggy": {"balance": piggy.balance(), "amount": piggy.amount()}, "fund": fund, "upcoming": upcoming,
             "overdue": {"count": len(overdue), "amount": float(overdue["amount"].sum()),
                         "month": None if overdue.empty else str(overdue["month"].min())},
             "waiting": waiting, "partial": partial, "version": VERSION}
