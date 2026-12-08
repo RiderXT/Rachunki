@@ -91,6 +91,19 @@ def by_year(bills):
     return out[::-1]
 
 
+def usage_years(bills):
+    """Litry na miesiąc i średnia cena litra w kolejnych latach; liczone z zakupów z zapisanymi litrami."""
+    f = bills[(bills["utility"] == "paliwo") & bills["amount_gross"].notna() & bills["issue_date"].notna()
+              & (bills["consumption"] > 0)]
+    out = []
+    for year, g in f.groupby(f["issue_date"].dt.year):
+        months = int(g["issue_date"].dt.month.nunique())
+        liters, cost = float(g["consumption"].sum()), float(g["amount_gross"].sum())
+        out.append({"year": int(year), "months": months, "usage": liters / months, "cost": cost / months,
+                    "price": cost / liters})
+    return out
+
+
 def parse_drivvo(data):
     """(pojazd, zakupy) z eksportu CSV Drivvo: tankowania oraz wydatki nazwane jak benzyna."""
     section, vehicle, header, out = "", "", True, []

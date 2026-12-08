@@ -465,3 +465,51 @@ def fuel_stats(bills, start, end):
             "avg_refuel": cost / refuels if refuels else 0.0,
             "avg_month": cost / days * DAYS_PER_MONTH if days > 0 else None,
             "price_per_l": float(with_l["amount_gross"].sum()) / liters if liters else None, "bills": b}
+
+
+# ----------------------------------------------------------------------------------
+# Rok do roku: ile ze zmiany kosztu to zużycie, ile cena, a ile opłaty stałe
+# ----------------------------------------------------------------------------------
+def _parts(daily, items, months, fixed_kinds, variable_kinds):
+    """Zużycie i koszt w miesiącach, z podziałem na część stałą i zależną od zużycia (None, gdy brak pozycji)."""
+    pick = lambda f: f[f["date"].dt.to_period("M").isin(months)]  # noqa: E731
+    d, i = pick(daily), pick(items)
+    out = {"usage": float(d["usage"].sum()), "cost": float(d["cost"].sum()), "fixed": None, "variable": None}
+    fixed = float(i.loc[i["kind"].isin(fixed_kinds), "cost"].sum())
+    variable = float(i.loc[i["kind"].isin(variable_kinds), "cost"].sum())
+    if variable > 0 and abs(out["cost"] - fixed - variable) <= 0.1 * out["cost"]:     # pozycje opisują prawie wszystko
+        out.update(fixed=fixed, variable=variable)
+    return out
+
+
+def year_change(daily, items, months, done, fixed_kinds, variable_kinds):
+    """Porównanie miesięcy z `months` z tymi samymi rok wcześniej. Efekty sumują się do zmiany kosztu."""
+    common = [m for m in months if (m - 12) in set(done)]
+    if not common:
+        return None
+    now = _parts(daily, items, common, fixed_kinds, variable_kinds)
+    old = _parts(daily, items, [m - 12 for m in common], fixed_kinds, variable_kinds)
+    if now["usage"] <= 0 or old["usage"] <= 0:
+        return None
+    split = now["fixed"] is not None and old["fixed"] is not None
+    price = lambda p: (p["variable"] if split else p["cost"]) / p["usage"]  # noqa: E731
+    out = {"months": len(common), "split": split, "usage": now["usage"], "usage_prev": old["usage"],
+           "cost": now["cost"], "cost_prev": old["cost"], "price": price(now), "price_prev": price(old),
+           "by_usage": (now["usage"] - old["usage"]) * price(old), "by_price": now["usage"] * (price(now) - price(old))}
+    out["by_fixed"] = now["fixed"] - old["fixed"] if split else None
+    out["by_other"] = out["cost"] - out["cost_prev"] - out["by_usage"] - out["by_price"] - (out["by_fixed"] or 0.0)
+    return out
+
+
+def usage_years(daily, items, done, fixed_kinds, variable_kinds):
+    """Średnie miesięczne i cena jednostkowa w kolejnych latach (z pełnych miesięcy)."""
+    out = []
+    for year in sorted({m.year for m in done}):
+        months = [m for m in done if m.year == year]
+        p = _parts(daily, items, months, fixed_kinds, variable_kinds)
+        if p["usage"] > 0:
+            out.append({"year": year, "months": len(months), "usage": p["usage"] / len(months),
+                        "cost": p["cost"] / len(months),
+                        "price": (p["variable"] / p["usage"]) if p["variable"] else None,
+                        "all_in": p["cost"] / p["usage"]})
+    return out

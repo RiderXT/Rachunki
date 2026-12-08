@@ -126,6 +126,7 @@ def stats_general(bills, sav):
                      ("Paliwo miesięcznie", money(fuel.average()), "z Tankowań"),
                      ("Media w policzonych miesiącach", money(float(sav[sav["utility"] != "paliwo"]["last_sum"].sum()))),
                      ("Liczba faktur", str(len(bills)))))
+    out += summary_change(bills, everything)
     monthly = stats.monthly_costs(everything)
     if not monthly.empty:
         out.append(chart("bars", "Koszty miesięczne", monthly.tail(12), stats.UTILITIES, COLORS))
@@ -143,6 +144,77 @@ def stats_general(bills, sav):
                          note_=f"Wpłata {money(round(media) if paid_in is None else paid_in)} miesięcznie od {since}. "
                                "Zmienisz w Więcej → Ustawienia."))
     return out
+
+
+def change(now, old):
+    return "–" if not old else f"{(now / old - 1) * 100:+.0f}%"
+
+
+def utility_daily(bills, utility):
+    """(dobowe koszty i zużycie, pozycje do podziału opłat, rodzaje stałe, rodzaje zmienne, jednostka)."""
+    with db.conn() as c:
+        if utility == "woda":
+            daily = stats.water_daily(c, bills)
+            return daily, daily, ("abonament",), tuple(k for k in daily["kind"].unique()
+                                                        if k not in ("abonament", "razem")), "m³"
+        items = stats.item_daily(c, bills, utility)
+    daily = stats.usage_daily(bills[bills["utility"] == utility], utility)
+    return daily, items, stats.FIXED_KINDS[utility], stats.VARIABLE_KINDS[utility], "kWh"
+
+
+def change_blocks(bills, utility, months, done):
+    """Skąd zmiana kosztu oraz zużycie i cena w kolejnych latach."""
+    daily, items, fixed, variable, unit = utility_daily(bills, utility)
+    out = []
+    y = stats.year_change(daily, items, months, done, fixed, variable)
+    if y:
+        diff = y["cost"] - y["cost_prev"]
+        signed = lambda v: f"{v:+.0f} zł"  # noqa: E731
+        rows = [[f"Zużycie {change(y['usage'], y['usage_prev'])}", signed(y["by_usage"])],
+                [f"Cena za {unit} {change(y['price'], y['price_prev'])}", signed(y["by_price"])]]
+        if y["split"]:
+            rows.append(["Opłaty stałe", signed(y["by_fixed"])])
+        if abs(y["by_other"]) >= 1:
+            rows.append(["Pozostałe", signed(y["by_other"])])
+        rows.append(["Razem", signed(diff)])
+        info = (f"Cena za {unit}: {num(y['price_prev'], 2)} → {num(y['price'], 2)} zł"
+                + (" (bez opłat stałych)." if y["split"] else " (razem z opłatami stałymi, brak pozycji z faktur)."))
+        out.append(table(f"Skąd zmiana kosztu ({y['months']} mies. vs rok wcześniej)", ["Przyczyna", "Wpływ"], rows, info))
+    years = stats.usage_years(daily, items, done, fixed, variable)
+    if len(years) > 1:
+        dec = 1 if unit == "m³" else 0
+        split = all(r["price"] for r in years)
+        out.append(table("Zużycie i cena wg lat", ["Rok", f"{unit}/mies.", "zł/mies.", f"zł/{unit}"],
+                         [[f"{r['year']} ({r['months']})", num(r["usage"], dec), num(r["cost"]),
+                           num(r["price"] if split else r["all_in"], 2)] for r in years],
+                         "W nawiasie liczba pełnych miesięcy; niepełny rok może mieć inny sezon. "
+                         + (f"zł/{unit} bez opłat stałych." if split else f"zł/{unit} z opłatami stałymi.")))
+    return out
+
+
+def summary_change(bills, everything):
+    """Jedna tabela: o ile zmieniło się zużycie, cena i koszt każdego medium."""
+    rows = []
+    for u in ("prad", "gaz", "woda"):
+        ub = bills[bills["utility"] == u]
+        done = stats.complete_months(ub) if not ub.empty else []
+        if not done:
+            continue
+        daily, items, fixed, variable, _ = utility_daily(bills, u)
+        y = stats.year_change(daily, items, done[-12:], done, fixed, variable)
+        if y:
+            rows.append([f"{stats.UTILITIES[u]} ({y['months']})", change(y["usage"], y["usage_prev"]),
+                         change(y["price"], y["price_prev"]), change(y["cost"], y["cost_prev"])])
+    years = fuel.usage_years(everything)
+    if len(years) > 1:
+        old, now = years[-2], years[-1]
+        rows.append([f"Paliwo ({now['year']}/{old['year']})", change(now["usage"], old["usage"]),
+                     change(now["price"], old["price"]), change(now["cost"], old["cost"])])
+    if not rows:
+        return []
+    return [table("Rok do roku: co się zmieniło", ["", "Zużycie", "Cena", "Koszt"], rows,
+                  "Media: te same miesiące rok wcześniej (w nawiasie ile). Paliwo: średnie miesięczne w dwóch "
+                  "ostatnich latach z danymi.")]
 
 
 def usage_blocks(daily, done, months, unit, price, price_title):
@@ -390,10 +462,11 @@ def stats_utility(bills, sav, utility, period):
     if utility == "woda":
         with db.conn() as c:
             daily, price = stats.water_daily(c, bills), stats.water_price_series(c, bills)
-        out += [note(span)] + usage_blocks(daily, done, months, "m³", price, "Cena za m³ (bez opłat stałych)")
+        out += [note(span)] + change_blocks(bills, utility, months, done) \
+            + usage_blocks(daily, done, months, "m³", price, "Cena za m³ (bez opłat stałych)")
         return {"blocks": out, "periods": periods, "period": choice}
     daily = stats.usage_daily(ub, utility)
-    out += [note(span)] + usage_blocks(daily, done, months, "kWh", stats.unit_price_series(ub, utility),
+    out += [note(span)] + change_blocks(bills, utility, months, done) + usage_blocks(daily, done, months, "kWh", stats.unit_price_series(ub, utility),
                                        "Koszt za kWh (z opłatami stałymi)")
     labels = stats.LABELS[utility]
     with db.conn() as c:
@@ -445,6 +518,12 @@ def stats_fuel(bills):
     out.append(table("Wydatki na paliwo wg lat", ["Rok", "Koszt", "Litry", "Na miesiąc"],
                      [[f"{y['year']} ({y['months']} mies.)", money(y["cost"]), num(y["liters"]), money(y["avg"])]
                       for y in years], "Liczone z miesięcy, w których były zakupy. Litry tylko tam, gdzie je zapisano."))
+    used = fuel.usage_years(everything)
+    if used:
+        out.append(table("Zużycie i cena paliwa wg lat", ["Rok", "l/mies.", "zł/mies.", "zł/l"],
+                         [[f"{r['year']} ({r['months']})", num(r["usage"]), num(r["cost"]), num(r["price"], 2)]
+                          for r in used],
+                         "Wszystkie paliwa i auta razem, więc cena litra zależy też od udziału LPG i benzyny."))
     chronological = pd.DataFrame({"cost": [y["cost"] for y in years[::-1]]}, index=[str(y["year"]) for y in years[::-1]])
     out.append(chart("bars", "Rok do roku", chronological, {"cost": "Paliwo"}, {"cost": COLORS["paliwo"]}))
     monthly = stats.monthly_costs(everything[everything["utility"] == "paliwo"])

@@ -13,6 +13,9 @@ header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #logo svg{width:30px;height:30px;stroke:#fff}
 button,input{font:inherit}button{cursor:pointer;color:var(--text)}
+input,select{min-width:0;max-width:100%;box-sizing:border-box}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-height:46px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
 .card{display:block;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;text-align:left}
 .card.accent{border-left:5px solid var(--warn)}.card.alert{border-left:5px solid var(--bad)}.card.done{border-left:5px solid var(--good)}
 h3{font-size:15px;margin-bottom:8px;color:var(--warn)}.big{font-size:27px;font-weight:700}
