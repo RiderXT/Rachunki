@@ -1,8 +1,8 @@
 // Ekrany Faktury, Statystyki i Więcej.
 const MEDIA={prad:'Prąd',gaz:'Gaz',woda:'Woda'},NAMES={...MEDIA,paliwo:'Paliwo'};
-const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',loans:'Kredyty',meter:'Licznik prądu',settings:'Ustawienia'};
+const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',loans:'Kredyty',loan:'Nadpłaty',meter:'Licznik prądu',settings:'Ustawienia'};
 let page={name:'bills'}, data=null, msg=null, charts=[];
-const ui={filter:'',year:'',limit:40,tab:'',period:'',addTab:'pdf',hint:'prad',result:null,busy:false,edit:null};
+const ui={filter:'',year:'',limit:40,tab:'',period:'',addTab:'pdf',hint:'prad',result:null,busy:false,edit:null,lump:'',monthly:''};
 
 const pageTitle=()=>page.name==='account'&&data?'Konto '+data.name:TITLES[page.name];
 const option=(v,label,sel)=>`<option value="${esc(v)}"${String(v)===String(sel??'')?' selected':''}>${esc(label)}</option>`;
@@ -23,6 +23,7 @@ function open_(name,extra={}){
 }
 function url(){
   const p=page.name;
+  if(p==='loan') return `api/loan?id=${page.id}&lump=${encodeURIComponent(ui.lump)}&monthly=${encodeURIComponent(ui.monthly)}`;
   if(p==='stats') return `api/stats?tab=${ui.tab}&period=${encodeURIComponent(ui.period)}`;
   if(p==='account') return 'api/account?id='+page.id;
   if(p==='bill') return 'api/bill?id='+page.id;
@@ -184,7 +185,7 @@ function loanForm(item){
   let body=`<input type="hidden" name="kind" value="${i.kind}"><input type="hidden" name="id" value="${i.id??''}">`+field('Nazwa','name',i.name,'text','required maxlength="80"')+
     field(i.kind==='fixed'?'Rata miesięczna (zł)':'Następna rata (zł)','installment',i.installment,'num','required');
   if(i.kind==='fixed') body+=field('Data ostatniej raty','end_date',i.end_date,'date','required')+field('Kwota do spłaty (puste = rata × liczba rat)','remaining',i.remaining,'num');
-  else body+=field('Data następnej spłaty','next_date',i.next_date,'date','required')+field('Pozostały kapitał (zł)','capital',i.capital,'num','required')+
+  else body+=field('Stan z banku na dzień (puste = dziś)','as_of','','date')+field('Data następnej spłaty','next_date',i.next_date,'date','required')+field('Pozostały kapitał (zł)','capital',i.capital,'num','required')+
     field('Odsetki naliczone w tym miesiącu (zł)','interest',i.interest,'num')+field('Oprocentowanie roczne (%)','rate',i.rate,'num','required')+
     field('RRSO (%), informacyjnie','rrso',i.rrso,'num')+field('Pozostało rat','count',i.count,'num','required');
   h+=form('loan-save',item?'Aktualizacja stanu z banku':'Nowy kredyt',body);
@@ -195,16 +196,31 @@ function loansView(){
   let h=back('more','Więcej');
   if(ui.edit!==null) return h+loanForm(data.loans.find(x=>x.id===+ui.edit));
   if(data.loans.length) h+=block({t:'tiles',items:[{label:'Do spłaty dziś',value:zl(data.total),sub:''},{label:'Raty miesięcznie',value:zl(data.monthly),sub:''}]});
-  h+=data.loans.map(x=>`<div class="card"><div class="row" style="border:0;padding-top:0">${dot('loan')}<div class="mid">${esc(x.name)}<br><small>do spłaty dziś</small></div></div><div class="big" style="margin:4px 0 10px">${exact(x.balance)}</div><table>${x.rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table><button class="btn ghost" data-edit="${x.id}" style="margin:10px 0 0">Edytuj</button></div>`).join('');
+  h+=data.loans.map(x=>`<div class="card"><div class="row" style="border:0;padding-top:0">${dot('loan')}<div class="mid">${esc(x.name)}<br><small>do spłaty dziś</small></div></div><div class="big" style="margin:4px 0 10px">${exact(x.balance)}</div><table>${x.rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>${x.kind==='interest'?`<button class="btn" data-loan="${x.id}" style="margin:10px 0 0">Wpłaty i kalkulator</button>`:''}<button class="btn ghost" data-edit="${x.id}" style="margin:10px 0 0">Edytuj</button></div>`).join('');
   return h+'<button class="btn" data-edit="new">Dodaj kredyt</button>';
 }
+
+function loanView(){
+  let h=back('loans','Kredyty')+`<div class="card"><h3>${esc(data.name)}</h3><div class="big">${exact(data.balance)}</div><small>kapitał ${exact(data.capital)} + odsetki ${exact(data.interest)}</small></div>`;
+  h+=`<form class="card" id="calc"><h3>Kalkulator nadpłat</h3>`+field('Nadpłata jednorazowa dziś (zł)','lump',data.lump,'num')+field('Albo co miesiąc łącznie z ratą (zł)','monthly',data.monthly,'num')+'<button class="btn">Policz</button></form>';
+  h+=data.blocks.map(block).join('');
+  h+=form('loan-payment-add','Zapisz wpłatę',`<input type="hidden" name="id" value="${data.id}">`+field('Data','date',data.today,'date','required')+field('Kwota (zł)','amount','','num','required')+
+    select('Rodzaj','type',[['term','Nadpłata: krótszy okres'],['installment','Nadpłata: niższa rata'],['rata','Rata (zamiast planowej)']],'term'));
+  if(data.payments.length) h+=`<div class="card"><h3>Zapisane wpłaty</h3>`+data.payments.map(p=>`<div class="row"><div class="mid">${exact(p.amount)}<br><small>${day(p.date)} ${p.date.slice(0,4)} · ${esc(p.label)}${p.counted?'':' · w stanie z banku'}</small></div><button class="btn ghost" data-delpay="${p.id}" style="width:auto;margin:0">Usuń</button></div>`).join('')+'</div>';
+  return h;
+}
+document.addEventListener('submit',ev=>{
+  if(ev.target.id!=='calc') return;
+  ev.preventDefault();
+  ui.lump=ev.target.lump.value;ui.monthly=ev.target.monthly.value;msg=null;loadPage();
+});
 
 function renderPage(){
   charts=[];
   if(!data){main.textContent='Wczytuję…';return}
   const p=page.name;
   const html=p==='bills'?billsView():p==='bill'?billView():p==='add'?addView():p==='stats'?statsView():p==='more'?moreView():
-    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='meter'?meterView():settingsView();
+    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='loan'?loanView():p==='meter'?meterView():settingsView();
   main.innerHTML=`<div id="msg" class="${msg?.bad?'err':'ok'}">${esc(msg?.text||'')}</div>`+html;
 }
 
@@ -212,6 +228,11 @@ function renderPage(){
 function pageClick(b,d){
   if(d.open) open_(d.open);
   else if(d.account) open_('account',{id:d.account});
+  else if(d.loan){ui.lump='';ui.monthly='';open_('loan',{id:d.loan})}
+  else if(d.delpay){
+    if(!d.sure){d.sure=1;b.textContent='Na pewno?';return true}
+    post('api/loan-payment-delete',JSON.stringify({id:d.delpay})).then(j=>{msg={text:j.message};loadPage()}).catch(e=>say(e.message,true));
+  }
   else if(d.loankind){ui.loanKind=d.loankind;render()}
   else if(d.delloan){
     if(!d.sure){d.sure=1;b.textContent='Kliknij ponownie, aby usunąć';return true}

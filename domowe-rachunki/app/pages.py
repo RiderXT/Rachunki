@@ -643,7 +643,8 @@ def loans_page():
                      ["Odsetki do końca", money(s["interest_left"])],
                      ["Oprocentowanie", num(loan["rate"], 2, "%") + (f" · RRSO {num(loan['rrso'], 2, '%')}" if loan["rrso"] else "")]]
         rows += [["Pozostało rat", str(s["left"])], ["Ostatnia rata", f"{s['end']:%m.%Y}" if s["end"] else "–"]]
-        out.append({**{k: loan[k] for k in ("id", "name", "kind", "installment", "end_date", "rate", "rrso", "next_date")},
+        out.append({**{k: loan[k] for k in ("id", "name", "kind", "end_date", "rate", "rrso", "next_date")},
+                    "installment": round(nxt["amount"], 2) if nxt and s["left"] > 1 else loan["installment"],
                     "balance": s["balance"], "rows": rows,
                     # formularz aktualizacji podpowiada wartości przeliczone na dziś
                     "remaining": None if loan["remaining"] is None else round(s["balance"], 2),
@@ -653,6 +654,59 @@ def loans_page():
     return {"loans": out, "total": sum(x["balance"] for x in out), "monthly": loans.monthly_total()}
 
 
+def loan_page(loan_id, lump="", monthly=""):
+    loan = loans.get(int(loan_id))
+    s = loans.state(loan)
+    lump, monthly = number(lump, "Nadpłata jednorazowa"), number(monthly, "Kwota miesięczna")
+    calc = loans.calculator(loan, lump, monthly) if loan["kind"] == "interest" else None
+    blocks = []
+    if calc:
+        base = calc["base"]
+        when = lambda d: f"{d:%m.%Y}"  # noqa: E731
+        months = lambda n: f"{n // 12} l. {n % 12} mies." if n >= 12 else f"{n} mies."  # noqa: E731
+        blocks.append(table("Bez nadpłat", ["", ""], [["Rata", money(base["installment"], 2)],
+                      ["Koniec", when(base["end"])], ["Odsetki do zapłaty", money(base["interest"])]]))
+        if calc["lump"]:
+            t, i = calc["lump"]["term"], calc["lump"]["installment"]
+            blocks.append(table(f"Jednorazowo {money(lump)} dziś", ["", "Krótszy okres", "Niższa rata"], [
+                ["Rata", money(t["installment"]), money(i["installment"])],
+                ["Koniec", when(t["end"]), when(i["end"])],
+                ["Szybciej o", months(t["months"]), "–"],
+                ["Oszczędzasz", money(t["saved"]), money(i["saved"])]]))
+        if calc["monthly"]:
+            every = calc["monthly"]["every"]
+            best = every[1]
+            blocks.append(table(f"Co miesiąc łącznie {money(monthly)}", ["", ""], [
+                ["Koniec", when(best["end"])], ["Szybciej o", months(best["months"])],
+                ["Oszczędzasz na odsetkach", money(best["saved"])]],
+                f"Nadpłata {money(calc['monthly']['extra'])} razem z każdą ratą, rata bez zmian."))
+            label = {1: "co miesiąc", 3: "co 3 miesiące", 6: "co pół roku", 12: "raz w roku"}
+            blocks.append(table("Te same pieniądze, inna częstotliwość", ["Nadpłata", "Oszczędność", "Koniec"],
+                          [[label[n], money(r["saved"]), when(r["end"])] for n, r in every.items()],
+                          "Im wcześniej pieniądze trafią do banku, tym mniej odsetek. Sprawdź w umowie, czy bank "
+                          "nie pobiera prowizji za nadpłatę."))
+        elif monthly:
+            blocks.append(note(f"Kwota miesięczna musi być większa niż rata {money(base['installment'], 2)}."))
+    payments = [{"id": p["id"], "date": p["date"], "amount": p["amount"], "counted": bool(p["counted"]),
+                 "label": "rata" if p["kind"] == "rata" else
+                 "nadpłata · " + ("niższa rata" if p["effect"] == "installment" else "krótszy okres")}
+                for p in reversed(loan["payments"])]
+    return {"id": loan["id"], "name": loan["name"], "balance": s["balance"], "capital": s["capital"],
+            "interest": s["interest"], "payments": payments, "blocks": blocks, "today": date.today().isoformat(),
+            "lump": lump, "monthly": monthly}
+
+
+def loan_payment_add(body):
+    loans.add_payment(int(body["id"]), day(body.get("date"), "Data"), number(body.get("amount"), "Kwota"),
+                      "rata" if body.get("type") == "rata" else "extra", body.get("type"))
+    return "Zapisano wpłatę."
+
+
+def loan_payment_delete(body):
+    loans.delete_payment(int(body["id"]))
+    return "Usunięto wpłatę."
+
+
 def loan_save(body):
     value = lambda k, label: number(body.get(k), label)  # noqa: E731
     loans.save({"name": str(body.get("name") or "").strip()[:80], "kind": body.get("kind"),
@@ -660,7 +714,8 @@ def loan_save(body):
                 "remaining": value("remaining", "Kwota do spłaty"), "capital": value("capital", "Kapitał"),
                 "interest": value("interest", "Odsetki"), "rate": value("rate", "Oprocentowanie"),
                 "rrso": value("rrso", "RRSO"), "count": value("count", "Liczba rat"),
-                "next_date": day(body.get("next_date"), "Następna spłata")}, int(body["id"]) if body.get("id") else None)
+                "next_date": day(body.get("next_date"), "Następna spłata"),
+                "as_of": day(body.get("as_of"), "Stan na dzień")}, int(body["id"]) if body.get("id") else None)
     return "Zapisano kredyt."
 
 
@@ -687,7 +742,7 @@ def settings_save(body):
     return "Zapisano ustawienia."
 
 
-ACTIONS = {"loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
+ACTIONS = {"loan-payment-add": loan_payment_add, "loan-payment-delete": loan_payment_delete, "loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
            "reading-add": reading_add, "reading-delete": reading_delete, "meter-sensor": meter_sensor,
            "history-delete": history_delete, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
            "sub-save": sub_save, "sub-delete": sub_delete, "periodic-settings": periodic_settings,

@@ -100,6 +100,15 @@ CREATE TABLE IF NOT EXISTS loans (
   end_date TEXT, remaining REAL,
   capital REAL, interest REAL, rate REAL, rrso REAL, count INTEGER, next_date TEXT
 );
+CREATE TABLE IF NOT EXISTS loan_payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  loan_id INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  amount REAL NOT NULL,
+  kind TEXT NOT NULL,                 -- rata (zamiast planowej w tym miesiącu) | extra (nadpłata)
+  effect TEXT,                        -- po nadpłacie: term (krócej) | installment (niższa rata)
+  counted INTEGER NOT NULL DEFAULT 1  -- 0 = już uwzględniona w później przepisanym stanie z banku
+);
 CREATE TABLE IF NOT EXISTS processed_mail (
   message_id TEXT PRIMARY KEY,
   processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP

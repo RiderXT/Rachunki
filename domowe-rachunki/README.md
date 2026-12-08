@@ -102,7 +102,11 @@ faktury i prognozę bieżącego miesiąca.
 **Więcej → Kredyty**. Kredyt ze stałą ratą: rata, data ostatniej raty i opcjonalnie kwota do spłaty. Kredyt
 z odsetkami: kapitał, naliczone odsetki, oprocentowanie, następna rata i liczba rat; saldo rośnie codziennie
 o kapitał × stopa / 365, a rata spłaca najpierw odsetki. Po zmianie oprocentowania albo nadpłacie użyj „Edytuj”
-i przepisz stan z banku. Raty trafiają do Płatności i stałych wydatków.
+i przepisz stan z banku.
+
+**Wpłaty i kalkulator**: zapis nadpłat (krótszy okres albo niższa rata) i rat o innej kwocie; stan można podać
+z datą wsteczną i dopisać wpłaty od tego dnia. Kalkulator pokazuje skutek nadpłaty jednorazowej i stałej kwoty
+co miesiąc. Raty trafiają do Płatności i stałych wydatków.
 
 ## Paliwo
 
