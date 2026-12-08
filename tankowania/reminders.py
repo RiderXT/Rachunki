@@ -64,17 +64,17 @@ def send(service, text):
         raise ValueError(f"Home Assistant nie przyjął powiadomienia: {e}")
 
 
-def check(c, odometer, settings, now=None, sender=send):
+def check(c, odometer, settings, now=None, sender=send, vehicle=1, prefix=""):
     """Wysyła po jednym powiadomieniu, gdy termin się zbliża i gdy minie. Tylko w godzinach 8-21."""
     now = now or datetime.now()
     if not settings.get("notify") or not 8 <= now.hour < 21:
         return
-    for r in [dict(x) for x in c.execute("SELECT * FROM reminders")]:
+    for r in [dict(x) for x in c.execute("SELECT * FROM reminders WHERE vehicle_id=?", [vehicle])]:
         state, km, days = status(r, odometer, now.date(), settings["km_before"], settings["days_before"])
         if state == "ok" or r["notified"] == state:
             continue
         try:
-            sender(settings["notify"], message(r, state, km, days))
+            sender(settings["notify"], prefix + message(r, state, km, days))
         except ValueError as e:
             print(e)
             continue

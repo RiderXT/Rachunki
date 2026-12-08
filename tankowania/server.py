@@ -27,6 +27,11 @@ ACTIVITIES = ["Wymiana oleju", "Filtr oleju", "Filtr powietrza", "Filtr kabinowy
               "Płyn chłodniczy", "Świece zapłonowe", "Wymiana opon", "Wyważanie kół", "Akumulator", "Wycieraczki",
               "Serwis klimatyzacji"]
 LOCK = threading.Lock()                                  # powiadomienie nie może wyjść dwa razy
+# ustawienia osobne dla każdego pojazdu (klucz w API -> kolumna); reszta jest wspólna
+VEHICLE = {"vehicle": "name", "tank": "tank", "fuel": "fuel", "station": "station", "car_entity": "car_entity",
+           "avatar": "avatar"}
+FUELS = ("LPG", "Benzyna 95", "Benzyna 98", "Diesel")
+CTX = threading.local()                                  # pojazd wybrany w bieżącym żądaniu
 
 
 @contextmanager
@@ -46,6 +51,16 @@ def conn():
             c.execute("UPDATE entries SET kind='service' WHERE kind='expense' AND (note=? OR note LIKE ?)",
                       [name, name + " · %"])
         c.execute("PRAGMA user_version = 1")
+    c.execute("""CREATE TABLE IF NOT EXISTS vehicles (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+        tank REAL, fuel TEXT, station TEXT, car_entity TEXT, avatar TEXT)""")
+    if c.execute("PRAGMA user_version").fetchone()[0] < 2:
+        # dotychczasowe dane stają się pierwszym pojazdem
+        old = {r["key"]: json.loads(r["value"]) for r in c.execute("SELECT * FROM settings")}
+        c.execute(f"INSERT INTO vehicles (id, {','.join(VEHICLE.values())}) VALUES (1,?,?,?,?,?,?)",
+                  [old.get(k, SETTINGS[k]) for k in VEHICLE])
+        for table in ("entries", "reminders"):
+            c.execute(f"ALTER TABLE {table} ADD COLUMN vehicle_id INTEGER NOT NULL DEFAULT 1")
+        c.execute("PRAGMA user_version = 2")
     try:
         yield c
         c.commit()
@@ -53,10 +68,24 @@ def conn():
         c.close()
 
 
-def load():
+def vehicles():
     with conn() as c:
-        entries = [dict(r) for r in c.execute("SELECT * FROM entries")]
+        return [dict(r) for r in c.execute("SELECT * FROM vehicles ORDER BY id")]
+
+
+def current():
+    """Wybrany pojazd; nieznany albo niepodany oznacza pierwszy."""
+    found = vehicles()
+    return next((v for v in found if v["id"] == getattr(CTX, "vehicle", None)), found[0])
+
+
+def load():
+    """Wpisy wybranego pojazdu i ustawienia (wspólne plus jego własne)."""
+    v = current()
+    with conn() as c:
+        entries = [dict(r) for r in c.execute("SELECT * FROM entries WHERE vehicle_id=?", [v["id"]])]
         settings = {**SETTINGS, **{r["key"]: json.loads(r["value"]) for r in c.execute("SELECT * FROM settings")}}
+    settings.update({key: v[column] for key, column in VEHICLE.items()})
     return entries, settings
 
 
@@ -64,13 +93,15 @@ def data():
     entries, settings = load()
     result = {"settings": settings, **calc.report(entries, float(settings["tank"]), settings["fuel"])}
     with conn() as c:
-        items = [dict(r) for r in c.execute("SELECT * FROM reminders")]
+        items = [dict(r) for r in c.execute("SELECT * FROM reminders WHERE vehicle_id=?", [current()["id"]])]
     result["car_odometer"] = car.odometer(settings["car_entity"])
-    current = max(result["odometer"], result["car_odometer"] or 0)
-    result["current_odometer"] = current
+    odometer = max(result["odometer"], result["car_odometer"] or 0)
+    result["current_odometer"] = odometer
     for r in items:
         r["state"], r["km_left"], r["days_left"] = reminders.status(
-            r, current, date.today(), settings["km_before"], settings["days_before"])
+            r, odometer, date.today(), settings["km_before"], settings["days_before"])
+    result["vehicle_id"] = current()["id"]
+    result["vehicles"] = [{k: v[k] for k in ("id", "name", "avatar")} for v in vehicles()]
     result["activities"] = ACTIVITIES + settings["services"]
     order = {"due": 0, "soon": 1, "ok": 2}
     result["reminders"] = sorted(items, key=lambda r: (order[r["state"]], r["name"]))
@@ -92,10 +123,18 @@ def current_odometer(entries, values):
 
 def notify_due():
     with LOCK:
-        entries, values = load()
-        odometer = current_odometer(entries, values)
-        with conn() as c:
-            reminders.check(c, odometer, values)
+        found = vehicles()
+        chosen = getattr(CTX, "vehicle", None)
+        try:
+            for v in found:
+                CTX.vehicle = v["id"]
+                entries, values = load()
+                odometer = current_odometer(entries, values)
+                with conn() as c:
+                    reminders.check(c, odometer, values, vehicle=v["id"],
+                                    prefix=f"{v['name']} · " if len(found) > 1 else "")
+        finally:
+            CTX.vehicle = chosen
 
 
 def watch():
@@ -108,7 +147,9 @@ def watch():
 
 
 def export():
-    entries, _ = load()
+    with conn() as c:
+        entries = [dict(r) for r in c.execute("SELECT e.*, v.name AS vehicle FROM entries e "
+                                              "JOIN vehicles v ON v.id = e.vehicle_id")]
     try:
         EXPORT.parent.mkdir(parents=True, exist_ok=True)
         tmp = EXPORT.with_suffix(".tmp")
@@ -163,13 +204,12 @@ def save(body):
         new = [a for a in activities if a not in ACTIVITIES + custom]
         if new:
             store({"services": custom + new})
+    vehicle, main = current()["id"], current()["fuel"]
     with conn() as c:
         if kind == "fuel":
             # Między różnymi paliwami licznik może stać w miejscu (benzyna dolana bez jazdy);
             # dla paliwa do statystyk musi rosnąć.
-            main = c.execute("SELECT value FROM settings WHERE key='fuel'").fetchone()
-            main = json.loads(main[0]) if main else SETTINGS["fuel"]
-            others = "SELECT odometer, fuel FROM entries WHERE kind='fuel' AND id IS NOT ? AND date"
+            others = f"SELECT odometer, fuel FROM entries WHERE kind='fuel' AND vehicle_id={int(vehicle)} AND id IS NOT ? AND date"
             for p in c.execute(others + " < ?", [eid, when]):
                 if odometer < p[0] or (odometer == p[0] and row[5] == p[1] == main):
                     raise ValueError(f"Licznik musi być większy niż {p[0]} km.")
@@ -180,8 +220,8 @@ def save(body):
             c.execute("UPDATE entries SET kind=?, date=?, odometer=?, liters=?, total=?, fuel=?, full=?, note=?, "
                       "missed=? WHERE id=?", [*row, int(eid)])
         else:
-            c.execute("INSERT INTO entries (kind, date, odometer, liters, total, fuel, full, note, missed) "
-                      "VALUES (?,?,?,?,?,?,?,?,?)", row)
+            c.execute("INSERT INTO entries (kind, date, odometer, liters, total, fuel, full, note, missed, vehicle_id) "
+                      "VALUES (?,?,?,?,?,?,?,?,?,?)", [*row, vehicle])
 
 
 def delete(body):
@@ -200,7 +240,11 @@ def settings(body):
 
 
 def store(values):
+    vehicle = current()["id"]
     with conn() as c:
+        for key in [k for k in values if k in VEHICLE]:
+            c.execute(f"UPDATE vehicles SET {VEHICLE[key]}=? WHERE id=?", [values[key], vehicle])
+        values = {k: v for k, v in values.items() if k not in VEHICLE}
         c.executemany("INSERT OR REPLACE INTO settings VALUES (?, ?)", [(k, json.dumps(v)) for k, v in values.items()])
 
 
@@ -214,12 +258,14 @@ def reminder_save(body):
            whole("every_months", "co ile miesięcy")]
     if not row[1] and not row[2]:
         raise ValueError("Podaj przebieg albo datę.")
+    vehicle = current()["id"]
     with conn() as c:
         if body.get("id"):
             c.execute("UPDATE reminders SET name=?, due_odo=?, due_date=?, every_km=?, every_months=?, notified=NULL "
                       "WHERE id=?", [*row, int(body["id"])])
         else:
-            c.execute("INSERT INTO reminders (name, due_odo, due_date, every_km, every_months) VALUES (?,?,?,?,?)", row)
+            c.execute("INSERT INTO reminders (name, due_odo, due_date, every_km, every_months, vehicle_id) "
+                      "VALUES (?,?,?,?,?,?)", [*row, vehicle])
 
 
 def reminder_done(body):
@@ -253,6 +299,29 @@ def avatar(body):
     store({"avatar": image})
 
 
+def vehicle_add(body):
+    name = str(body.get("name") or "").strip()[:40]
+    if not name:
+        raise ValueError("Podaj nazwę pojazdu.")
+    fuel = body.get("fuel") if body.get("fuel") in FUELS else FUELS[0]
+    tank = number(body.get("tank"), "pojemność baku")
+    with conn() as c:
+        # przebieg z HA wyłączony: automat mógłby przypisać nowemu pojazdowi licznik innego auta
+        CTX.vehicle = c.execute("INSERT INTO vehicles (name, tank, fuel, station, car_entity, avatar) "
+                                "VALUES (?,?,?,?,'off','')", [name, tank, fuel, SETTINGS["station"]]).lastrowid
+
+
+def vehicle_delete(body):
+    """Usuwa pojazd razem z jego wpisami i przypomnieniami. Ostatniego usunąć nie można."""
+    vid = int(body["id"])
+    if len(vehicles()) < 2:
+        raise ValueError("Nie można usunąć jedynego pojazdu.")
+    with conn() as c:
+        for table, column in (("entries", "vehicle_id"), ("reminders", "vehicle_id"), ("vehicles", "id")):
+            c.execute(f"DELETE FROM {table} WHERE {column}=?", [vid])
+    CTX.vehicle = None
+
+
 def service_remove(body):
     """Usuwa własną czynność z listy; zapisane wpisy zostają."""
     store({"services": [a for a in load()[1]["services"] if a != body.get("activity")]})
@@ -265,7 +334,8 @@ def test_notify(body):
 ACTIONS = {"/api/save": save, "/api/delete": delete, "/api/settings": settings, "/api/reminder": reminder_save,
            "/api/reminder-done": reminder_done, "/api/reminder-delete": reminder_delete,
            "/api/test-notify": test_notify, "/api/avatar": avatar,
-           "/api/service-remove": service_remove}
+           "/api/service-remove": service_remove,
+           "/api/vehicle-add": vehicle_add, "/api/vehicle-delete": vehicle_delete}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -284,9 +354,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send(403, {"error": "forbidden"})
         return False
 
+    def select_vehicle(self):
+        value = self.headers.get("X-Vehicle", "")
+        CTX.vehicle = int(value) if value.isdigit() else None
+
     def do_GET(self):
         if not self.allowed():
             return
+        self.select_vehicle()
         path = self.path.split("?")[0]
         if path.endswith("/api/data"):
             self.send(200, data())
@@ -312,6 +387,7 @@ class Handler(BaseHTTPRequestHandler):
         # tylko JSON: zwykły formularz z obcej strony nie przejdzie
         if not action or size > 300_000 or not self.headers.get("Content-Type", "").startswith("application/json"):
             return self.send(400, {"error": "złe żądanie"})
+        self.select_vehicle()
         try:
             action(json.loads(self.rfile.read(size)))
         except (ValueError, KeyError, TypeError) as e:

@@ -71,12 +71,25 @@ nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width
 .grid .row{justify-content:center}.grid .row>div{flex:1;text-align:center!important}
 small.low{color:#8fce8f}small.high{color:#f08a7c}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{min-width:0}
+.head-row{width:100%;background:none;border:0;color:var(--text);text-align:left;padding:0;font:inherit}
+.head-row .caret{margin-left:auto;color:var(--muted);font-size:20px}
+#menu{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+.veh{display:flex;align-items:center;gap:12px;width:100%;background:none;border:1px solid transparent;border-radius:12px;color:var(--text);padding:8px;font-size:16px;text-align:left}
+.veh.on{border-color:var(--main);background:#4f7cff22}
+.mini{width:36px;height:36px;border-radius:50%;background:var(--main);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;color:#fff;font-size:22px}
+.mini img{width:100%;height:100%;object-fit:contain;background:#fff;padding:3px;box-sizing:border-box}
+.mini svg{width:23px;height:23px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style></head><body>
-<header><div class="wrap head-row"><span id="avatar"></span><div><b id="car"></b><small id="odo"></small></div></div></header>
+<header><div class="wrap"><button type="button" class="head-row" id="head" aria-label="Wybierz pojazd"><span id="avatar"></span><span><b id="car"></b><small id="odo"></small></span><span class="caret">▾</span></button><div id="menu" hidden></div></div></header>
 <main class="wrap" id="main"></main>
 <nav><button data-v="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>Historia</button><button data-v="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></svg>Raporty</button><button class="add" data-v="fuel" aria-label="Dodaj tankowanie">+</button><button data-v="reminders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Przypomnienia</button><button data-v="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Więcej</button></nav>
 <script>
 let D, view='history', tab='fuel', editing=null;
+// wybrany pojazd pamięta to urządzenie; serwer dostaje go w nagłówku każdego zapytania
+let vehicle='';try{vehicle=localStorage.getItem('vehicle')||''}catch(e){}
+const plainFetch=window.fetch.bind(window);
+window.fetch=(url,o={})=>plainFetch(url,{...o,headers:{...o.headers,'X-Vehicle':vehicle}});
+function remember(id){vehicle=String(id);try{localStorage.setItem('vehicle',vehicle)}catch(e){}}
 const $=s=>document.querySelector(s), main=$('#main');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const n=(v,d=2)=>v==null?'–':v.toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -270,15 +283,33 @@ function form(kind){
   <div class="err" id="err"></div><button class="btn">Zapisz</button>${editing?'<button type="button" class="btn ghost" id="del">Usuń wpis</button>':''}</form>`;
 }
 
+function vehicleMenu(){
+  return D.vehicles.map(v=>`<button type="button" class="veh ${v.id===D.vehicle_id?'on':''}" data-vehicle="${v.id}"><span class="mini">${v.avatar?`<img src="${esc(v.avatar)}" alt="">`:CAR}</span>${esc(v.name)}</button>`).join('')
+   +'<button type="button" class="veh" data-addvehicle="1"><span class="mini">+</span>Dodaj pojazd</button>';
+}
+
+function vehicleForm(){
+  return `<form id="v" class="card"><h3>Nowy pojazd</h3><label>Nazwa<input name="name" maxlength="40" placeholder="np. Motocykl"></label>
+  <label>Paliwo<select name="fuel">${['LPG','Benzyna 95','Benzyna 98','Diesel'].map(x=>`<option>${x}</option>`).join('')}</select></label>
+  <label>Pojemność baku (l)<input name="tank" inputmode="decimal"></label><div class="err" id="err"></div><button class="btn">Dodaj</button></form>`;
+}
+
+async function switchVehicle(id){
+  remember(id);
+  try{D=await (await fetch('api/data')).json()}catch(e){main.textContent='Nie udało się wczytać danych.';return}
+  R=null;editing=null;view='history';render();scrollTo(0,0);
+}
+
 function settingsForm(){
   const s=D.settings;
-  return `<form id="s" class="card"><h3>Ustawienia</h3><label>Nazwa auta<input name="vehicle" value="${esc(s.vehicle)}"></label><label>Pojemność baku (l)<input name="tank" inputmode="decimal" value="${esc(s.tank)}"></label><label>Paliwo do statystyk i domyślne<input name="fuel" value="${esc(s.fuel)}"></label><label>Domyślna stacja<input name="station" value="${esc(s.station)}"></label>
+  return `<form id="s" class="card"><h3>Ustawienia</h3><label>Nazwa pojazdu<input name="vehicle" value="${esc(s.vehicle)}"></label><label>Pojemność baku (l)<input name="tank" inputmode="decimal" value="${esc(s.tank)}"></label><label>Paliwo do statystyk i domyślne<input name="fuel" value="${esc(s.fuel)}"></label><label>Domyślna stacja<input name="station" value="${esc(s.station)}"></label>
   <label>Przebieg z auta<select name="car_entity" id="carsel"><option value="${esc(s.car_entity)}">${esc(s.car_entity||'wykryj automatycznie')}</option></select></label>
   <label>Telefon do powiadomień<select name="notify" id="phone"><option value="${esc(s.notify)}">${esc(s.notify||'wyłączone')}</option></select></label>
   <label>Przypomnij tyle km wcześniej<input name="km_before" inputmode="numeric" value="${esc(s.km_before)}"></label>
   <label>Przypomnij tyle dni wcześniej<input name="days_before" inputmode="numeric" value="${esc(s.days_before)}"></label>
   <button type="button" class="small" id="test">Wyślij testowe powiadomienie</button><div class="err" id="err"></div><button class="btn">Zapisz</button></form>
-  <div class="card" style="margin-top:10px"><h3>Obrazek auta</h3><input type="file" id="photo" accept="image/*">${s.avatar?'<button type="button" class="small" id="nophoto">Usuń obrazek</button>':''}<div class="err" id="imp"></div></div>`;
+  <div class="card" style="margin-top:10px"><h3>Obrazek auta</h3><input type="file" id="photo" accept="image/*">${s.avatar?'<button type="button" class="small" id="nophoto">Usuń obrazek</button>':''}<div class="err" id="imp"></div></div>
+  ${D.vehicles.length>1?`<button type="button" class="btn ghost" id="delveh">Usuń pojazd „${esc(s.vehicle)}”</button>`:''}`;
 }
 
 async function post(url,body){
@@ -286,7 +317,7 @@ async function post(url,body){
     const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const j=await r.json();
     if(!r.ok) throw new Error(j.error);
-    D=j;R=null;editing=null;view=url.includes('reminder')?'reminders':url.endsWith('settings')?'settings':'history';render();
+    D=j;remember(j.vehicle_id);R=null;editing=null;view=url.includes('reminder')?'reminders':url.endsWith('settings')?'settings':'history';render();
   }catch(e){($('#err')||$('#imp')||main).textContent=e.message||'Nie udało się zapisać.'}
 }
 
@@ -297,7 +328,12 @@ function render(){
   $('#avatar').innerHTML=img?`<img src="${esc(img)}" alt="">`:CAR;
   $('#car').textContent=D.settings.vehicle;
   $('#odo').textContent=D.odometer?D.odometer+' km':'';
-  main.innerHTML=view==='history'?history():view==='reports'?reports():view==='settings'?settingsForm():view==='reminders'?remindersView():view==='reminder'?reminderForm():form(view);
+  main.innerHTML=view==='history'?history():view==='reports'?reports():view==='settings'?settingsForm():view==='reminders'?remindersView():view==='reminder'?reminderForm():view==='vehicle'?vehicleForm():form(view);
+  $('#menu').innerHTML=vehicleMenu();$('#menu').hidden=true;
+  const v=$('#v');
+  if(v) v.onsubmit=ev=>{ev.preventDefault();post('api/vehicle-add',Object.fromEntries(new FormData(v)))};
+  const dv=$('#delveh');
+  if(dv) dv.onclick=()=>{if(dv.dataset.sure) post('api/vehicle-delete',{id:D.vehicle_id});else{dv.dataset.sure=1;dv.textContent='Usunie też wszystkie jego wpisy i przypomnienia. Kliknij ponownie'}};
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view&&view!=='fuel'));
   const per=$('#period');
   if(per){
@@ -384,6 +420,10 @@ function render(){
 document.addEventListener('click',ev=>{
   const nav=ev.target.closest('nav button'), t=ev.target.closest('[data-tab]'), e=ev.target.closest('.entry');
   const b=ev.target.closest('button');
+  if(b?.id==='head'){$('#menu').hidden=!$('#menu').hidden;return}
+  if(b?.dataset.vehicle){switchVehicle(b.dataset.vehicle);return}
+  if(b?.dataset.addvehicle){editing=null;view='vehicle';render();scrollTo(0,0);return}
+  $('#menu').hidden=true;
   if(b?.dataset.done){
     if(b.dataset.sure) post('api/reminder-done',{id:b.dataset.done});else{b.dataset.sure=1;b.textContent='Potwierdź'}
   }
@@ -394,5 +434,5 @@ document.addEventListener('click',ev=>{
   else if(t){tab=t.dataset.tab;render()}
   else if(e){editing=D.entries.find(x=>x.id==e.dataset.id);view=editing.kind;render();scrollTo(0,0)}
 });
-fetch('api/data').then(r=>r.json()).then(d=>{D=d;render()}).catch(()=>main.textContent='Nie udało się wczytać danych.');
+fetch('api/data').then(r=>r.json()).then(d=>{D=d;remember(d.vehicle_id);render()}).catch(()=>main.textContent='Nie udało się wczytać danych.');
 </script></body></html>
