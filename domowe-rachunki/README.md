@@ -97,6 +97,13 @@ faktury + wpłaty po jej wystawieniu - późniejsze faktury bez salda.
 względem licznika Enei z okresów faktur oraz ze spisanych odczytów. Z tego liczy zużycie i koszt od ostatniej
 faktury i prognozę bieżącego miesiąca.
 
+## Kredyty
+
+**Więcej → Kredyty**. Kredyt ze stałą ratą: rata, data ostatniej raty i opcjonalnie kwota do spłaty. Kredyt
+z odsetkami: kapitał, naliczone odsetki, oprocentowanie, następna rata i liczba rat; saldo rośnie codziennie
+o kapitał × stopa / 365, a rata spłaca najpierw odsetki. Po zmianie oprocentowania albo nadpłacie użyj „Edytuj”
+i przepisz stan z banku. Raty trafiają do Płatności i stałych wydatków.
+
 ## Paliwo
 
 Rachunki same nie pobierają faktur za paliwo. Bieżące dane i średni miesięczny wydatek pochodzą z aplikacji

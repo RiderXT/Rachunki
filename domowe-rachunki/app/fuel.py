@@ -58,13 +58,25 @@ def combined(bills):
     return pd.concat(parts, ignore_index=True) if parts else bills
 
 
-def average():
-    """Średni miesięczny wydatek z Tankowań (ostatnie 12 miesięcy albo od pierwszego wpisu)."""
-    current = tankowania()
-    if current is None or current.empty:
+def average(today=None):
+    """Miesięczny wydatek liczony tak jak „Prognoza miesięczna” w Tankowaniach: koszt od pierwszego do ostatniego
+    tankowania / liczba dni x 30, osobno dla pojazdu. Pojazdy bez tankowania od 90 dni nie są doliczane."""
+    today = today or date.today()
+    try:
+        entries = json.loads(export_path().read_text(encoding="utf-8"))["entries"]
+        vehicles = {}
+        for e in entries:
+            if e.get("kind") == "fuel":
+                vehicles.setdefault(e.get("vehicle"), []).append((date.fromisoformat(e["date"][:10]), e["total"]))
+    except (OSError, ValueError, KeyError, TypeError):
         return None
-    result = stats.fuel_stats(current, *stats.fuel_window())
-    return result["avg_month"] if result else None
+    total = None
+    for fills in vehicles.values():
+        first, last = min(d for d, _ in fills), max(d for d, _ in fills)
+        days = (last - first).days + 1
+        if days > 1 and (today - last).days <= 90:
+            total = (total or 0.0) + sum(v for _, v in fills) / days * 30
+    return total
 
 
 def by_year(bills):

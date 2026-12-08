@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from app import accounts, checklist, db, fuel, invoices, meter, stats, subscriptions
+from app import accounts, checklist, db, fuel, invoices, loans, meter, stats, subscriptions
 
 MONTHS = "sty lut mar kwi maj cze lip sie wrz paź lis gru".split()
 COLORS = {"prad": "#2a78d6", "gaz": "#eb6834", "woda": "#1baf7a", "paliwo": "#d99413"}
@@ -550,7 +550,8 @@ def subs_page():
         subscriptions.periodic_table(everything[everything["category"] == "periodic"]))["monthly"]
     media = media_month(sav)
     fuel_avg = fuel.average() or 0.0
-    parts = [("Subskrypcje", s["monthly"]), ("Koszty roczne (rata)", periodic), ("Media", media)]
+    parts = [("Subskrypcje", s["monthly"]), ("Koszty roczne (rata)", periodic), ("Media", media),
+             ("Raty kredytów", loans.monthly_total())]
     total = sum(v for _, v in parts)
     rows = [[n, money(v, 2), money(v * 12)] for n, v in parts + [("Razem", total), ("Paliwo", fuel_avg),
                                                                  ("Razem z paliwem", total + fuel_avg)]]
@@ -628,6 +629,46 @@ def periodic_settings(body):
     return "Zapisano ustawienia planu."
 
 
+# ---------- kredyty ----------
+def loans_page():
+    out = []
+    for loan in loans.load():
+        s = loans.state(loan)
+        nxt = s["next"]
+        rows = [["Następna rata", f"{money(nxt['amount'], 2)} · {nxt['date']:%d.%m.%Y}" if nxt else "spłacony"]]
+        if loan["kind"] == "interest":
+            if nxt:
+                rows.append(["W tym odsetki / kapitał", f"{money(nxt['interest'])} / {money(nxt['capital'])}"])
+            rows += [["Pozostały kapitał", money(s["capital"], 2)], ["Odsetki naliczone dziś", money(s["interest"], 2)],
+                     ["Odsetki do końca", money(s["interest_left"])],
+                     ["Oprocentowanie", num(loan["rate"], 2, "%") + (f" · RRSO {num(loan['rrso'], 2, '%')}" if loan["rrso"] else "")]]
+        rows += [["Pozostało rat", str(s["left"])], ["Ostatnia rata", f"{s['end']:%m.%Y}" if s["end"] else "–"]]
+        out.append({**{k: loan[k] for k in ("id", "name", "kind", "installment", "end_date", "rate", "rrso", "next_date")},
+                    "balance": s["balance"], "rows": rows,
+                    # formularz aktualizacji podpowiada wartości przeliczone na dziś
+                    "remaining": None if loan["remaining"] is None else round(s["balance"], 2),
+                    "capital": None if s["capital"] is None else round(s["capital"], 2),
+                    "interest": None if s["interest"] is None else round(s["interest"], 2),
+                    "count": s["left"], "next_date": nxt["date"].isoformat() if nxt else loan["next_date"]})
+    return {"loans": out, "total": sum(x["balance"] for x in out), "monthly": loans.monthly_total()}
+
+
+def loan_save(body):
+    value = lambda k, label: number(body.get(k), label)  # noqa: E731
+    loans.save({"name": str(body.get("name") or "").strip()[:80], "kind": body.get("kind"),
+                "installment": value("installment", "Rata"), "end_date": day(body.get("end_date"), "Data ostatniej raty"),
+                "remaining": value("remaining", "Kwota do spłaty"), "capital": value("capital", "Kapitał"),
+                "interest": value("interest", "Odsetki"), "rate": value("rate", "Oprocentowanie"),
+                "rrso": value("rrso", "RRSO"), "count": value("count", "Liczba rat"),
+                "next_date": day(body.get("next_date"), "Następna spłata")}, int(body["id"]) if body.get("id") else None)
+    return "Zapisano kredyt."
+
+
+def loan_delete(body):
+    loans.delete(int(body["id"]))
+    return "Usunięto kredyt."
+
+
 # ---------- ustawienia ----------
 def settings_page():
     _, sav = load()
@@ -646,7 +687,7 @@ def settings_save(body):
     return "Zapisano ustawienia."
 
 
-ACTIONS = {"deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
+ACTIONS = {"loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
            "reading-add": reading_add, "reading-delete": reading_delete, "meter-sensor": meter_sensor,
            "history-delete": history_delete, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
            "sub-save": sub_save, "sub-delete": sub_delete, "periodic-settings": periodic_settings,

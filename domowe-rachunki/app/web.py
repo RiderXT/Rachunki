@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, unquote
 
 import pandas as pd
 
-from app import accounts, checklist, db, fuel, meter, pages, stats, subscriptions
+from app import accounts, checklist, db, fuel, loans, meter, pages, stats, subscriptions
 from app.version import VERSION
 
 STATIC = Path(__file__).parent / "static"
@@ -16,7 +16,7 @@ FILES = {"": ("index.html", "text/html"), "pages.js": ("pages.js", "text/javascr
 GETS = {"start": lambda q: start_view(), "month": lambda q: month_view(q["m"]),
         "stats": lambda q: pages.stats_page(q.get("tab", ""), q.get("period", "")),
         "bills": lambda q: pages.bills_page(), "bill": lambda q: pages.bill_page(q["id"]),
-        "add": lambda q: pages.add_page(), "account": lambda q: pages.account_page(q["id"]), "meter": lambda q: pages.meter_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
+        "add": lambda q: pages.add_page(), "loans": lambda q: pages.loans_page(), "account": lambda q: pages.account_page(q["id"]), "meter": lambda q: pages.meter_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
         "periodic": lambda q: pages.periodic_page(), "settings": lambda q: pages.settings_page()}
 
 
@@ -37,7 +37,7 @@ def items(rows, bills):
     for r in rows.itertuples():
         prefix = r.key.split(":")[0]
         kind = utility.get(r.key) or (r.key.split(":")[1] if prefix == "est" else
-                                      {"sub": "sub", "per": "per"}.get(prefix, "man"))
+                                      {"sub": "sub", "per": "per", "loan": "loan"}.get(prefix, "man"))
         name = stats.UTILITIES.get(kind, r.name)
         due = None if r.due is None or pd.isna(r.due) else pd.Timestamp(r.due).date().isoformat()
         if prefix == "bill":
@@ -85,7 +85,7 @@ def start_view():
     periodic = subs_all[subs_all["category"] == "periodic"]
     media = float(sum(estimates.values()))
     fixed = media + subscriptions.summary(subs)["monthly"] \
-        + subscriptions.periodic_summary(subscriptions.periodic_table(periodic))["monthly"]
+        + subscriptions.periodic_summary(subscriptions.periodic_table(periodic))["monthly"] + loans.monthly_total()
 
     balances, waiting, partial = [], [], 0
     if not bills.empty:
@@ -101,7 +101,13 @@ def start_view():
     upcoming = [{"type": "sub", "name": r.name, "amount": float(r.amount), "date": r.date.date().isoformat(),
                  "days": (r.date - today.normalize()).days}
                 for r in subscriptions.upcoming(subs_all, days=30).head(5).itertuples()]
-    return {"month": str(month), "totals": totals, "savings": media, "fixed": fixed,
+    upcoming += [{"type": "loan", "name": u["name"], "amount": u["amount"], "date": u["date"].isoformat(),
+                  "days": (u["date"] - today.date()).days} for u in loans.upcoming(days=30)]
+    upcoming = sorted(upcoming, key=lambda u: u["date"])[:6]
+    states = [loans.state(x) for x in loans.load()]
+    debt = {"balance": sum(s["balance"] for s in states), "monthly": loans.monthly_total(),
+            "count": sum(1 for s in states if s["next"])}
+    return {"loans": debt, "month": str(month), "totals": totals, "savings": media, "fixed": fixed,
             "fuel": fuel.average(), "balances": balances, "upcoming": upcoming,
             "overdue": {"count": len(overdue), "amount": float(overdue["amount"].sum()),
                         "month": None if overdue.empty else str(overdue["month"].min())},

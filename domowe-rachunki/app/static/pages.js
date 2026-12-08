@@ -1,6 +1,6 @@
 // Ekrany Faktury, Statystyki i Więcej.
 const MEDIA={prad:'Prąd',gaz:'Gaz',woda:'Woda'},NAMES={...MEDIA,paliwo:'Paliwo'};
-const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',meter:'Licznik prądu',settings:'Ustawienia'};
+const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',loans:'Kredyty',meter:'Licznik prądu',settings:'Ustawienia'};
 let page={name:'bills'}, data=null, msg=null, charts=[];
 const ui={filter:'',year:'',limit:40,tab:'',period:'',addTab:'pdf',hint:'prad',result:null,busy:false,edit:null};
 
@@ -127,7 +127,7 @@ function statsView(){
 
 // ---------- więcej ----------
 function moreView(){
-  return `<div class="card">${menu('subs','sub','Subskrypcje','Spotify, telefon, internet')}${menu('periodic','per','Koszty roczne','OC, przeglądy, ubezpieczenia')}${menu('import','man','Import i przeliczanie','historia paliwa, CSV, odczyt PDF')}${menu('meter','prad','Licznik prądu','sensor z HA, odczyty, kalibracja')}${menu('settings','home','Ustawienia','zaległości, skarbonka')}</div>
+  return `<div class="card">${menu('subs','sub','Subskrypcje','Spotify, telefon, internet')}${menu('periodic','per','Koszty roczne','OC, przeglądy, ubezpieczenia')}${menu('loans','loan','Kredyty','raty i kwota do spłaty')}${menu('import','man','Import i przeliczanie','historia paliwa, CSV, odczyt PDF')}${menu('meter','prad','Licznik prądu','sensor z HA, odczyty, kalibracja')}${menu('settings','home','Ustawienia','zaległości, skarbonka')}</div>
   <small>Wersja ${esc(data.version)}</small>`;
 }
 function subForm(category,item){
@@ -178,12 +178,33 @@ function meterView(){
   return h+form('meter-sensor','Sensor w Home Assistant',field('Encja z całkowitym zużyciem','sensor',data.sensor,'text','required'));
 }
 
+function loanForm(item){
+  const i=item||{kind:ui.loanKind||'fixed'};
+  let h=item?'':chips('loankind',[['fixed','Stała rata'],['interest','Z odsetkami']],i.kind);
+  let body=`<input type="hidden" name="kind" value="${i.kind}"><input type="hidden" name="id" value="${i.id??''}">`+field('Nazwa','name',i.name,'text','required maxlength="80"')+
+    field(i.kind==='fixed'?'Rata miesięczna (zł)':'Następna rata (zł)','installment',i.installment,'num','required');
+  if(i.kind==='fixed') body+=field('Data ostatniej raty','end_date',i.end_date,'date','required')+field('Kwota do spłaty (puste = rata × liczba rat)','remaining',i.remaining,'num');
+  else body+=field('Data następnej spłaty','next_date',i.next_date,'date','required')+field('Pozostały kapitał (zł)','capital',i.capital,'num','required')+
+    field('Odsetki naliczone w tym miesiącu (zł)','interest',i.interest,'num')+field('Oprocentowanie roczne (%)','rate',i.rate,'num','required')+
+    field('RRSO (%), informacyjnie','rrso',i.rrso,'num')+field('Pozostało rat','count',i.count,'num','required');
+  h+=form('loan-save',item?'Aktualizacja stanu z banku':'Nowy kredyt',body);
+  if(item) h+=`<button class="btn ghost" data-delloan="${item.id}" style="color:var(--bad)">Usuń kredyt</button>`;
+  return h+'<button class="btn ghost" data-edit="">Anuluj</button>';
+}
+function loansView(){
+  let h=back('more','Więcej');
+  if(ui.edit!==null) return h+loanForm(data.loans.find(x=>x.id===+ui.edit));
+  if(data.loans.length) h+=block({t:'tiles',items:[{label:'Do spłaty dziś',value:zl(data.total),sub:''},{label:'Raty miesięcznie',value:zl(data.monthly),sub:''}]});
+  h+=data.loans.map(x=>`<div class="card"><div class="row" style="border:0;padding-top:0">${dot('loan')}<div class="mid">${esc(x.name)}<br><small>do spłaty dziś</small></div></div><div class="big" style="margin:4px 0 10px">${exact(x.balance)}</div><table>${x.rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table><button class="btn ghost" data-edit="${x.id}" style="margin:10px 0 0">Edytuj</button></div>`).join('');
+  return h+'<button class="btn" data-edit="new">Dodaj kredyt</button>';
+}
+
 function renderPage(){
   charts=[];
   if(!data){main.textContent='Wczytuję…';return}
   const p=page.name;
   const html=p==='bills'?billsView():p==='bill'?billView():p==='add'?addView():p==='stats'?statsView():p==='more'?moreView():
-    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='meter'?meterView():settingsView();
+    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='meter'?meterView():settingsView();
   main.innerHTML=`<div id="msg" class="${msg?.bad?'err':'ok'}">${esc(msg?.text||'')}</div>`+html;
 }
 
@@ -191,6 +212,11 @@ function renderPage(){
 function pageClick(b,d){
   if(d.open) open_(d.open);
   else if(d.account) open_('account',{id:d.account});
+  else if(d.loankind){ui.loanKind=d.loankind;render()}
+  else if(d.delloan){
+    if(!d.sure){d.sure=1;b.textContent='Kliknij ponownie, aby usunąć';return true}
+    post('api/loan-delete',JSON.stringify({id:d.delloan})).then(j=>{msg={text:j.message};ui.edit=null;loadPage()}).catch(e=>say(e.message,true));
+  }
   else if(d.deldep||d.delread){
     if(!d.sure){d.sure=1;b.textContent='?';return true}
     post(d.deldep?'api/deposit-delete':'api/reading-delete',JSON.stringify({id:d.deldep||d.delread})).then(j=>{msg={text:j.message};loadPage()}).catch(e=>say(e.message,true));
@@ -225,7 +251,7 @@ document.addEventListener('submit',ev=>{
   post('api/'+action,JSON.stringify(body)).then(j=>{
     if(action==='reparse'){ui.busy=false;ui.result=j.rows;msg=null;return render()}
     msg={text:j.message};
-    if(action==='sub-save') ui.edit=null;
+    if(action==='sub-save'||action==='loan-save') ui.edit=null;
     scrollTo(0,0);
     return loadPage();        // formularze po zapisie wracają do świeżych danych
   }).catch(e=>{if(action==='reparse'){ui.busy=false;render()}button.disabled=false;say(e.message,true)});

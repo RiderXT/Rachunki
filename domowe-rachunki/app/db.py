@@ -89,6 +89,17 @@ CREATE TABLE IF NOT EXISTS readings (         -- odczyty licznika zewnętrznego 
   date TEXT NOT NULL UNIQUE,
   kwh REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS loans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,           -- fixed | interest
+  installment REAL NOT NULL,
+  day INTEGER NOT NULL,         -- dzień miesiąca, w którym schodzi rata
+  since TEXT NOT NULL,          -- od tego miesiąca raty są na liście płatności
+  as_of TEXT NOT NULL,          -- na ten dzień wpisano wartości z banku
+  end_date TEXT, remaining REAL,
+  capital REAL, interest REAL, rate REAL, rrso REAL, count INTEGER, next_date TEXT
+);
 CREATE TABLE IF NOT EXISTS processed_mail (
   message_id TEXT PRIMARY KEY,
   processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP

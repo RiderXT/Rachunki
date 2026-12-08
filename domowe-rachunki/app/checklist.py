@@ -6,7 +6,7 @@ są zapamiętywane osobno (klucz pozycji + miesiąc), więc kolejna faktura czy 
 """
 import pandas as pd
 
-from app import db, subscriptions as S
+from app import db, subscriptions as S, loans
 
 UTILITIES = (("prad", "Prąd"), ("gaz", "Gaz"), ("woda", "Woda"))
 COLUMNS = ["key", "name", "kind", "amount", "due", "estimated", "settled", "detail", "paid", "paid_date"]
@@ -83,6 +83,12 @@ def build(month, bills, subs, estimates=None):
         rows.append(dict(key=f"{'sub' if r.category == 'sub' else 'per'}:{r.id}:{month}", name=r.name,
                          kind="subskrypcja" if r.category == "sub" else "koszt okresowy", amount=float(r.amount),
                          due=due, estimated=False, settled=False, detail=(r.note or "") if isinstance(r.note, str) else ""))
+
+    for loan in loans.load():                            # raty kredytów
+        due = loans.in_month(loan, month)
+        if due:
+            rows.append(dict(key=f"loan:{loan['id']}:{month}", name=loan["name"], kind="rata", amount=float(due[1]),
+                             due=pd.Timestamp(due[0]), estimated=False, settled=False, detail="rata kredytu"))
 
     with db.conn() as c:                                 # własne pozycje
         manual = c.execute("SELECT id, name, amount, note FROM manual_items WHERE month=? ORDER BY id", [str(month)]).fetchall()
