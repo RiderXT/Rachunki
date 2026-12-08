@@ -38,6 +38,8 @@ def save(values, yoy, notify):
         raise ValueError("Kwoty nie mogą być ujemne, a próg wzrostu musi być z zakresu 5–300%.")
     if notify and not notify.replace("_", "").isalnum():
         raise ValueError("Nie ma takiego telefonu.")
+    if values.get("paliwo") != config().get("paliwo"):
+        fuel.set_limit(values.get("paliwo"))
     db.set_setting("budget", {**values, "yoy": yoy, "notify": notify})
 
 
@@ -102,7 +104,7 @@ def alerts(bills, today=None):
     plan = declared("paliwo")
     status = fuel.month_status(plan, pd.Timestamp(today or datetime.now()).date())
     if plan and status["enough"] is False:
-        found.append(("paliwo:short", f"Paliwo: {fuel.status_text(status)} (limit {plan:.0f} zł)."))
+        found.append(("paliwo:short", f"Paliwo: {fuel.status_text(status)} (limit {plan:.0f} zł miesięcznie)."))
     return found
 
 

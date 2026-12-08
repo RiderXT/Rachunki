@@ -194,7 +194,9 @@ function piggyView(){
 }
 function fuelView(){
   let h=`<button class="btn ghost" data-v="start">‹ Start</button>`;
-  if(data.plan) h+=`<div class="card ${data.enough===false?'alert':'done'}"><h3>${data.left>=0?'Zostało z '+zl(data.plan):'Limit '+zl(data.plan)+' przekroczony'}</h3><div class="big">${exact(Math.abs(data.left))}</div><small>${esc(data.text)}${data.missing>0.5?' · do końca miesiąca zabraknie ok. '+zl(data.missing):''}</small></div>`;
+  if(data.plan) h+=`<div class="card ${data.enough===false?'alert':'done'}"><h3>${data.left>=0?'Do wydania z '+zl(data.available):'Przekroczone ('+zl(data.available)+' dostępne)'}</h3><div class="big">${exact(Math.abs(data.left))}</div><small>${esc(data.text)}${data.missing>0.5?' · do końca miesiąca zabraknie ok. '+zl(data.missing):''}</small></div>`;
+  if(data.plan) h+=form('fuel-extra-add','Dodaj wydatek z tej kwoty',field('Kwota (zł)','amount','','num','required')+field('Data','date',data.today,'date')+field('Na co','note','','text','maxlength="80"'),'Dodaj wydatek');
+  if(data.extras.length) h+=`<div class="card"><h3>Własne wydatki</h3>${data.extras.map(e=>`<div class="row"><div class="mid">${exact(e.amount)}<br><small>${day(e.date)} ${e.date.slice(0,4)} · ${esc(e.note)}</small></div><button class="btn ghost" data-delfuel="${e.id}" style="width:auto;margin:0">Usuń</button></div>`).join('')}</div>`;
   return h+data.blocks.map(block).join('')+`<button class="btn ghost" data-open="budget">${data.plan?'Zmień limit':'Ustaw limit na paliwo'}</button>`;
 }
 function budgetView(){
@@ -264,6 +266,10 @@ function pageClick(b,d){
   else if(d.break) open_('breakdown',{id:d.break});
   else if(d.account) open_('account',{id:d.account});
   else if(d.loan){ui.lump='';ui.monthly='';open_('loan',{id:d.loan})}
+  else if(d.delfuel){
+    if(!d.sure){d.sure=1;b.textContent='Na pewno?';return true}
+    post('api/fuel-extra-delete',JSON.stringify({id:d.delfuel})).then(j=>{msg={text:j.message};loadPage()}).catch(e=>say(e.message,true));
+  }
   else if(d.delop){
     if(!d.sure){d.sure=1;b.textContent='Na pewno?';return true}
     post('api/piggy-delete',JSON.stringify({id:d.delop})).then(j=>{msg={text:j.message};loadPage()}).catch(e=>say(e.message,true));

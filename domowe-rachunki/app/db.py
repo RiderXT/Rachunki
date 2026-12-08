@@ -116,6 +116,12 @@ CREATE TABLE IF NOT EXISTS piggy_ops (
   amount REAL NOT NULL,
   note TEXT
 );
+CREATE TABLE IF NOT EXISTS fuel_extra (   -- własne wydatki z limitu na paliwo (spoza Tankowań)
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  amount REAL NOT NULL,
+  note TEXT
+);
 CREATE TABLE IF NOT EXISTS processed_mail (
   message_id TEXT PRIMARY KEY,
   processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP

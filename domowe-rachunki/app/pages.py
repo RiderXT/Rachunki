@@ -939,8 +939,22 @@ def fuel_page():
         monthly = stats.monthly_costs(current)
         blocks.append(chart("bars", "Wydatki w miesiącach", monthly[["paliwo"]].tail(12), {"paliwo": "Paliwo"},
                             {"paliwo": COLORS["paliwo"]}))
-    return {"plan": plan, "left": status["left"], "enough": status["enough"], "text": fuel.status_text(status),
+    own = [{"id": e["id"], "date": e["date"], "amount": e["amount"], "note": e["note"] or "własny wydatek"}
+           for e in fuel.extras()[:20]]
+    return {"extras": own, "today": date.today().isoformat(), "available": status["available"],
+            "plan": plan, "left": status["left"], "enough": status["enough"], "text": fuel.status_text(status),
             "missing": status["missing"], "blocks": blocks}
+
+
+def fuel_extra_add(body):
+    fuel.add_extra(number(body.get("amount"), "Kwota"), day(body.get("date"), "Data") or date.today().isoformat(),
+                   str(body.get("note") or "").strip())
+    return "Dodano wydatek."
+
+
+def fuel_extra_delete(body):
+    fuel.delete_extra(int(body["id"]))
+    return "Usunięto."
 
 
 # ---------- limity i powiadomienia ----------
@@ -978,7 +992,7 @@ def piggy_save(body):
     return "Zapisano skarbonkę."
 
 
-ACTIONS = {"piggy-op": piggy_op, "piggy-delete": piggy_delete, "budget-save": budget_save, "budget-test": budget_test, "piggy-save": piggy_save, "fund-set": fund_set, "loan-payment-add": loan_payment_add, "loan-payment-delete": loan_payment_delete, "loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
+ACTIONS = {"fuel-extra-add": fuel_extra_add, "fuel-extra-delete": fuel_extra_delete, "piggy-op": piggy_op, "piggy-delete": piggy_delete, "budget-save": budget_save, "budget-test": budget_test, "piggy-save": piggy_save, "fund-set": fund_set, "loan-payment-add": loan_payment_add, "loan-payment-delete": loan_payment_delete, "loan-save": loan_save, "loan-delete": loan_delete, "deposit-add": deposit_add, "deposit-delete": deposit_delete, "deposit-rule": deposit_rule,
            "reading-add": reading_add, "reading-delete": reading_delete, "meter-sensor": meter_sensor,
            "history-delete": history_delete, "bill-save": bill_save, "bill-add": bill_add, "bill-delete": bill_delete,
            "sub-save": sub_save, "sub-delete": sub_delete, "periodic-settings": periodic_settings,

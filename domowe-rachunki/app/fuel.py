@@ -89,18 +89,66 @@ def fills():
         return []
 
 
+def extras():
+    with db.conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM fuel_extra ORDER BY date DESC, id DESC")]
+
+
+def add_extra(amount, when, note="", today=None):
+    today = today or date.today()
+    if not amount or amount <= 0:
+        raise ValueError("Podaj kwotę większą od zera.")
+    if not when or when > today.isoformat():
+        raise ValueError("Data nie może być z przyszłości.")
+    with db.conn() as c:
+        c.execute("INSERT INTO fuel_extra (date, amount, note) VALUES (?,?,?)", [when, amount, note[:80]])
+
+
+def delete_extra(extra_id):
+    with db.conn() as c:
+        c.execute("DELETE FROM fuel_extra WHERE id=?", [extra_id])
+
+
+def set_limit(value, today=None):
+    """Pamięta limit od bieżącego miesiąca, żeby jego zmiana nie przeliczała reszt z poprzednich."""
+    month = (today or date.today()).strftime("%Y-%m")
+    history = db.get_setting("fuel_limits", {})
+    db.set_setting("fuel_limits", {**history, month: value} if value else {})
+
+
+def carry(budget, today):
+    """Niewydane (albo przekroczone) z poprzednich miesięcy, od miesiąca ustawienia limitu."""
+    history = db.get_setting("fuel_limits", {})
+    if not history:
+        set_limit(budget, today)
+        return 0.0
+    spent = {}
+    for e in fills():
+        spent[e["date"][:7]] = spent.get(e["date"][:7], 0.0) + e["total"]
+    for e in extras():
+        spent[e["date"][:7]] = spent.get(e["date"][:7], 0.0) + e["amount"]
+    total, limit, current = 0.0, budget, pd.Period(today, "M")
+    for month in pd.period_range(min(history), current - 1, freq="M") if pd.Period(min(history), "M") < current else []:
+        limit = history.get(str(month), limit if month > pd.Period(min(history), "M") else history[min(history)])
+        total += limit - spent.get(str(month), 0.0)
+    return total
+
+
 def month_status(budget, today=None):
     """Ile z miesięcznego limitu wydano i czy reszta starczy do końca miesiąca (tempo jak w prognozie Tankowań)."""
     today = today or date.today()
     now = [e for e in fills() if e["date"][:7] == today.strftime("%Y-%m")]
-    spent = sum(e["total"] for e in now)
+    own = sum(e["amount"] for e in extras() if e["date"][:7] == today.strftime("%Y-%m"))
+    spent = sum(e["total"] for e in now) + own
     out = {"spent": spent, "count": len(now), "liters": sum(e.get("liters") or 0 for e in now),
-           "left": None, "until": None, "enough": None, "missing": 0.0}
+           "left": None, "until": None, "enough": None, "missing": 0.0, "carry": 0.0, "available": None}
     if not budget:
         return out
     end = (today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     daily = (average(today) or 0.0) / 30
-    out["left"] = budget - spent
+    out["carry"] = carry(budget, today)
+    out["available"] = budget + out["carry"]
+    out["left"] = out["available"] - spent
     if out["left"] < 0:
         out.update(enough=False, until=today, missing=-out["left"] + daily * (end - today).days)
     elif daily:
@@ -114,8 +162,8 @@ def month_status(budget, today=None):
 def status_text(s):
     if s["left"] is None:
         return f"w tym miesiącu {s['spent']:.0f} zł"
-    budget = s["spent"] + s["left"]
-    text = f"w tym miesiącu wydane {s['spent']:.0f} z {budget:.0f} zł" + (
+    moved = f" (w tym {s['carry']:+.0f} z poprzednich)" if abs(s["carry"]) >= 0.5 else ""
+    text = f"w tym miesiącu wydane {s['spent']:.0f} z {s['available']:.0f} zł{moved}" + (
         f", do wydania {s['left']:.0f} zł" if s["left"] >= 0 else f", przekroczone o {-s['left']:.0f} zł")
     if s["enough"] is True:
         text += " · starczy do końca miesiąca"
