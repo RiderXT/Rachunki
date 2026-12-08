@@ -114,8 +114,9 @@ def month_status(budget, today=None):
 def status_text(s):
     if s["left"] is None:
         return f"w tym miesiącu {s['spent']:.0f} zł"
-    text = f"wydane {s['spent']:.0f} zł, " + (f"zostało {s['left']:.0f} zł" if s["left"] >= 0
-                                            else f"przekroczone o {-s['left']:.0f} zł")
+    budget = s["spent"] + s["left"]
+    text = f"w tym miesiącu wydane {s['spent']:.0f} z {budget:.0f} zł" + (
+        f", do wydania {s['left']:.0f} zł" if s["left"] >= 0 else f", przekroczone o {-s['left']:.0f} zł")
     if s["enough"] is True:
         text += " · starczy do końca miesiąca"
     elif s["enough"] is False and s["left"] >= 0:
