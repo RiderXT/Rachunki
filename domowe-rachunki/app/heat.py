@@ -79,7 +79,7 @@ def hours():
 
 
 DEFAULT_TEMP = "sensor.parcel_locker_sam01bapp_temperatura"   # temperatura na zewnątrz z paczkomatu (historia od 09.2025)
-COLD_LIMIT = 15.0                                              # powyżej tej średniej dobowej dom praktycznie nie ma "mrozu" do kompensacji
+COLD_LIMIT = 18.0                                              # stopnie poniżej tej średniej dobowej liczą się jako "mróz" (jak stopniodni grzania)
 
 
 def temp_sensor():
@@ -107,6 +107,12 @@ def fill_temps(series, days):
         return None
     monthly = series.groupby([d.month for d in series.index]).mean()
     return pd.Series({d: float(series[d]) if d in series.index else float(monthly.get(d.month, series.mean())) for d in days})
+
+
+def daterange(index):
+    """Wszystkie doby od początku do końca danych sensorów i do dziś (żeby okresy faktur miały temperaturę)."""
+    first = min(index) if len(index) else date.today()
+    return [first + timedelta(i) for i in range((max(max(index), date.today()) - first).days + 1)]
 
 
 def cold(series):
@@ -141,8 +147,9 @@ def _design(rows, data, cold_days):
         part = data.loc[(data.index >= a) & (data.index <= b)]
         ok.append(bool(len(part) >= 0.5 * days))      # brak danych sensorów w okresie to brak wiedzy, nie zero godzin
         extra = 0.0
-        if cold_days is not None and len(part):
-            extra = float((part.sum(axis=1) * cold_days.reindex(part.index).fillna(0.0)).sum())
+        if cold_days is not None:
+            span = [a + timedelta(i) for i in range(days)]
+            extra = float(cold_days.reindex(span).fillna(0.0).sum())
         X.append([days] + [float(part[r2].sum()) if r2 in part else 0.0 for r2 in ROOMS] + [extra])
     return np.array(X, dtype=float), ok
 
@@ -162,14 +169,14 @@ def _nnls(X, y, w):
 
 def calibrate(bills, data):
     """Dopasowanie modelu do faktur (błąd liczony względnie, więc lato liczy się tak samo jak zima).
-    Zużycie doby = baza + suma po pokojach: godziny x (współczynnik pokoju + c x stopnie poniżej progu)."""
+    Zużycie doby = baza + c x stopnie poniżej progu (straty ciepła, niezależne od pokoi) + suma godzin grzania x współczynnik pokoju."""
     rows = gas_samples(bills)
     if rows.empty or data.empty:
         return None
     series = temps()
     cold_days = None
     if len(series) >= 60:
-        cold_days = cold(fill_temps(series, list(data.index)))
+        cold_days = cold(fill_temps(series, daterange(data.index)))
     X, ok = _design(rows, data, cold_days)
     y = rows["consumption"].to_numpy(dtype=float)
     use = np.array(ok)
@@ -245,11 +252,11 @@ def estimate(bills, today=None):
     price, fixed = prices(bills)
     now_h = today_hours()
     series = temps()
-    cold_days = cold(fill_temps(series, list(data.index))) if cal["with_cold"] and not series.empty else None
+    cold_days = cold(fill_temps(series, daterange(data.index))) if cal["with_cold"] and not series.empty else None
     cold_now = current_cold() if cal["with_cold"] else 0.0
 
-    def day_rooms(row, cold_day):
-        return {r: float(row.get(r, 0.0)) * (cal["rooms"][r] + cal["cold"] * cold_day) for r in ROOMS}
+    def day_rooms(row, cold_day=0.0):
+        return {r: float(row.get(r, 0.0)) * cal["rooms"][r] for r in ROOMS}
 
     def cost(kwh, days):
         return None if price is None else kwh * price + fixed * days / stats.DAYS_PER_MONTH
@@ -258,17 +265,21 @@ def estimate(bills, today=None):
         part = data.loc[(data.index >= first) & (data.index < today)]
         rooms = {r: 0.0 for r in ROOMS}
         for d, row in part.iterrows():
-            for r, v in day_rooms(row, 0.0 if cold_days is None else float(cold_days.get(d, 0.0))).items():
+            for r, v in day_rooms(row).items():
                 rooms[r] += v
-        for r, v in day_rooms(now_h, cold_now).items():
+        for r, v in day_rooms(now_h).items():
             rooms[r] += v
         days = (today - first).days + 1
-        total = sum(rooms.values()) + cal["base_day"] * days
+        frost = 0.0
+        if cold_days is not None:
+            frost = cal["cold"] * (float(cold_days.reindex([first + timedelta(i) for i in range(days - 1)]).fillna(0.0).sum()) + cold_now)
+        total = sum(rooms.values()) + cal["base_day"] * days + frost
         return {"kwh": total, "cost": cost(total, days), "days": days, "rooms": rooms,
                 "room_cost": {r: None if price is None else v * price for r, v in rooms.items()}}
 
-    day_r = day_rooms(now_h, cold_now)
-    day_kwh = sum(day_r.values()) + cal["base_day"] * (datetime.now().hour * 60 + datetime.now().minute) / 1440
+    day_r = day_rooms(now_h)
+    part_day = (datetime.now().hour * 60 + datetime.now().minute) / 1440
+    day_kwh = sum(day_r.values()) + (cal["base_day"] + cal["cold"] * cold_now) * part_day
     out = {"cal": cal, "price": price, "fixed": fixed,
            "today": {"kwh": day_kwh, "cost": None if price is None else day_kwh * price, "rooms": day_r}}
     out["month"] = span(today.replace(day=1))

@@ -426,7 +426,7 @@ def heat_page():
     kind = "z osobnymi współczynnikami pokoi" if cal["detailed"] else "ze wspólnym współczynnikiem (za mało faktur na podział pokoi)"
     blocks.append(note(f"Model dopasowany do {cal['count']} faktur, {kind}. Baza (ciepła woda, kuchnia): "
                        f"{num(cal['base_day'], 1)} kWh na dobę.{err}"
-                       + (f" Poprawka na mróz: +{num(cal['cold'], 3)} kWh na godzinę grzania za każdy stopień poniżej {heat.COLD_LIMIT:.0f}°C "
+                       + (f" Poprawka na mróz: +{num(cal['cold'], 2)} kWh na dobę za każdy stopień poniżej {heat.COLD_LIMIT:.0f}°C "
                           f"(temperatura z {heat.temp_sensor()}; dni bez jej historii uzupełnione średnią miesiąca)." if cal["with_cold"] else ""), "good" if cal["error"] is not None and cal["error"] < 0.1 else ""))
     blocks.append(table("Faktury i model", ["Okres", "Faktura kWh", "Model kWh", "Różnica", "Kwota"],
                         [[s["label"], num(s["invoice"]), num(s["model"]),
