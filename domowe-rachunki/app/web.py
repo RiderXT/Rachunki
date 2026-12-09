@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, quote, unquote
 
 import pandas as pd
 
-from app import accounts, budget, checklist, db, fuel, loans, meter, pages, piggy, stats, subscriptions
+from app import accounts, budget, checklist, db, fuel, heat, loans, meter, pages, piggy, stats, subscriptions
 from app.version import VERSION
 
 STATIC = Path(__file__).parent / "static"
@@ -18,7 +18,7 @@ GETS = {"start": lambda q: start_view(), "month": lambda q: month_view(q["m"]),
         "stats": lambda q: pages.stats_page(q.get("tab", ""), q.get("period", "")),
         "bills": lambda q: pages.bills_page(), "bill": lambda q: pages.bill_page(q["id"]),
         "add": lambda q: pages.add_page(), "loans": lambda q: pages.loans_page(), "piggy": lambda q: pages.piggy_page(), "fuel": lambda q: pages.fuel_page(), "budget": lambda q: pages.budget_page(), "breakdown": lambda q: pages.breakdown_page(q["id"]),
-        "loan": lambda q: pages.loan_page(q["id"], q.get("lump", ""), q.get("monthly", "")), "account": lambda q: pages.account_page(q["id"]), "meter": lambda q: pages.meter_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
+        "loan": lambda q: pages.loan_page(q["id"], q.get("lump", ""), q.get("monthly", "")), "account": lambda q: pages.account_page(q["id"]), "meter": lambda q: pages.meter_page(), "heat": lambda q: pages.heat_page(), "import": lambda q: pages.import_page(), "subs": lambda q: pages.subs_page(),
         "periodic": lambda q: pages.periodic_page(), "settings": lambda q: pages.settings_page()}
 
 
@@ -253,6 +253,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     threading.Thread(target=budget.loop, args=(lambda: context()[0],), daemon=True).start()
+    threading.Thread(target=heat.loop, args=(lambda: context()[0],), daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("WEB_PORT", "8600"))), Handler).serve_forever()
 
 

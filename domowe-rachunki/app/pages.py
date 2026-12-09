@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from app import accounts, budget, checklist, db, fuel, invoices, loans, meter, piggy, stats, subscriptions
+from app import accounts, budget, checklist, db, fuel, heat, invoices, loans, meter, piggy, stats, subscriptions
 
 MONTHS = "sty lut mar kwi maj cze lip sie wrz paź lis gru".split()
 COLORS = {"prad": "#2a78d6", "gaz": "#eb6834", "woda": "#1baf7a", "paliwo": "#d99413"}
@@ -400,6 +400,38 @@ def meter_page():
                                "sensora, albo dwa odczyty licznika zewnętrznego."))
     return {"blocks": blocks, "readings": meter.readings()[::-1], "sensor": meter.sensor(),
             "today": date.today().isoformat()}
+
+
+def heat_page():
+    bills, _ = load()
+    blocks = []
+    e = heat.estimate(bills)
+    if e.get("error"):
+        return {"blocks": [note(e["error"])]}
+    cal, month, today = e["cal"], e["month"], e["today"]
+    items = [("Gaz dziś", money(today["cost"]), num(today["kwh"], 0, "kWh")),
+             ("Ten miesiąc", money(month["cost"]), num(month["kwh"], 0, "kWh") + " dotąd"),
+             ("Prognoza miesiąca", money(month["forecast_cost"]), num(month["forecast_kwh"], 0, "kWh"))]
+    if e.get("since"):
+        items.append(("Od ostatniej faktury", money(e["since"]["cost"]), num(e["since"]["kwh"], 0, "kWh") + f" od {e['since']['date']}"))
+    blocks.append(tiles(*items))
+    rows = sorted(((heat.ROOMS[r], month["rooms"][r], month["room_cost"][r], cal["rooms"][r]) for r in heat.ROOMS),
+                  key=lambda x: -x[1])
+    blocks.append(table("Pokoje w tym miesiącu", ["Pokój", "kWh", "Koszt", "kWh na godzinę grzania"],
+                        [[n, num(k), money(c), num(w, 2)] for n, k, c, w in rows],
+                        "Koszt = kWh x cena zmienna z ostatniej faktury; opłaty stałe są osobno."))
+    price = "brak cen z faktur" if e["price"] is None else f"{num(e['price'], 4)} zł/kWh zmienne, {money(e['fixed'])} opłat stałych miesięcznie"
+    blocks.append(note(f"Ceny z ostatniej faktury: {price}."))
+    err = "" if cal["error"] is None else f" Średni błąd względem faktur: {cal['error'] * 100:.1f}%."
+    kind = "z osobnymi współczynnikami pokoi" if cal["detailed"] else "ze wspólnym współczynnikiem (za mało faktur na podział pokoi)"
+    blocks.append(note(f"Model dopasowany do {cal['count']} faktur, {kind}. Baza (ciepła woda, kuchnia): "
+                       f"{num(cal['base_day'], 1)} kWh na dobę.{err}", "good" if cal["error"] is not None and cal["error"] < 0.1 else ""))
+    blocks.append(table("Faktury i model", ["Okres", "Faktura kWh", "Model kWh", "Różnica", "Kwota"],
+                        [[s["label"], num(s["invoice"]), num(s["model"]),
+                          (f"{(s['model'] / s['invoice'] - 1) * 100:+.0f}%" if s["used"] else "brak danych HA"),
+                          money(s["amount"]) if s["amount"] is not None else ""]
+                         for s in reversed(cal["samples"])]))
+    return {"blocks": blocks}
 
 
 def reading_add(body):

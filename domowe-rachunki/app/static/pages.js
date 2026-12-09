@@ -1,6 +1,6 @@
 // Ekrany Faktury, Statystyki i Więcej.
 const MEDIA={prad:'Prąd',gaz:'Gaz',woda:'Woda'},NAMES={...MEDIA,paliwo:'Paliwo'};
-const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',loans:'Kredyty',piggy:'Skarbonka',fuel:'Paliwo',budget:'Limity',loan:'Nadpłaty',meter:'Licznik prądu',settings:'Ustawienia'};
+const TITLES={bills:'Faktury',bill:'Faktura',add:'Dodaj',stats:'Statystyki',more:'Więcej',subs:'Subskrypcje',periodic:'Koszty roczne',import:'Import i przeliczanie',account:'Konto',loans:'Kredyty',piggy:'Skarbonka',fuel:'Paliwo',budget:'Limity',loan:'Nadpłaty',meter:'Licznik prądu',heat:'Gaz z ogrzewania',settings:'Ustawienia'};
 let page={name:'bills'}, data=null, msg=null, charts=[];
 const ui={filter:'',year:'',limit:40,tab:'',period:'',addTab:'pdf',hint:'prad',result:null,busy:false,edit:null,lump:'',monthly:''};
 
@@ -129,7 +129,7 @@ function statsView(){
 
 // ---------- więcej ----------
 function moreView(){
-  return `<div class="card">${menu('subs','sub','Subskrypcje','Spotify, telefon, internet')}${menu('periodic','per','Koszty roczne','OC, przeglądy, ubezpieczenia')}${menu('loans','loan','Kredyty','raty i kwota do spłaty')}${menu('import','man','Import i przeliczanie','historia paliwa, CSV, odczyt PDF')}${menu('meter','prad','Licznik prądu','sensor z HA, odczyty, kalibracja')}${menu('settings','home','Ustawienia','zaległości, skarbonka')}</div>
+  return `<div class="card">${menu('subs','sub','Subskrypcje','Spotify, telefon, internet')}${menu('periodic','per','Koszty roczne','OC, przeglądy, ubezpieczenia')}${menu('loans','loan','Kredyty','raty i kwota do spłaty')}${menu('import','man','Import i przeliczanie','historia paliwa, CSV, odczyt PDF')}${menu('meter','prad','Licznik prądu','sensor z HA, odczyty, kalibracja')}${menu('heat','gaz','Gaz z ogrzewania','koszt gazu wg czasu grzania pokoi')}${menu('settings','home','Ustawienia','zaległości, skarbonka')}</div>
   <small>Wersja ${esc(data.version)}</small>`;
 }
 function subForm(category,item){
@@ -208,6 +208,9 @@ function budgetView(){
   h+=form('budget-save','Deklaruję co miesiąc (zł)',amount('Prąd','prad')+amount('Gaz','gaz')+amount('Woda','woda')+amount('Paliwo','paliwo')+field('Ostrzegaj o wzroście rok do roku od (%)','yoy',data.yoy,'num')+select('Telefon do powiadomień','notify',phones,data.notify));
   return h+form('budget-test','','','Wyślij powiadomienie testowe');
 }
+function heatView(){
+  return back('more','Więcej')+data.blocks.map(block).join('');
+}
 function meterView(){
   let h=back('more','Więcej')+data.blocks.map(block).join('');
   h+=form('reading-add','Odczyt licznika zewnętrznego',field('Data odczytu','date',data.today,'date','required')+field('Stan licznika (kWh)','kwh','','num','required')+'<p class="muted" style="margin-bottom:10px">Z faktury albo spisany z licznika. Potrzebne są co najmniej dwa, najlepiej w odstępie kilku tygodni.</p>','Dodaj odczyt');
@@ -256,7 +259,7 @@ function renderPage(){
   if(!data){main.textContent='Wczytuję…';return}
   const p=page.name;
   const html=p==='bills'?billsView():p==='bill'?billView():p==='add'?addView():p==='stats'?statsView():p==='more'?moreView():
-    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='piggy'?piggyView():p==='budget'?budgetView():p==='fuel'?fuelView():p==='breakdown'?breakdownView():p==='loan'?loanView():p==='meter'?meterView():settingsView();
+    p==='subs'?subsView('sub'):p==='periodic'?subsView('periodic'):p==='import'?importView():p==='account'?accountView():p==='loans'?loansView():p==='piggy'?piggyView():p==='budget'?budgetView():p==='fuel'?fuelView():p==='breakdown'?breakdownView():p==='loan'?loanView():p==='meter'?meterView():p==='heat'?heatView():settingsView();
   main.innerHTML=`<div id="msg" class="${msg?.bad?'err':'ok'}">${esc(msg?.text||'')}</div>`+html;
 }
 
