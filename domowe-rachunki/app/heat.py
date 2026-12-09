@@ -30,8 +30,8 @@ def _call(path, body=None):
         return json.load(response)
 
 
-def fetch_minutes(entities):
-    """Minuty grzania na dobę dla każdej encji (maksimum z doby, ze statystyk długoterminowych HA)."""
+def fetch_minutes(entities, kind="max"):
+    """Wartość doby (maksimum albo średnia) dla każdej encji ze statystyk długoterminowych HA."""
     import websocket
     token = os.environ["SUPERVISOR_TOKEN"]
     ws = websocket.create_connection(os.environ.get("HA_WS_URL", "ws://supervisor/core/websocket"), timeout=20)
@@ -42,7 +42,7 @@ def fetch_minutes(entities):
             raise ValueError("Home Assistant odrzucił połączenie.")
         ws.send(json.dumps({"id": 1, "type": "recorder/statistics_during_period", "period": "day",
                             "start_time": "2020-01-01T00:00:00+00:00", "statistic_ids": list(entities),
-                            "types": ["max"]}))
+                            "types": [kind]}))
         reply = json.loads(ws.recv())
     finally:
         ws.close()
@@ -54,8 +54,8 @@ def fetch_minutes(entities):
         for row in reply["result"].get(entity, []):
             start = row["start"]
             moment = datetime.fromtimestamp(start / 1000) if isinstance(start, (int, float)) else datetime.fromisoformat(start)
-            if row.get("max") is not None:       # +12 h chroni przed przesunięciem daty, gdy kontener działa w UTC
-                values[(moment + timedelta(hours=12)).date()] = float(row["max"])
+            if row.get(kind) is not None:       # +12 h chroni przed przesunięciem daty, gdy kontener działa w UTC
+                values[(moment + timedelta(hours=12)).date()] = float(row[kind])
         frame[entity] = pd.Series(values, dtype=float)
     return pd.DataFrame(frame).sort_index()
 
@@ -78,6 +78,42 @@ def hours():
     return data, error
 
 
+DEFAULT_TEMP = "sensor.parcel_locker_sam01bapp_temperatura"   # temperatura na zewnątrz z paczkomatu (historia od 09.2025)
+COLD_LIMIT = 15.0                                              # powyżej tej średniej dobowej dom praktycznie nie ma "mrozu" do kompensacji
+
+
+def temp_sensor():
+    return db.get_setting("heat_temp_sensor", DEFAULT_TEMP)
+
+
+def temps():
+    """Średnia temperatura zewnętrzna na dobę (seria; puste, gdy HA nie ma statystyk). Wynik trzymany 10 minut."""
+    hit = _cache.get("temps")
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    series = pd.Series(dtype=float)
+    try:
+        entity = temp_sensor()
+        series = fetch_minutes([entity], "mean")[entity].dropna()
+    except Exception as e:  # noqa: BLE001
+        print(f"temperatura zewnętrzna: {e!r}", flush=True)
+    _cache["temps"] = (time.time(), series)
+    return series
+
+
+def fill_temps(series, days):
+    """Temperatura na każdą dobę; braki (np. przed początkiem historii) uzupełnia średnia z tego samego miesiąca."""
+    if series.empty:
+        return None
+    monthly = series.groupby([d.month for d in series.index]).mean()
+    return pd.Series({d: float(series[d]) if d in series.index else float(monthly.get(d.month, series.mean())) for d in days})
+
+
+def cold(series):
+    """Ile stopni poniżej progu w danej dobie (0 w ciepłe dni)."""
+    return (COLD_LIMIT - series).clip(lower=0)
+
+
 def today_hours():
     """Godziny grzania od północy (aktualne stany sensorów); brakujące pokoje liczone jako 0."""
     out = {}
@@ -96,25 +132,26 @@ def gas_samples(bills):
     return g[g["period_end"] >= g["period_start"]].sort_values("period_start")
 
 
-def _design(rows, data):
-    """Macierz: [doby, godziny pokoju 1..n] dla każdego okresu i lista okresów bez pokrycia danymi."""
+def _design(rows, data, cold_days):
+    """Macierz: [doby, godziny pokoi..., godziny x stopnie poniżej progu] dla każdego okresu; ok = czy sensory mają dane."""
     X, ok = [], []
     for r in rows.itertuples():
         a, b = r.period_start.date(), r.period_end.date()
         days = (b - a).days + 1
         part = data.loc[(data.index >= a) & (data.index <= b)]
-        covered = len(part) >= 0.8 * days or part.sum().sum() > 0
-        # brak danych sensorów w całym okresie to nie zero godzin, tylko brak wiedzy
-        ok.append(bool(covered and len(part) >= 0.5 * days))
-        X.append([days] + [float(part[r2].sum()) if r2 in part else 0.0 for r2 in ROOMS])
+        ok.append(bool(len(part) >= 0.5 * days))      # brak danych sensorów w okresie to brak wiedzy, nie zero godzin
+        extra = 0.0
+        if cold_days is not None and len(part):
+            extra = float((part.sum(axis=1) * cold_days.reindex(part.index).fillna(0.0)).sum())
+        X.append([days] + [float(part[r2].sum()) if r2 in part else 0.0 for r2 in ROOMS] + [extra])
     return np.array(X, dtype=float), ok
 
 
-def _nnls(X, y):
-    """Najmniejsze kwadraty z nieujemnymi współczynnikami (odrzucamy kolumny, którym wychodzi minus)."""
+def _nnls(X, y, w):
+    """Ważone najmniejsze kwadraty z nieujemnymi współczynnikami (kolumny z minusem odpadają)."""
     active = list(range(X.shape[1]))
     while active:
-        coef, *_ = np.linalg.lstsq(X[:, active], y, rcond=None)
+        coef, *_ = np.linalg.lstsq(X[:, active] * w[:, None], y * w, rcond=None)
         if (coef >= 0).all():
             full = np.zeros(X.shape[1])
             full[active] = coef
@@ -124,32 +161,58 @@ def _nnls(X, y):
 
 
 def calibrate(bills, data):
-    """Dopasowanie modelu do faktur. Zwraca słownik z bazą, współczynnikami pokoi i porównaniem okresów."""
+    """Dopasowanie modelu do faktur (błąd liczony względnie, więc lato liczy się tak samo jak zima).
+    Zużycie doby = baza + suma po pokojach: godziny x (współczynnik pokoju + c x stopnie poniżej progu)."""
     rows = gas_samples(bills)
     if rows.empty or data.empty:
         return None
-    X, ok = _design(rows, data)
+    series = temps()
+    cold_days = None
+    if len(series) >= 60:
+        cold_days = cold(fill_temps(series, list(data.index)))
+    X, ok = _design(rows, data, cold_days)
     y = rows["consumption"].to_numpy(dtype=float)
     use = np.array(ok)
     if use.sum() < 3:
         return None
+    w = 1.0 / np.maximum(y, 100.0)
+    n = len(ROOMS)
     detailed = use.sum() >= MIN_SAMPLES_ROOMS
+    with_cold = cold_days is not None and use.sum() >= MIN_SAMPLES_ROOMS
+    cols = list(range(n + 2)) if with_cold else list(range(n + 1))
+    Xu, yu, wu = X[use][:, cols], y[use], w[use]
+    # wspólny współczynnik dla wszystkich pokoi (zawsze wyznaczalny, nawet przy kilku fakturach)
+    flat = np.column_stack([Xu[:, 0], Xu[:, 1:n + 1].sum(axis=1)] + ([Xu[:, n + 1]] if with_cold else []))
+    small = _nnls(flat, yu, wu)
+    coef = np.array([small[0]] + [small[1]] * n + ([small[2]] if with_cold else []))
     if detailed:
-        coef = _nnls(X[use], y[use])
-    else:
-        # za mało okresów na osobne współczynniki: jeden wspólny dla wszystkich pokoi
-        flat = np.column_stack([X[use][:, 0], X[use][:, 1:].sum(axis=1)])
-        small = _nnls(flat, y[use])
-        coef = np.array([small[0]] + [small[1]] * len(ROOMS))
-    predicted = X @ coef
+        # osobne współczynniki pokoi, ale ściągane do wspólnego: pokoje grzeją się razem i dane same by je rozjechały
+        scale = 0.5 * np.sqrt(np.mean((Xu[:, 1:n + 1] * wu[:, None]) ** 2, axis=0))
+        pen = np.zeros((n, Xu.shape[1]))
+        for i in range(n):
+            pen[i, 1 + i] = scale[i]
+        A = np.vstack([Xu * wu[:, None], pen])
+        b = np.concatenate([yu * wu, scale * small[1]])
+        active = list(range(Xu.shape[1]))
+        while active:
+            sol, *_ = np.linalg.lstsq(A[:, active], b, rcond=None)
+            if (sol >= 0).all():
+                coef = np.zeros(Xu.shape[1])
+                coef[active] = sol
+                break
+            active.pop(int(np.argmin(sol)))
+    full = np.zeros(n + 2)
+    full[cols] = coef
+    predicted = X @ full
     samples = []
     for r, p, good in zip(rows.itertuples(), predicted, ok):
         samples.append({"label": f"{r.period_start:%d.%m.%y}–{r.period_end:%d.%m.%y}", "invoice": float(r.consumption),
-                        "model": float(p), "used": bool(good), "amount": None if pd.isna(r.amount_gross) else float(r.amount_gross),
-                        "period_end": r.period_end})
+                        "model": float(p), "used": bool(good),
+                        "amount": None if pd.isna(r.amount_gross) else float(r.amount_gross), "period_end": r.period_end})
     used = [s for s in samples if s["used"]]
     error = (sum(abs(s["model"] - s["invoice"]) for s in used) / sum(s["invoice"] for s in used)) if used else None
-    return {"base_day": float(coef[0]), "rooms": {r: float(c) for r, c in zip(ROOMS, coef[1:])},
+    return {"base_day": float(full[0]), "rooms": {r: float(c) for r, c in zip(ROOMS, full[1:n + 1])},
+            "cold": float(full[n + 1]), "with_cold": bool(with_cold), "temp_days": 0 if cold_days is None else len(series),
             "samples": samples, "error": error, "detailed": bool(detailed), "count": int(use.sum())}
 
 
@@ -160,6 +223,14 @@ def prices(bills):
     if fc and (fc["per_kwh"] or fc["fixed_month"]):
         return fc["per_kwh"], fc["fixed_month"]
     return None, 0.0
+
+
+def current_cold():
+    """Stopnie poniżej progu teraz (z aktualnego odczytu temperatury); 0, gdy nie ma odczytu."""
+    try:
+        return max(0.0, COLD_LIMIT - float(_call(f"states/{temp_sensor()}")["state"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0.0
 
 
 def estimate(bills, today=None):
@@ -173,37 +244,42 @@ def estimate(bills, today=None):
     today = today or date.today()
     price, fixed = prices(bills)
     now_h = today_hours()
+    series = temps()
+    cold_days = cold(fill_temps(series, list(data.index))) if cal["with_cold"] and not series.empty else None
+    cold_now = current_cold() if cal["with_cold"] else 0.0
 
-    def room_kwh(frame):
-        return {r: cal["rooms"][r] * float(frame[r].sum()) if r in frame else 0.0 for r in ROOMS}
+    def day_rooms(row, cold_day):
+        return {r: float(row.get(r, 0.0)) * (cal["rooms"][r] + cal["cold"] * cold_day) for r in ROOMS}
 
     def cost(kwh, days):
         return None if price is None else kwh * price + fixed * days / stats.DAYS_PER_MONTH
 
-    def span(first, days_until):
+    def span(first):
         part = data.loc[(data.index >= first) & (data.index < today)]
-        rooms = room_kwh(part)
-        for r in ROOMS:
-            rooms[r] += cal["rooms"][r] * now_h[r]
+        rooms = {r: 0.0 for r in ROOMS}
+        for d, row in part.iterrows():
+            for r, v in day_rooms(row, 0.0 if cold_days is None else float(cold_days.get(d, 0.0))).items():
+                rooms[r] += v
+        for r, v in day_rooms(now_h, cold_now).items():
+            rooms[r] += v
         days = (today - first).days + 1
-        base = cal["base_day"] * days
-        total = sum(rooms.values()) + base
+        total = sum(rooms.values()) + cal["base_day"] * days
         return {"kwh": total, "cost": cost(total, days), "days": days, "rooms": rooms,
                 "room_cost": {r: None if price is None else v * price for r, v in rooms.items()}}
 
-    day_rooms = {r: cal["rooms"][r] * now_h[r] for r in ROOMS}
-    day_kwh = sum(day_rooms.values()) + cal["base_day"] * (datetime.now().hour * 60 + datetime.now().minute) / 1440
+    day_r = day_rooms(now_h, cold_now)
+    day_kwh = sum(day_r.values()) + cal["base_day"] * (datetime.now().hour * 60 + datetime.now().minute) / 1440
     out = {"cal": cal, "price": price, "fixed": fixed,
-           "today": {"kwh": day_kwh, "cost": None if price is None else day_kwh * price, "rooms": day_rooms}}
-    out["month"] = span(today.replace(day=1), 0)
+           "today": {"kwh": day_kwh, "cost": None if price is None else day_kwh * price, "rooms": day_r}}
+    out["month"] = span(today.replace(day=1))
     last_end = max((s["period_end"] for s in cal["samples"]), default=None)
     if last_end is not None and last_end.date() < today:
-        out["since"] = {**span(last_end.date() + timedelta(days=1), 0), "date": (last_end.date() + timedelta(days=1)).isoformat()}
-    past = data.loc[(data.index >= today - timedelta(days=30)) & (data.index < today)]
-    rate = (sum(room_kwh(past).values()) + cal["base_day"] * len(past)) / max(1, len(past))
+        first = last_end.date() + timedelta(days=1)
+        out["since"] = {**span(first), "date": first.isoformat()}
+    recent = span(today - timedelta(days=30))
+    rate = recent["kwh"] / max(1, recent["days"])
     month_days = pd.Period(today, "M").days_in_month
-    rest = month_days - today.day
-    total = out["month"]["kwh"] + rate * rest
+    total = out["month"]["kwh"] + rate * (month_days - today.day)
     out["month"]["forecast_kwh"] = total
     out["month"]["forecast_cost"] = cost(total, month_days)
     return out
