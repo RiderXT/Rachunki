@@ -20,6 +20,10 @@ def overview():
         rules = [{"id": r["id"], "name": r["name"], "type": r["type"], "enabled": r["enabled"], "severity": r["severity"],
                   "n": E.status.get(r["id"], {}).get("n", 0), "error": E.status.get(r["id"], {}).get("error", "")} for r in E.cfg["rules"]]
         learned = {k.split(":", 1)[1].rsplit(":", 1)[0]: v for k, v in E.st["baseline"].items() if v.get("p95") or v.get("median") is not None}
+        alerts = [dict(a) for a in alerts]
+    for a in alerts:
+        a["links"] = E.links(a.get("entities", [])[:8])
+    with E.lock:
         return {"alerts": alerts, "log": E.st["log"][:60], "rules": rules, "last_run": E.st.get("last_run"), "ha_ok": E.st.get("ha_ok", False),
                 "targets": E.cfg["settings"]["targets"], "learned": learned, "tz": str(E.tz)}
 

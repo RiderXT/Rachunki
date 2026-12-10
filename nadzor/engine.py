@@ -56,6 +56,7 @@ class Engine:
         for k, v in (("alerts", {}), ("log", []), ("pending", {}), ("events", {}), ("baseline", {}), ("actions", {}), ("missing", {})):
             self.st.setdefault(k, v)
         self.devnames, self.devtime = {}, 0
+        self.linkc = {}
         self.status = {}
         self.tz = ZoneInfo("UTC")
         self.services = ([], 0)
@@ -107,6 +108,20 @@ class Engine:
             for e in part:
                 self.devnames[e] = (got.get(e, "").strip(), time.time())
         return {e: self.devnames.get(e, ("", 0))[0] for e in entities}
+
+    def links(self, entities):
+        """Dla każdej encji: nazwa, id urządzenia (do odnośnika w HA)."""
+        todo = [e for e in entities if e not in self.linkc or time.time() - self.linkc[e][1] > 3600]
+        for i in range(0, len(todo), 40):
+            part = todo[i:i + 40]
+            text = ha.template("".join("{% set d = device_id('" + e + "') %}" + e + "|{{ state_attr('" + e + "','friendly_name') or '' }}|{{ d or '' }}|{{ ((device_attr(d,'name_by_user') or device_attr(d,'name')) if d else '') }}\n" for e in part))
+            if text is None:
+                continue
+            for line in text.splitlines():
+                p = line.split("|")
+                if len(p) >= 4:
+                    self.linkc[p[0]] = ({"entity": p[0], "name": p[1].strip(), "device_id": p[2].strip(), "device": "|".join(p[3:]).strip()}, time.time())
+        return [self.linkc.get(e, ({"entity": e, "name": "", "device_id": "", "device": ""}, 0))[0] for e in entities]
 
     def series(self, entity, days):
         out, end = [], now_utc()
