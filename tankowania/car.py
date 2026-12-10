@@ -1,4 +1,5 @@
 """Przebieg z auta: sensor z Home Assistant (np. z integracji Renault)."""
+import threading
 import time
 
 import reminders
@@ -45,3 +46,22 @@ def odometer(choice):
         return int(float(match[0]["state"])) or None
     except ValueError:                                   # unknown / unavailable
         return None
+
+
+def refresh(choice):
+    """Prosi HA o odświeżenie sensora przebiegu (np. po dodaniu tankowania); dwa razy, bo chmura auta bywa spóźniona."""
+    if choice == "off":
+        return
+    found = [s["id"] for s in sensors() if s["id"] == choice] if choice else [s["id"] for s in sensors() if s["odometer"]]
+    if len(found) != 1:
+        return
+
+    def run():
+        for wait in (0, 120):
+            time.sleep(wait)
+            try:
+                reminders._call("services/homeassistant/update_entity", {"entity_id": found[0]})
+                _cache["at"] = 0.0
+            except (OSError, ValueError) as e:
+                print(f"Nie odświeżono przebiegu: {e}")
+    threading.Thread(target=run, daemon=True).start()

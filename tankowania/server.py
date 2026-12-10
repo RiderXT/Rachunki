@@ -251,6 +251,8 @@ def save(body):
         else:
             c.execute("INSERT INTO entries (kind, date, odometer, liters, total, fuel, full, note, missed, vehicle_id) "
                       "VALUES (?,?,?,?,?,?,?,?,?,?)", [*row, vehicle])
+    if kind == "fuel" and not eid:
+        car.refresh(current()["car_entity"])
 
 
 def delete(body):
