@@ -40,6 +40,12 @@ TYPES = {
     "expected": {"label": "Oczekiwany stan", "desc": "Pilnuje, żeby wskazane encje miały określony stan (np. powiadomienia Frigate włączone, UPS nie na baterii).",
                  "fields": [lst("entities", "Encje lub wzorce (np. switch.*_notifications)"), {"k": "expected", "label": "Oczekiwany stan", "kind": "text"},
                             n("minutes", "Inny stan dłużej niż (min)", 0, 10080), IGNORE]},
+    "phases": {"label": "Zanik prądu na fazie", "desc": "Faza bez napięcia albo z poborem spadającym do zera, choć zwykle coś pobiera (np. po zadziałaniu różnicówki lub bezpiecznika).",
+               "fields": [{"k": "phases", "label": "Fazy", "kind": "objects", "sub": [
+                   {"k": "name", "label": "Nazwa", "kind": "text"}, {"k": "power", "label": "Moc czynna (W)", "kind": "entity"},
+                   {"k": "voltage", "label": "Napięcie (V)", "kind": "entity"}]},
+                   n("zero_w", "Zanik poboru = poniżej (W)", 0, 50), n("min_base_w", "Zwykły pobór powyżej (W)", 0, 500, "Fazy, na których zwykle nic nie pobiera, nie alarmują."),
+                   n("volt_min", "Brak napięcia = poniżej (V)", 0, 230), n("minutes", "Trwa dłużej niż (min)", 1, 120), IGNORE]},
     "metric": {"label": "Infrastruktura (CPU, RAM, temperatury...)", "desc": "Progi i wykrywanie nietypowych wartości względem ostatniego tygodnia.",
                "fields": [{"k": "metrics", "label": "Wskaźniki", "kind": "objects", "sub": [
                    {"k": "entity", "label": "Encja", "kind": "entity"}, {"k": "name", "label": "Nazwa", "kind": "text"},
@@ -82,6 +88,11 @@ DEFAULT = {
          "params": {"entities": ["automation.frigate_notifications_test_all", "automation.nowa_automatyzacja"], "expected": "on", "minutes": 10, "ignore": []}},
         {"id": "ups", "type": "expected", "name": "Zasilanie z sieci (UPS)", "enabled": True, "severity": "critical",
          "params": {"entities": ["binary_sensor.ups_na_baterii"], "expected": "off", "minutes": 1, "ignore": []}},
+        {"id": "phases", "type": "phases", "name": "Zanik prądu na fazie", "enabled": True, "severity": "critical",
+         "params": {"zero_w": 1.5, "min_base_w": 3, "volt_min": 180, "minutes": 3, "ignore": [], "phases": [
+             {"name": "Faza 1", "power": "sensor.zamel_mew_01_electricity_meter_power_active_phase_1", "voltage": "sensor.zamel_mew_01_electricity_meter_voltage_phase_1"},
+             {"name": "Faza 2", "power": "sensor.zamel_mew_01_electricity_meter_power_active_phase_2", "voltage": "sensor.zamel_mew_01_electricity_meter_voltage_phase_2"},
+             {"name": "Faza 3", "power": "sensor.zamel_mew_01_electricity_meter_power_active_phase_3", "voltage": "sensor.zamel_mew_01_electricity_meter_voltage_phase_3"}]}},
         {"id": "infra", "type": "metric", "name": "Infrastruktura", "enabled": True, "severity": "warn",
          "params": {"minutes": 20, "sigma": 6, "ignore": [], "metrics": [
              metric("sensor.node_proxmox_cpu_used", "Proxmox CPU", 90), metric("sensor.node_proxmox_memory_used_percentage", "Proxmox RAM", 95),

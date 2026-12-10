@@ -167,6 +167,8 @@ class Engine:
                 jobs = [(e, "on", None) for e in p["entities"] if "*" not in e]
             elif r["type"] == "cold_room":
                 jobs = [(x["entity"], "below", p["min_temp"]) for x in p["rooms"]]
+            elif r["type"] == "phases":
+                jobs = [(x["power"], "stats", None) for x in p["phases"]]
             elif r["type"] == "metric":
                 jobs = [(m["entity"], "stats", None) for m in p["metrics"] if m["anomaly"]]
             for e, kind, thr in jobs:
@@ -366,6 +368,27 @@ class Engine:
                 if m is not None and m >= p["minutes"]:
                     out.append({"key": f"expected:{e}", "title": f"{self.nm(c, e)}: stan '{s['state']}'",
                                 "text": f"Powinno być '{p['expected']}', a jest '{s['state']}' od {dur(m)}.", "entities": [e]})
+        return out
+
+    def rule_phases(self, r, p, c):
+        out = []
+        for ph in p["phases"]:
+            pw, vo = ph["power"], ph["voltage"]
+            if match(pw, p["ignore"]):
+                continue
+            sp, sv = c["states"].get(pw), c["states"].get(vo)
+            v, w = (num(sv["state"]) if sv else None), (num(sp["state"]) if sp else None)
+            why = None
+            if sv is not None and v is not None and v < p["volt_min"]:
+                why = f"napięcie {v:.0f} V"
+            elif w is not None and w < p["zero_w"]:
+                med = self.base(pw, "stats").get("median")
+                if med is not None and med > p["min_base_w"]:
+                    why = f"pobór {w:.1f} W (zwykle ok. {med:.0f} W)"
+            m = self.pending(f"phase:{pw}", why is not None, c)
+            if m is not None and m >= p["minutes"]:
+                out.append({"key": f"phase:{pw}", "title": f"{ph['name']}: zanik prądu",
+                            "text": f"{why}, od {dur(m)}. Sprawdź różnicówkę i bezpieczniki.", "entities": [pw, vo]})
         return out
 
     def rule_metric(self, r, p, c):

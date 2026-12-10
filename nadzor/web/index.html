@@ -67,6 +67,7 @@ function learnedLine(r){const L=OV.learned||{},o=[],p=r.params;
  const add=(e,n,sfx)=>{const b=L[e];if(b&&b.p95)o.push(`${esc(n)}: typowo do ${Math.round(b.p95)} min`);else if(b&&b.median!==undefined&&sfx)o.push(`${esc(n)}: zwykle ${(+b.median).toFixed(1)}`)};
  if(r.type==='light_long')(p.entities||[]).forEach(e=>add(e,e.replace('light.','')));
  if(r.type==='cold_room')(p.rooms||[]).forEach(x=>add(x.entity,x.name||x.entity));
+ if(r.type==='phases')(p.phases||[]).forEach(x=>{add(x.power,x.name||x.power,1);add(x.voltage,x.name||x.voltage,1)});
  if(r.type==='metric')(p.metrics||[]).forEach(x=>add(x.entity,x.name||x.entity,1));
  return o.length?`<div class="f"><small>Nauczone z historii: ${o.join(' · ')}</small></div>`:''}
 function field(f,path){const v=get(draft,path);const id=path;
