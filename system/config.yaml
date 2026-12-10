@@ -1,5 +1,5 @@
 name: System
-version: "1.2.2"
+version: "1.2.3"
 slug: system_domu
 description: Stan domowej infrastruktury - Starlink, Synology, Proxmox i UPS
 url: https://github.com/RiderXT/Rachunki
