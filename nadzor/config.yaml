@@ -1,0 +1,16 @@
+name: Nadzór
+version: "1.0.0"
+slug: nadzor_domu
+description: Wykrywa anomalie i awarie w domu (światła, termostaty, urządzenia, infrastruktura) i wysyła powiadomienia
+url: https://github.com/RiderXT/Rachunki
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_title: Nadzór
+panel_icon: mdi:shield-search
+map: []

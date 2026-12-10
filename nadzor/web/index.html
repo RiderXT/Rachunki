@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nadzór</title>
+<style>
+:root{--bg:#12161c;--card:#1c222b;--line:#2d3541;--text:#eef1f5;--muted:#98a4b3;--main:#4f7cff;--warn:#ffb020;--good:#2bb3a3;--bad:#ff5252}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Roboto,sans-serif;padding-bottom:90px}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px;margin-bottom:12px}
+header .in{max-width:640px;margin:0 auto}header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;margin-bottom:10px}
+.hero{border-left:4px solid var(--c,var(--good))}.hero .big{font-size:26px;font-weight:700;margin:3px 0}
+.al{border-left:4px solid var(--c)}.al b{display:block;font-size:16px;margin-bottom:2px}.al .meta{margin-top:6px}
+.sev-critical{--c:var(--bad)}.sev-warn{--c:var(--warn)}.sev-info{--c:var(--main)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{background:var(--bg);border:1px solid var(--line);border-radius:999px;color:var(--text);font:inherit;font-size:13px;padding:7px 14px;cursor:pointer}
+.btn.pri{background:var(--main);border-color:var(--main);color:#fff}.btn.bad{color:var(--bad)}
+h2{font-size:14px;color:var(--muted);font-weight:600;margin:16px 4px 8px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-size:15px}
+.knob{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.knob:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.on .knob{background:var(--main)}.on .knob:after{left:21px}
+details.card summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}details summary::-webkit-details-marker{display:none}
+summary .t{flex:1;min-width:0}summary .t b{display:block;font-size:16px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;margin:3px 4px 3px 0;max-width:100%;word-break:break-all}
+.chip button{background:none;border:0;color:var(--muted);font-size:15px;cursor:pointer;padding:0}
+.n{background:var(--warn);color:#000;border-radius:999px;font-size:12px;font-weight:700;padding:2px 8px}.n.z{background:var(--line);color:var(--muted)}.n.e{background:var(--bad);color:#fff}
+.f{margin-top:14px}.f>label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}.f .h{font-size:12px;color:var(--muted);margin-top:3px}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;font-size:15px;padding:9px 11px;width:100%;min-width:0}
+input[type=checkbox]{width:auto}
+.obj{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.obj .full{grid-column:1/-1}.obj label{font-size:11px;color:var(--muted);display:block;margin-bottom:3px}
+.obj .rm{grid-column:1/-1;justify-self:end}
+.save[hidden]{display:none}.save{position:fixed;left:0;right:0;bottom:66px;display:flex;justify-content:center;padding:8px}.save .btn{padding:12px 28px;font-size:15px;box-shadow:0 4px 20px #000a}
+.log{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}.log:first-child{border:0}.log i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--main)}
+.log .alert{background:var(--warn)}.log .resolved{background:var(--good)}.log .action{background:var(--bad)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0 max(6px,env(safe-area-inset-bottom))}
+nav button{background:none;border:0;color:var(--muted);font-size:11px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:60px}
+nav button.on{color:var(--main);font-weight:700}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.msg{padding:30px 0;text-align:center;color:var(--muted)}
+</style></head><body>
+<header><div class="in"><small>Home Assistant</small><b>Nadzór</b></div></header>
+<div class="wrap" id="main"><div class="msg">Ładowanie…</div></div>
+<div class="save" id="save" hidden><button class="btn pri" data-save="1">Zapisz zmiany</button></div>
+<nav id="nav"></nav>
+<script>
+const P={home:"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",rules:"M4 6h16M4 12h16M4 18h10",log:"M12 8v4l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",cfg:"M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3"};
+const ic=n=>`<svg viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+let view='home',OV=null,CF=null,draft=null,dirty=false,ents=[],notifySv=[],busy=0;
+const get=(o,p)=>p.split('.').reduce((a,k)=>a&&a[k],o);
+const set=(o,p,v)=>{const k=p.split('.'),l=k.pop();k.reduce((a,x)=>a[x],o)[l]=v};
+const ago=t=>{const m=Math.max(0,(Date.now()-new Date(t))/60000);return m<1?'przed chwilą':m<60?Math.round(m)+' min':m<2880?Math.floor(m/60)+' h '+Math.round(m%60)+' min':Math.floor(m/1440)+' dni'};
+const when=t=>new Date(t).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+async function api(p,body){const r=await fetch('api/'+p,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json()}
+const SEV={critical:'Krytyczne',warn:'Ostrzeżenie',info:'Informacja'};
+
+function home(){
+ const a=OV.alerts,act=a.filter(x=>!x.ack_until||x.ack_until<new Date().toISOString()),cnt=s=>act.filter(x=>x.sev===s).length;
+ let h=`<div class="card hero" style="--c:${!OV.ha_ok?'var(--bad)':act.length?'var(--warn)':'var(--good)'}"><small>${OV.ha_ok?'Stan domu':'Brak połączenia z Home Assistant'}</small><div class="big">${act.length?act.length+' '+(act.length===1?'problem':'problemów do sprawdzenia'):'Wszystko w porządku'}</div><small>${act.length?[cnt('critical')&&cnt('critical')+' krytycznych',cnt('warn')&&cnt('warn')+' ostrzeżeń',cnt('info')&&cnt('info')+' informacji'].filter(Boolean).join(' · '):'Żadna reguła niczego nie wykryła.'}<br>Ostatnie sprawdzenie: ${OV.last_run?ago(OV.last_run)+' temu':'jeszcze nie było'}</small><div class="row"><button class="btn" data-run="1">Sprawdź teraz</button></div></div>`;
+ if(!OV.targets.length)h+=`<div class="card al sev-warn"><b>Brak odbiorców powiadomień</b><small>Wybierz telefony w zakładce Ustawienia, inaczej alerty trafią tylko do powiadomień w panelu HA.</small></div>`;
+ a.forEach(x=>{const ack=x.ack_until&&x.ack_until>new Date().toISOString();h+=`<div class="card al sev-${x.sev}" style="${ack?'opacity:.6':''}"><b>${esc(x.title)}</b><span>${esc(x.text)}</span><div class="meta"><small>${SEV[x.sev]} · od ${ago(x.first)} · ${esc((OV.rules.find(r=>r.id===x.rule)||{}).name||x.rule)}${x.notified?'':' · powiadomienie w kolejce'}${ack?' · wyciszone do '+when(x.ack_until):''}</small></div><div class="row">${ack?`<button class="btn" data-unack="${esc(x.key)}">Przywróć</button>`:`<button class="btn" data-ack="${esc(x.key)}">Wycisz 24 h</button><button class="btn" data-ack7="${esc(x.key)}">7 dni</button>`}<button class="btn bad" data-ignore="${esc(x.key)}">Ignoruj na stałe</button></div></div>`});
+ h+=`<h2>Reguły</h2><div class="card">${OV.rules.map(r=>`<div class="sw" style="padding:7px 0"><span>${esc(r.name)}${r.error?` <small style="color:var(--bad)">błąd: ${esc(r.error)}</small>`:''}</span><span class="n ${!r.enabled||!r.n?'z':''}">${r.enabled?(r.n?r.n+' wykrytych':'ok'):'wyłączona'}</span></div>`).join('')}</div>`;
+ return h}
+function histo(){return `<div class="card">${OV.log.length?OV.log.map(l=>`<div class="log"><i class="${l.kind}"></i><div><b style="font-weight:600">${esc(l.title)}</b><br><small>${esc(l.text)}</small><br><small>${when(l.t)}</small></div></div>`).join(''):'<div class="msg">Jeszcze nic się nie wydarzyło.</div>'}</div>`}
+
+function learnedLine(r){const L=OV.learned||{},o=[],p=r.params;
+ const add=(e,n,sfx)=>{const b=L[e];if(b&&b.p95)o.push(`${esc(n)}: typowo do ${Math.round(b.p95)} min`);else if(b&&b.median!==undefined&&sfx)o.push(`${esc(n)}: zwykle ${(+b.median).toFixed(1)}`)};
+ if(r.type==='light_long')(p.entities||[]).forEach(e=>add(e,e.replace('light.','')));
+ if(r.type==='cold_room')(p.rooms||[]).forEach(x=>add(x.entity,x.name||x.entity));
+ if(r.type==='metric')(p.metrics||[]).forEach(x=>add(x.entity,x.name||x.entity,1));
+ return o.length?`<div class="f"><small>Nauczone z historii: ${o.join(' · ')}</small></div>`:''}
+function field(f,path){const v=get(draft,path);const id=path;
+ if(f.kind==='number')return `<div class="f"><label>${esc(f.label)}</label><input type="number" step="any" inputmode="decimal" data-p="${id}" data-t="num" data-opt="${f.opt?1:0}" value="${v??''}">${f.help?`<div class="h">${esc(f.help)}</div>`:''}</div>`;
+ if(f.kind==='bool')return `<div class="f"><div class="sw ${v?'on':''}" data-b="${id}"><span>${esc(f.label)}</span><span class="knob"></span></div></div>`;
+ if(f.kind==='text')return `<div class="f"><label>${esc(f.label)}</label><input data-p="${id}" data-t="text" value="${esc(v)}"></div>`;
+ if(f.kind==='list')return `<div class="f"><label>${esc(f.label)}</label>${(v||[]).map((x,i)=>`<span class="chip">${esc(x)}<button data-rm="${id}|${i}">×</button></span>`).join('')}<div style="display:flex;gap:6px;margin-top:6px"><input list="dl-${f.pick}" data-add="${id}" placeholder="dodaj…"><button class="btn" data-addb="${id}">+</button></div>${f.help?`<div class="h">${esc(f.help)}</div>`:''}</div>`;
+ if(f.kind==='objects')return `<div class="f"><label>${esc(f.label)}</label>${(v||[]).map((row,i)=>`<div class="obj">${f.sub.map(s=>`<div class="${s.kind==='entity'||s.k==='name'?'full':''}"><label>${esc(s.label)}</label>${s.kind==='bool'?`<div class="sw ${row[s.k]?'on':''}" data-b="${id}.${i}.${s.k}"><span></span><span class="knob"></span></div>`:`<input ${s.kind==='entity'?'list="dl-entity"':''} ${s.kind==='number'?'type="number" step="any" inputmode="decimal"':''} data-p="${id}.${i}.${s.k}" data-t="${s.kind==='number'?'num':'text'}" data-opt="${s.opt?1:0}" value="${esc(row[s.k]??'')}">`}</div>`).join('')}<button class="btn bad rm" data-rmrow="${id}|${i}">Usuń</button></div>`).join('')}<button class="btn" data-addrow="${id}">+ Dodaj</button></div>`;
+ return ''}
+function rules(){const T=CF.types;
+ let h=`<datalist id="dl-entity">${ents.map(e=>`<option value="${e}">`).join('')}</datalist><datalist id="dl-domain">${[...new Set(ents.map(e=>e.split('.')[0]))].map(e=>`<option value="${e}">`).join('')}</datalist>`;
+ draft.rules.forEach((r,i)=>{const t=T[r.type],st=OV.rules.find(x=>x.id===r.id)||{};
+  h+=`<details class="card" ${r._open?'open':''} data-d="${i}"><summary><div class="t"><b>${esc(r.name)}</b><small>${esc(t.label)} · ${SEV[r.severity]}</small></div>${r.enabled&&st.n?`<span class="n">${st.n}</span>`:''}<div class="sw ${r.enabled?'on':''}" data-b="rules.${i}.enabled"><span></span><span class="knob"></span></div></summary>
+  <div class="f"><small>${esc(t.desc)}</small></div>
+  <div class="f"><label>Nazwa</label><input data-p="rules.${i}.name" data-t="text" value="${esc(r.name)}"></div>
+  <div class="f"><label>Ważność powiadomienia</label><select data-p="rules.${i}.severity" data-t="text">${Object.entries(CF.severities).map(([k,v])=>`<option value="${k}" ${r.severity===k?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
+  ${t.fields.map(f=>field(f,`rules.${i}.params.${f.k}`)).join('')}${learnedLine(r)}
+  <div class="row"><button class="btn bad" data-delrule="${i}">Usuń regułę</button></div></details>`});
+ h+=`<h2>Nowa reguła</h2><div class="card"><select id="newtype">${Object.entries(T).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('')}</select><div class="row"><button class="btn pri" data-newrule="1">Dodaj regułę</button></div></div>`;return h}
+function settings(){const s=draft.settings;
+ return `<div class="card"><b>Powiadomienia na telefon</b>${notifySv.length?notifySv.map(n=>`<div class="sw ${s.targets.includes(n)?'on':''}" data-tg="${n}" style="padding:9px 0"><span>${esc(n.replace('notify.','').replace('mobile_app_','Telefon: '))}</span><span class="knob"></span></div>`).join(''):'<div class="msg">Nie znaleziono usług powiadomień.</div>'}<div class="f"><div class="sw ${s.persistent?'on':''}" data-b="settings.persistent"><span>Dodatkowo powiadomienie w panelu HA</span><span class="knob"></span></div></div><div class="row"><button class="btn" data-test="1">Wyślij test</button></div></div>
+ <div class="card"><b>Godziny ciszy</b><div class="f"><small>Ostrzeżenia z nocy dojdą rano, krytyczne zawsze od razu.</small></div><div class="f" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label>Od</label><input type="time" data-p="settings.quiet_from" data-t="text" value="${s.quiet_from}"></div><div><label>Do</label><input type="time" data-p="settings.quiet_to" data-t="text" value="${s.quiet_to}"></div></div></div>
+ <div class="card"><b>Podsumowanie dnia</b><div class="f"><small>Informacje (mało ważne) są zbierane w jedną wiadomość o tej godzinie.</small></div><div class="f"><input type="time" data-p="settings.digest_time" data-t="text" value="${s.digest_time}"></div></div>
+ <div class="card"><b>Przypomnienia</b><div class="f"><label>Ponów powiadomienie, gdy problem trwa (co ile godzin, 0 = nigdy)</label><input type="number" data-p="settings.renotify_hours" data-t="num" data-opt="0" value="${s.renotify_hours}"></div><div class="f"><div class="sw ${s.notify_resolved?'on':''}" data-b="settings.notify_resolved"><span>Powiadom, gdy problem minie</span><span class="knob"></span></div></div></div>`}
+function render(){let h='';if(view==='home')h=home();else if(view==='log')h=histo();else if(view==='rules')h=rules();else h=settings();
+ const y=scrollY;$('#main').innerHTML=h;scrollTo(0,y);$('#save').hidden=!dirty;
+ $('#nav').innerHTML=[['home','Przegląd','home'],['rules','Reguły','rules'],['log','Historia','log'],['cfg','Ustawienia','cfg']].map(([id,l,i])=>`<button class="${id===view?'on':''}" data-go="${id}">${ic(i)}${l}</button>`).join('')}
+async function loadOv(){try{OV=await api('overview');if(!busy&&(view==='home'||view==='log'))render();else if(!$('#main').children.length)render()}catch(e){}}
+async function loadCfg(){CF=await api('config');draft=JSON.parse(JSON.stringify(CF.config));dirty=false;const e=await api('entities');ents=e.entities;notifySv=e.notify;render()}
+const dirt=()=>{dirty=true;$('#save').hidden=false};
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset.p||!draft)return;let v=t.value;if(t.dataset.t==='num')v=v===''?(t.dataset.opt==='1'?null:0):parseFloat(v);set(draft,t.dataset.p,v);dirt()});
+document.addEventListener('change',e=>{const t=e.target;if(t.tagName==='SELECT'&&t.dataset.p){set(draft,t.dataset.p,t.value);dirt()}});
+function addItem(p,val){val=val.trim().toLowerCase();if(!val)return;const l=get(draft,p);if(!l.includes(val))l.push(val);dirt();render()}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.add){e.preventDefault();addItem(e.target.dataset.add,e.target.value)}});
+document.addEventListener('click',async e=>{const c=e.target.closest.bind(e.target);let x;if(c('summary .sw'))e.preventDefault();
+ if(x=c('[data-go]')){view=x.dataset.go;scrollTo(0,0);if(view==='home'||view==='log')await loadOv();render()}
+ else if(x=c('[data-run]')){await api('run',{});setTimeout(loadOv,1500)}
+ else if(x=c('[data-ack]')){await api('ack',{key:x.dataset.ack,hours:24});loadOv()}
+ else if(x=c('[data-ack7]')){await api('ack',{key:x.dataset.ack7,hours:168});loadOv()}
+ else if(x=c('[data-unack]')){await api('unack',{key:x.dataset.unack});loadOv()}
+ else if(x=c('[data-ignore]')){if(confirm('Ta encja zostanie dodana do listy ignorowanych w regule. Można to cofnąć w zakładce Reguły. Kontynuować?')){await api('ignore',{key:x.dataset.ignore});await loadOv();loadCfg()}}
+ else if(x=c('[data-b]')){const p=x.dataset.b;set(draft,p,!get(draft,p));dirt();x.classList.toggle('on')}
+ else if(x=c('[data-tg]')){const t=draft.settings.targets,n=x.dataset.tg;draft.settings.targets=t.includes(n)?t.filter(y=>y!==n):[...t,n];dirt();x.classList.toggle('on')}
+ else if(x=c('[data-rm]')){const [p,i]=x.dataset.rm.split('|');get(draft,p).splice(+i,1);dirt();render()}
+ else if(x=c('[data-addb]')){const inp=x.parentElement.querySelector('input');addItem(x.dataset.addb,inp.value)}
+ else if(x=c('[data-rmrow]')){const [p,i]=x.dataset.rmrow.split('|');get(draft,p).splice(+i,1);dirt();keepOpen();render()}
+ else if(x=c('[data-addrow]')){const p=x.dataset.addrow,m=p.match(/rules\.(\d+)\.params\.(\w+)/),r=draft.rules[+m[1]],f=CF.types[r.type].fields.find(q=>q.k===m[2]);const row={};f.sub.forEach(s=>row[s.k]=s.kind==='bool'?false:s.kind==='number'?(s.opt?null:0):'');get(draft,p).push(row);dirt();keepOpen();render()}
+ else if(x=c('[data-delrule]')){if(confirm('Usunąć tę regułę?')){draft.rules.splice(+x.dataset.delrule,1);dirt();render()}}
+ else if(x=c('[data-newrule]')){const t=$('#newtype').value,d=CF.defaults.find(r=>r.type===t),id=t+'_'+(Date.now()%100000);const r=d?JSON.parse(JSON.stringify(d)):{type:t,name:CF.types[t].label,enabled:true,severity:'warn',params:{}};r.id=id;r.enabled=false;r._open=true;if(!d)CF.types[t].fields.forEach(f=>r.params[f.k]=f.kind==='list'||f.kind==='objects'?[]:f.kind==='bool'?false:f.kind==='text'?'':f.min||0);draft.rules.push(r);dirt();render()}
+ else if(x=c('[data-test]')){const r=await api('test',{});alert(r.ok?'Wysłano - sprawdź telefon.':'Nie udało się wysłać. Zapisz najpierw wybór telefonów.')}
+ else if(x=c('[data-save]')){const body=JSON.parse(JSON.stringify(draft));body.rules.forEach(r=>delete r._open);busy=1;await api('config',body);busy=0;await loadCfg();await loadOv();alert('Zapisano.')}});
+function keepOpen(){document.querySelectorAll('details[data-d]').forEach(d=>{if(d.open)draft.rules[+d.dataset.d]._open=true})}
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.d!==undefined&&draft)draft.rules[+d.dataset.d]._open=d.open},true);
+loadOv().then(render);loadCfg();setInterval(loadOv,15000);
+</script></body></html>
