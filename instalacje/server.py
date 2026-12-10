@@ -58,15 +58,40 @@ def data():
     return {"devices": layout.public(), "states": states(), "now": datetime.now(timezone.utc).isoformat()}
 
 
-def history(entities, hours, points=60):
-    """Średnie z kilkudziesięciu odcinków czasu, żeby wykres był lekki także dla długiego okresu."""
+def history(entities, hours, daily=False, points=60):
+    """Średnie z odcinków czasu (wykres liniowy) albo maksimum z każdej doby (daily - dla liczników dziennych)."""
     entities = [e for e in entities if e in READ]
-    hours = max(1, min(hours, 168))
+    hours = max(1, min(hours, 336 if daily else 168))
+
+    def fetch(names, start):
+        return ha(f"history/period/{start.strftime('%Y-%m-%dT%H:%M:%S')}+00:00?filter_entity_id={','.join(names)}"
+                  "&minimal_response&no_attributes")
 
     def load():
-        start = datetime.now(timezone.utc) - timedelta(hours=hours)
-        raw = ha(f"history/period/{start.strftime('%Y-%m-%dT%H:%M:%S')}+00:00?filter_entity_id={','.join(entities)}"
-                 "&minimal_response&no_attributes")
+        now = datetime.now(timezone.utc)
+        if daily:
+            days = max(1, hours // 24)
+            first = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=days - 1)
+            out = {"_days": [(first + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days)]}
+            for ent in entities:
+                raw = fetch([ent], first)
+                if raw is None:
+                    return None
+                buckets = [None] * days
+                for rows in raw:
+                    for r in rows:
+                        try:
+                            value = float(r["state"])
+                            when = datetime.fromisoformat(r.get("last_changed") or r["last_updated"]).timestamp()
+                        except (ValueError, KeyError, TypeError):
+                            continue
+                        i = int((when - first.timestamp()) // 86400)
+                        if 0 <= i < days and (buckets[i] is None or value > buckets[i]):
+                            buckets[i] = round(value, 2)
+                out[ent] = buckets
+            return out
+        start = now - timedelta(hours=hours)
+        raw = fetch(entities, start)
         if raw is None:
             return None
         out, span = {}, hours * 3600 / points
@@ -74,7 +99,9 @@ def history(entities, hours, points=60):
             if not rows:
                 continue
             # minimalna odpowiedź podaje entity_id tylko w pierwszym wierszu
-            name = rows[0].get("entity_id")
+            name = rows[0].get("entity_id") or (entities[0] if len(entities) == 1 else None)
+            if name is None:
+                continue
             buckets = [[] for _ in range(points)]
             for r in rows:
                 try:
@@ -90,7 +117,7 @@ def history(entities, hours, points=60):
                 series.append(None if last is None else round(last, 2))
             out[name] = series
         return out
-    return cached(("h", tuple(entities), hours), 120, load) or {}
+    return cached(("h", tuple(entities), hours, daily), 120, load) or {}
 
 
 def service(domain, name, entity):
@@ -125,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
                 hours = int(q.get("h", ["24"])[0])
             except ValueError:
                 hours = 24
-            self.send(200, history(q.get("e", [""])[0].split(","), hours))
+            self.send(200, history(q.get("e", [""])[0].split(","), hours, q.get("d", ["0"])[0] == "1"))
         elif url.path.endswith("/"):
             self.send(200, WEB.read_bytes(), "text/html")
         else:

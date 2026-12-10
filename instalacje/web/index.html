@@ -10,16 +10,17 @@ header{background:var(--card);border-bottom:1px solid var(--line);padding:14px;m
 header .in{max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
 header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:13px}
 .pill{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block;flex:none}.dot.bad{background:var(--bad)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block;flex:none}.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;margin-bottom:10px}
 .hero{border-left:4px solid var(--c,var(--warn))}.hero .big{font-size:28px;font-weight:700;margin:3px 0}
 .hero.alert{border-left-color:var(--bad);color:var(--bad);font-weight:700}.hero.alert small{font-weight:400}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.grid .card{margin:0;min-width:0}
-.dev{cursor:pointer;background:var(--card);color:var(--text);text-align:left;font:inherit}
+.dev{display:flex;flex-direction:column;justify-content:flex-start;cursor:pointer;background:var(--card);color:var(--text);text-align:left;font:inherit}
 .head{display:flex;align-items:center;gap:9px;margin-bottom:10px;font-size:14px}
 .ico{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c)}
 .ico svg,nav svg,.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .grid>.dev:last-child:nth-child(odd){grid-column:span 2}.rows{margin-top:10px}.r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 0;border-top:1px solid var(--line,#2b3340)}.r:first-child{border-top:0}.r b{font-size:16px;white-space:nowrap}
+.br{padding:7px 0}.bt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bt b{font-size:15px}.trk{height:8px;border-radius:4px;background:var(--line);margin-top:5px;overflow:hidden}.trk i{display:block;height:100%;border-radius:4px}.card>.r:first-child{border-top:0}
 .val{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile{display:flex;align-items:center;gap:11px}.tile .val{font-size:18px}.tile .ico{width:40px;height:40px}
 h2{font-size:14px;color:var(--muted);font-weight:600;margin:16px 4px 8px}
@@ -37,7 +38,7 @@ nav button{background:none;border:0;color:var(--muted);font-size:11px;padding:6p
 nav button.on{color:var(--main);font-weight:700}nav svg{width:24px;height:24px}
 .msg{padding:30px 0;text-align:center;color:var(--muted)}
 </style></head><body>
-<header><div class="in"><div><small>Home Assistant</small><b>Instalacje</b></div><div class="pill" id="pill"><span class="dot"></span><span>Ładowanie…</span></div></div></header>
+<header><div class="in"><div><small>Home Assistant</small><b>Instalacje</b></div></div></header>
 <div class="wrap" id="main"><div class="msg">Ładowanie…</div></div>
 <nav id="nav"></nav>
 <script>
@@ -61,30 +62,57 @@ function fmt(e,tile){const s=D.states[e];if(!s)return'—';
  if(!isNaN(n)&&/^-?[\d.]+$/.test(s.state)){const v=Math.abs(n)>=100?Math.round(n):Math.round(n*10)/10;return esc(v.toLocaleString('pl-PL')+(s.unit?' '+s.unit:''))}
  return esc(s.state)}
 const healthy=d=>{const s=D.states[d.health.entity];return !!s&&!d.health.bad.includes(s.state)};
-const label=d=>healthy(d)?(d.health.ok||fmt(d.health.entity)):d.health.fail;
+const mins=d=>d.summary.filter(s=>s[4]!=null);
+const below=(s)=>{const v=D.states[s[0]];const n=v?parseFloat(v.state):NaN;return !isNaN(n)&&n<s[4]};
+const dotCls=d=>healthy(d)?(mins(d).some(below)?'warn':''):'bad';
+const label=d=>{if(!healthy(d))return d.health.fail;const m=mins(d);if(m.length)return `${m.length-m.filter(below).length} z ${m.length} pokoi w normie`;return d.health.ok||fmt(d.health.entity)};
+const sval=(s)=>{const v=fmt(s[0],{on:s[2],off:s[3]});if(s[4]==null)return `<b>${v}</b>`;return `<b style="color:var(${below(s)?'--warn':'--good'})">${v}</b>`};
 function tile(t){return `<div class="card tile" style="--c:${t.color}"><div class="ico">${ic(t.icon)}</div><div style="min-width:0"><small>${esc(t.label)}</small><div class="val">${fmt(t.entity,t)}</div></div></div>`}
 const onBattery=d=>d.alert&&D.states[d.alert.entity]&&D.states[d.alert.entity].state==='on';
 const alertCard=d=>onBattery(d)?`<div class="card hero alert">${esc(d.alert.text)}<br><small>Pozostało: ${fmt(d.alert.extra)}</small></div>`:'';
-function overview(){const ok=D.devices.filter(healthy).length,all=D.devices.length;
- const cards=D.devices.map(d=>{return `<button class="card dev" data-go="${d.id}" style="--c:${d.color}"><div class="head"><div class="ico">${ic(d.icon)}</div><span>${esc(d.title)}</span><span class="dot ${healthy(d)?'':'bad'}" style="margin-left:auto"></span></div><div class="rows">${d.summary.map(([e,l,on,off])=>`<div class="r"><small>${esc(l)}</small><b>${fmt(e,{on,off})}</b></div>`).join('')}</div></button>`}).join('');
- return `${D.devices.map(alertCard).join('')}<div class="card hero" style="--c:${ok===all?'var(--warn)':'var(--bad)'}"><small>Stan instalacji</small><div class="big">${ok} z ${all} działa</div><small>${D.devices.map(d=>esc(d.title)+' '+(healthy(d)?'✓':'✗')).join(' · ')}</small></div><div class="grid">${cards}</div>`}
+function overview(){
+ const cards=D.devices.map(d=>`<button class="card dev" data-go="${d.id}" style="--c:${d.color}"><div class="head"><div class="ico">${ic(d.icon)}</div><span>${esc(d.title)}</span><span class="dot ${dotCls(d)}" style="margin-left:auto"></span></div><div class="rows">${d.summary.map(s=>`<div class="r"><small>${esc(s[1])}</small>${sval(s)}</div>`).join('')}</div></button>`).join('');
+ return `${D.devices.map(alertCard).join('')}<div class="grid">${cards}</div>`}
+function barsSec(s){const it=s.items.map(([e,l,c])=>{const v=D.states[e],n=v?parseFloat(v.state):NaN;return {e,l,c,n:isNaN(n)?null:n}});
+ if(s.sort)it.sort((a,b)=>(b.n||0)-(a.n||0));const mx=Math.max(1e-9,...it.map(x=>x.n||0));
+ return `<h2>${esc(s.title)}</h2><div class="card">${it.map(x=>`<div class="br"><div class="bt"><small>${esc(x.l)}</small><b>${fmt(x.e)}</b></div><div class="trk"><i style="width:${x.n?Math.max(2,x.n/mx*100):0}%;background:${x.c}"></i></div></div>`).join('')}</div>`}
 function detail(d){
- let h=`${alertCard(d)}<div class="card hero" style="--c:${d.color}"><small>${esc(d.title)}</small><div class="big">${esc(label(d))}</div><small>${d.summary.slice(0,4).map(([e,l,on,off])=>esc(l)+' '+fmt(e,{on,off})).join(' · ')}</small></div>`;
- h+=`<div class="grid">${d.tiles.map(tile).join('')}</div>`;
- d.charts.forEach((c,i)=>{h+=`<div class="card chart" id="ch${i}"><small>${esc(c.title)} · ${c.hours} h</small><div class="msg" style="padding:14px 0">Ładowanie wykresu…</div></div>`});
- (d.sections||[]).forEach(s=>{h+=`<h2>${esc(s.title)}</h2><div class="grid">${s.tiles.map(tile).join('')}</div>`});
+ let h=`${alertCard(d)}<div class="card hero" style="--c:${d.color}"><small>${esc(d.title)}</small><div class="big">${esc(label(d))}</div><small>${d.summary.slice(0,5).map(s=>esc(s[1])+' '+fmt(s[0],{on:s[2],off:s[3]})).join(' · ')}</small></div>`;
+ if(d.tiles.length)h+=`<div class="grid">${d.tiles.map(tile).join('')}</div>`;
+ (d.sections||[]).forEach(s=>{
+  if(s.type==='rows')h+=`<h2>${esc(s.title)}</h2><div class="card">${s.rows.map(([e,l])=>`<div class="r"><small>${esc(l)}</small><b>${fmt(e)}</b></div>`).join('')}</div>`;
+  else if(s.type==='bars')h+=barsSec(s);
+  else h+=`<h2>${esc(s.title)}</h2><div class="grid">${s.tiles.map(tile).join('')}</div>`});
+ if(d.charts.length)h+='<h2>Wykresy</h2>';
+ d.charts.forEach((c,i)=>{h+=`<div class="card chart" id="ch${i}"><small>${esc(c.title)}</small><div class="msg" style="padding:14px 0">Ładowanie wykresu…</div></div>`});
  if(d.buttons.length)h+=`<div class="btns">${d.buttons.map((b,i)=>`<button class="btn ${d.buttons.length%2&&i===d.buttons.length-1?'one':''}" data-press="${b.entity}" data-confirm="${esc(b.confirm)}">${ic(b.icon)}${esc(b.label)}</button>`).join('')}</div>`;
  if(d.toggles)h+=`<h2>${esc(d.toggles_title||'Automatyka')}</h2><div class="card">${d.toggles.map(b=>`<div class="sw ${D.states[b.entity]&&D.states[b.entity].state==='on'?'on':''}" data-toggle="${b.entity}"><span>${esc(b.label)}</span><span class="knob"></span></div>`).join('')}</div>`;
  return h}
-function line(vals,color){const pts=vals.map((v,i)=>[i,v]).filter(p=>p[1]!==null);if(pts.length<2)return'';
- const lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1])),r=hi-lo||1;
- return `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" points="${pts.map(p=>(p[0]/(vals.length-1)*320).toFixed(1)+','+(70-(p[1]-lo)/r*60).toFixed(1)).join(' ')}"/>`}
+const nice=v=>Math.abs(v)>=100?String(Math.round(v)):String(Math.round(v*10)/10).replace('.',',');
+function chartSvg(c,h){const L=34,R=316,T=8,B=96,S=[...c.series];let body='',ticks='',xl='';
+ const all=[];S.forEach(s=>(h[s[0]]||[]).forEach(v=>{if(v!==null)all.push(v)}));if(!all.length)return '';
+ let lo=Math.min(...all),hi=Math.max(...all);
+ if(c.daily){lo=0;hi=(hi||1)*1.1}else{if(c.ref){lo=Math.min(lo,c.ref.value);hi=Math.max(hi,c.ref.value)}const p=(hi-lo)*0.1||1;lo-=p;hi+=p}
+ const y=v=>B-(v-lo)/(hi-lo)*(B-T);
+ [lo,(lo+hi)/2,hi].forEach(v=>{ticks+=`<line x1="${L}" x2="${R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#2d3541" stroke-width="1"/><text x="${L-4}" y="${(y(v)+3).toFixed(1)}" text-anchor="end" fill="#98a4b3" font-size="9">${nice(v)}</text>`});
+ if(c.daily){const days=h._days||[],n=days.length,gw=(R-L)/n,bw=Math.min(16,gw*0.8/S.length);
+  days.forEach((dt,gi)=>{const x0=L+gi*gw+(gw-bw*S.length)/2;
+   S.forEach((s,si)=>{const v=(h[s[0]]||[])[gi];if(v!=null&&v>0)body+=`<rect x="${(x0+si*bw).toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${(B-y(v)).toFixed(1)}" rx="2" fill="${s[2]}"/>`});
+   xl+=`<text x="${(L+gi*gw+gw/2).toFixed(1)}" y="${B+13}" text-anchor="middle" fill="#98a4b3" font-size="9">${n>8?(gi%2===n%2?'':new Date(dt+'T12:00:00').getDate()):new Date(dt+'T12:00:00').toLocaleDateString('pl-PL',{weekday:'short'})}</text>`})}
+ else{S.forEach(s=>{const v=h[s[0]]||[],pts=v.map((q,i)=>[i,q]).filter(p=>p[1]!==null);if(pts.length<2)return;
+   body+=`<polyline fill="none" stroke="${s[2]}" stroke-width="2" stroke-linejoin="round" points="${pts.map(p=>(L+p[0]/(v.length-1)*(R-L)).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/>`});
+  if(c.ref)body+=`<line x1="${L}" x2="${R}" y1="${y(c.ref.value).toFixed(1)}" y2="${y(c.ref.value).toFixed(1)}" stroke="#ffb020" stroke-width="1" stroke-dasharray="4 3" opacity=".8"/><text x="${R}" y="${(y(c.ref.value)-3).toFixed(1)}" text-anchor="end" fill="#ffb020" font-size="9">${esc(c.ref.label)}</text>`;
+  const hh=c.hours>=48?'−'+Math.round(c.hours/24)+' d':'−'+c.hours+' h';
+  xl=`<text x="${L}" y="${B+13}" fill="#98a4b3" font-size="9">${hh}</text><text x="${R}" y="${B+13}" text-anchor="end" fill="#98a4b3" font-size="9">teraz</text>`}
+ return `<svg viewBox="0 0 320 112">${ticks}${body}${xl}</svg>`}
 async function drawCharts(d){for(const [i,c] of d.charts.entries()){const key=d.id+i;
- if(!charts[key]||Date.now()-charts[key].t>120000){try{charts[key]={t:Date.now(),d:await (await fetch('api/history?h='+c.hours+'&e='+c.series.map(s=>s[0]).join(','))).json()}}catch(e){continue}}
+ if(!charts[key]||Date.now()-charts[key].t>120000){try{charts[key]={t:Date.now(),d:await (await fetch('api/history?h='+c.hours+(c.daily?'&d=1':'')+'&e='+c.series.map(s=>s[0]).join(','))).json()}}catch(e){continue}}
  const el=document.getElementById('ch'+i);if(!el||view!==d.id)continue;const h=charts[key].d;
- el.innerHTML=`<small>${esc(c.title)} · ${c.hours} h</small><svg viewBox="0 0 320 80">${c.series.map(s=>line(h[s[0]]||[],s[2])).join('')}</svg><div class="leg">${c.series.map(s=>`<span style="--c:${s[2]}"><i>●</i> ${esc(s[1])} ${fmt(s[0])}</span>`).join('')}</div>`}}
+ const sub=c.daily?Math.round(c.hours/24)+' dni':(c.hours>=48?Math.round(c.hours/24)+' dni':c.hours+' h');
+ const svg=chartSvg(c,h);
+ el.innerHTML=`<small>${esc(c.title)} · ${sub}</small>${svg||'<div class="msg" style="padding:14px 0">Brak danych w tym okresie</div>'}<div class="leg">${c.series.map(s=>`<span style="--c:${s[2]}"><i>●</i> ${esc(s[1])} ${fmt(s[0])}</span>`).join('')}${c.ref?`<span style="--c:#ffb020"><i>- -</i> ${esc(c.ref.label)}</span>`:''}</div>`}}
 function render(){const n=D.devices.filter(healthy).length;
- $('#pill').innerHTML=`<span class="dot ${n===D.devices.length?'':'bad'}"></span><span>${n===D.devices.length?'Wszystko działa':(D.devices.length-n)+' z problemem'}</span>`;
+ 
  const d=D.devices.find(x=>x.id===view);$('#main').innerHTML=d?detail(d):overview();
  $('#nav').innerHTML=[['','Przegląd','grid'],...D.devices.map(x=>[x.id,x.title,x.icon])].map(([id,l,i])=>`<button class="${id===view?'on':''}" data-go="${id}">${ic(i)}${esc(l)}</button>`).join('');
  if(d)drawCharts(d)}

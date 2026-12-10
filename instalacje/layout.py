@@ -24,20 +24,29 @@ LIGHTS = [("sensor.swiatlo_taras_moc_power", "Taras"), ("sensor.swiatlo_klatka_m
 LCOL = [OR, "#ffc107", GN, BL, PU, "#3f51b5", PK]
 ROOMCOL = [BL, GN, PK, PU, OR]
 
+ROOMCHART = [(TEMP[k], n, ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)]
+COMFORT = {"value": 21, "label": "komfort 21 °C"}
+DEVICES_POWER = [(e, n) for e, n in LIGHTS] + [("sensor.jacuzzi_grzanie_power", "Jacuzzi grzanie"), ("sensor.jacuzzi_filtr_power", "Jacuzzi filtr"),
+                                               ("sensor.gniazdko_kasi_power", "Gniazdko Kasi"), ("sensor.gniazdko_wc_power", "Wentylator"),
+                                               ("sensor.gniazdko_lazienka_power", "Pralka")]
+PCOL = [OR, "#ffc107", GN, BL, PU, "#3f51b5", PK, RD, "#00bcd4", "#8bc34a", "#ff7043", "#9e9e9e"]
+
 DEVICES = [
     {"id": "ogrzewanie", "title": "Ogrzewanie", "icon": "flame", "color": OR,
-     "health": {"entity": "sensor.rachunki_gaz_miesiac_zl", "bad": BAD, "ok": None, "fail": "Brak danych"},
-     "summary": [("sensor.rachunki_gaz_miesiac_zl", "Gaz w miesiącu"), ("sensor.rachunki_gaz_dzisiaj_zl", "Dziś"),
-                 ("sensor.rachunki_gaz_prognoza_miesiaca_zl", "Prognoza"), ("sensor.temperatura_salon", "Salon")],
-     "tiles": [t("Dziś", "sensor.rachunki_gaz_dzisiaj_zl", "flame", OR), t("Dziś (kWh)", "sensor.rachunki_gaz_dzisiaj_kwh", "gauge", BL),
-               t("Miesiąc (kWh)", "sensor.rachunki_gaz_miesiac_kwh", "gauge", GN), t("Prognoza", "sensor.rachunki_gaz_prognoza_miesiaca_zl", "wave", PU),
-               t("Od faktury", "sensor.rachunki_gaz_od_faktury_zl", "info", PK), t("Cena", "sensor.rachunki_gaz_cena_kwh", "bolt", RD)],
+     "health": {"entity": "sensor.temperatura_salon", "bad": BAD, "ok": None, "fail": "Brak danych"},
+     # piąty element = próg: temperatura od 21 °C jest "ok"
+     "summary": [(TEMP[k], n, "", "", 21) for k, n, i in ROOMS],
+     "tiles": [],
      "sections": [
-         {"title": "Gaz według pokoi · miesiąc", "tiles": [t(n, f"sensor.rachunki_gaz_{k}_miesiac_zl", i, ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS[:4])]},
-         {"title": "Temperatury", "tiles": [t(n, TEMP[k], "temperature", ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)]},
-         {"title": "Ogrzewanie dziś", "tiles": [t(n, HEAT[k], "clock", ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)]}],
-     "charts": [{"title": "Gaz na dobę (kWh)", "hours": 168, "series": [("sensor.rachunki_gaz_dzisiaj_kwh", "kWh", OR)]},
-                {"title": "Temperatury", "hours": 48, "series": [(TEMP[k], n, ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)]}],
+         {"type": "rows", "title": "Gaz", "rows": [("sensor.rachunki_gaz_dzisiaj_kwh", "Dziś"), ("sensor.rachunki_gaz_dzisiaj_zl", "Dziś (koszt)"),
+                                                  ("sensor.rachunki_gaz_miesiac_kwh", "Ten miesiąc"), ("sensor.rachunki_gaz_miesiac_zl", "Ten miesiąc (koszt)"),
+                                                  ("sensor.rachunki_gaz_prognoza_miesiaca_zl", "Prognoza miesiąca"),
+                                                  ("sensor.rachunki_gaz_od_faktury_zl", "Od ostatniej faktury"), ("sensor.rachunki_gaz_cena_kwh", "Cena")]},
+         {"type": "rows", "title": "Koszt gazu według pokoi · miesiąc", "rows": [(f"sensor.rachunki_gaz_{k}_miesiac_zl", n) for k, n, i in ROOMS[:4]]},
+         {"type": "bars", "title": "Ogrzewanie dziś", "items": [(HEAT[k], n, ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)]}],
+     "charts": [{"title": "Temperatury w pokojach", "hours": 48, "ref": COMFORT, "series": ROOMCHART},
+                {"title": "Gaz na dobę (kWh)", "hours": 336, "daily": True, "series": [("sensor.rachunki_gaz_dzisiaj_kwh", "kWh", OR)]}] +
+               [{"title": n, "hours": 48, "ref": COMFORT, "series": [(TEMP[k], "Temperatura", ROOMCOL[j])]} for j, (k, n, i) in enumerate(ROOMS)],
      "buttons": []},
     {"id": "energia", "title": "Energia", "icon": "bolt", "color": BL,
      "health": {"entity": "sensor.f1_f2_f3_moc", "bad": BAD, "ok": None, "fail": "Brak danych"},
@@ -46,13 +55,10 @@ DEVICES = [
      "tiles": [t("Moc", "sensor.f1_f2_f3_moc", "bolt", BL), t("Dziś", "sensor.energia_dzienna", "gauge", OR),
                t("Miesiąc", "sensor.energia_miesieczna", "gauge", GN), t("Rok", "sensor.energia_roczna", "gauge", PU)],
      "sections": [
-         {"title": "Oświetlenie", "tiles": [t("Włączone", "sensor.lights_on", "bulb", OR)] + [t(n, e, "bulb", LCOL[j]) for j, (e, n) in enumerate(LIGHTS)]},
-         {"title": "Jacuzzi", "tiles": [t("Grzanie", "sensor.jacuzzi_grzanie_power", "flame", RD), t("Filtr", "sensor.jacuzzi_filtr_power", "droplet", BL)]},
-         {"title": "Gniazdka", "tiles": [t("Kasi", "sensor.gniazdko_kasi_power", "plug", PK), t("Wentylator", "sensor.gniazdko_wc_power", "plug", BL),
-                                         t("Pralka", "sensor.gniazdko_lazienka_power", "plug", GN)]}],
-     "charts": [{"title": "Moc całego domu", "hours": 48, "series": [("sensor.f1_f2_f3_moc", "Moc W", BL)]},
-                {"title": "Gniazdka", "hours": 48, "series": [("sensor.gniazdko_kasi_power", "Kasi", PK), ("sensor.gniazdko_wc_power", "Wentylator", BL),
-                                                              ("sensor.gniazdko_lazienka_power", "Pralka", GN)]}],
+         {"type": "bars", "title": "Pobór urządzeń teraz", "sort": True, "items": [(e, n, PCOL[j]) for j, (e, n) in enumerate(DEVICES_POWER)]},
+         {"type": "rows", "title": "Oświetlenie", "rows": [("sensor.lights_on", "Włączone światła")]}],
+     "charts": [{"title": "Moc całego domu", "hours": 48, "series": [("sensor.f1_f2_f3_moc", "Moc", BL)]},
+                {"title": "Pobór urządzeń", "hours": 48, "series": [(e, n, PCOL[j]) for j, (e, n) in enumerate(DEVICES_POWER)]}],
      "buttons": []},
     {"id": "nawodnienie", "title": "Nawodnienie", "icon": "droplet", "color": GN,
      "health": {"entity": "binary_sensor.sterownik_nawadniania_lacznosc", "bad": BAD + ["off"], "ok": "Sterownik online", "fail": "Sterownik offline"},
@@ -64,7 +70,10 @@ DEVICES = [
                                          t("Pozostało", f"sensor.{k}_remaining_watering_time", "clock", OR),
                                          t("Następny cykl", f"sensor.{k}_next_cycle", "refresh", BL),
                                          t("Czas dzienny", f"sensor.{k}_daily_active_watering_time", "gauge", PU)]} for k, n in ZONES],
-     "charts": [],
+     "charts": [{"title": "Sterownik · czas pracy na dobę (min)", "hours": 168, "daily": True,
+                 "series": [("sensor.sterownik_nawadniania_daily_active_watering_time", "Sterownik", GN)]},
+                {"title": "Strefy · czas pracy na dobę (min)", "hours": 168, "daily": True,
+                 "series": [(f"sensor.{k}_daily_active_watering_time", n, [BL, GN, OR, PU, PK][j]) for j, (k, n) in enumerate(ZONES)]}],
      "buttons": [],
      "toggles_title": "Tryby stref",
      "toggles": [x for k, n in ZONES for x in (
@@ -81,7 +90,8 @@ def entities():
         out.update(s[0] for s in d["summary"])
         out.update(x["entity"] for x in d["tiles"])
         for s in d.get("sections", []):
-            out.update(x["entity"] for x in s["tiles"])
+            out.update(x["entity"] for x in s.get("tiles", []))
+            out.update(x[0] for x in s.get("rows", []) + s.get("items", []))
         for c in d["charts"]:
             out.update(e for e, _, _ in c["series"])
         out.update(b["entity"] for b in d["buttons"])
