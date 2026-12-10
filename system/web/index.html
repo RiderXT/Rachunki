@@ -87,7 +87,7 @@ function render(){const n=D.devices.filter(healthy).length;
  const d=D.devices.find(x=>x.id===view);$('#main').innerHTML=d?detail(d):overview();
  $('#nav').innerHTML=[['','Przegląd','grid'],...D.devices.map(x=>[x.id,x.title,x.icon])].map(([id,l,i])=>`<button class="${id===view?'on':''}" data-go="${id}">${ic(i)}${esc(l)}</button>`).join('');
  if(d)drawCharts(d)}
-async function load(){try{D=await (await fetch('api/data')).json();render()}catch(e){if(!D)$('#main').innerHTML='<div class="msg">Nie udało się wczytać danych.</div>'}}
+async function load(){try{D=await (await fetch('api/data')).json();const o=['synology','proxmox','starlink','ups'];D.devices.sort((a,b)=>o.indexOf(a.id)-o.indexOf(b.id));render()}catch(e){if(!D)$('#main').innerHTML='<div class="msg">Nie udało się wczytać danych.</div>'}}
 async function post(path,entity){try{await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entity})})}catch(e){}setTimeout(load,1200)}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'),p=e.target.closest('[data-press]'),t=e.target.closest('[data-toggle]');
  if(g){view=g.dataset.go;location.hash='/'+view;scrollTo(0,0);D&&render()}
