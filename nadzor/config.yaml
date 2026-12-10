@@ -1,5 +1,5 @@
 name: Nadzór
-version: "1.2.1"
+version: "1.2.2"
 slug: nadzor_domu
 description: Wykrywa anomalie i awarie w domu (światła, termostaty, urządzenia, infrastruktura) i wysyła powiadomienia
 url: https://github.com/RiderXT/Rachunki

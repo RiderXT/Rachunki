@@ -95,6 +95,7 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'),p=e.
  else if(t)post('api/toggle',t.dataset.toggle)});
 load();setInterval(load,10000);
 </script>
+
 <!--DOCK-START-->
 <style id="dock-css">
 :root{--dock-h:50px}
@@ -115,6 +116,7 @@ body>nav .add{width:44px!important;height:44px!important;font-size:24px!importan
 </style>
 <div id="dback"></div><div id="dsheet"></div><div id="dock"></div>
 <script id="dock-js" data-app="system">(function(){
+try{if(window.top!==window&&window.top.location.pathname.indexOf('/dashboard-aplikacje')===0){var st=document.createElement('style');st.textContent='#dock,#dsheet,#dback{display:none!important}body{padding-bottom:16px!important}.save{bottom:16px!important}';document.head.appendChild(st);return}}catch(e){}
 var APP=document.currentScript.dataset.app||'';
 var I={home:'M3 11l9-8 9 8M5 10v10h14V10',wallet:'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12v3M16 13h2',server:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',cam:'M3 9l11-4 2 5-11 4zM9 14l-2 7M18 12l3 1',more:'M5 12h.01M12 12h.01M19 12h.01',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',gas:'M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3',bolt:'M13 2L4 14h7l-1 8 9-12h-7z',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',sliders:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',tool:'M14 6a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3z'};
 var slug=function(s){return '/app/f81347dd_'+s};
