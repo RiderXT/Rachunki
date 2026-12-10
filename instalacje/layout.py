@@ -25,7 +25,7 @@ LCOL = [OR, "#ffc107", GN, BL, PU, "#3f51b5", PK]
 ROOMCOL = [BL, GN, PK, PU, OR]
 
 ROOMCHART = [(TEMP[k], n, ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)]
-COMFORT = {"value": 21, "label": "komfort 21 °C"}
+COMFORT = {"value": 21.5, "label": "komfort 21,5 °C"}
 DEVICES_POWER = [(e, n) for e, n in LIGHTS] + [("sensor.jacuzzi_grzanie_power", "Jacuzzi grzanie"), ("sensor.jacuzzi_filtr_power", "Jacuzzi filtr"),
                                                ("sensor.gniazdko_kasi_power", "Gniazdko Kasi"), ("sensor.gniazdko_wc_power", "Wentylator"),
                                                ("sensor.gniazdko_lazienka_power", "Pralka")]
@@ -34,14 +34,16 @@ PCOL = [OR, "#ffc107", GN, BL, PU, "#3f51b5", PK, RD, "#00bcd4", "#8bc34a", "#ff
 DEVICES = [
     {"id": "ogrzewanie", "title": "Ogrzewanie", "icon": "flame", "color": OR,
      "health": {"entity": "sensor.temperatura_salon", "bad": BAD, "ok": None, "fail": "Brak danych"},
-     # piąty element = próg: temperatura od 21 °C jest "ok"
-     "summary": [(TEMP[k], n, "", "", 21) for k, n, i in ROOMS],
+     # piąty element = próg: temperatura od 21,5 °C jest "ok"
+     "summary": [(TEMP[k], n, "", "", 21.5) for k, n, i in ROOMS],
      "tiles": [],
      "sections": [
-         {"type": "rows", "title": "Gaz", "rows": [("sensor.rachunki_gaz_dzisiaj_kwh", "Dziś"), ("sensor.rachunki_gaz_dzisiaj_zl", "Dziś (koszt)"),
-                                                  ("sensor.rachunki_gaz_miesiac_kwh", "Ten miesiąc"), ("sensor.rachunki_gaz_miesiac_zl", "Ten miesiąc (koszt)"),
-                                                  ("sensor.rachunki_gaz_prognoza_miesiaca_zl", "Prognoza miesiąca"),
-                                                  ("sensor.rachunki_gaz_od_faktury_zl", "Od ostatniej faktury"), ("sensor.rachunki_gaz_cena_kwh", "Cena")]},
+         {"type": "mini", "title": "Gaz", "cells": [
+             ("Dziś", "sensor.rachunki_gaz_dzisiaj_kwh", "sensor.rachunki_gaz_dzisiaj_zl"),
+             ("Ten miesiąc", "sensor.rachunki_gaz_miesiac_kwh", "sensor.rachunki_gaz_miesiac_zl"),
+             ("Prognoza miesiąca", "sensor.rachunki_gaz_prognoza_miesiaca_zl", None),
+             ("Od ostatniej faktury za gaz", "sensor.rachunki_gaz_od_faktury_zl", None),
+             ("Cena", "sensor.rachunki_gaz_cena_kwh", None)]},
          {"type": "rows", "title": "Koszt gazu według pokoi · miesiąc", "rows": [(f"sensor.rachunki_gaz_{k}_miesiac_zl", n) for k, n, i in ROOMS[:4]]},
          {"type": "bars", "title": "Ogrzewanie dziś", "items": [(HEAT[k], n, ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)]}],
      "charts": [{"title": "Temperatury w pokojach", "hours": 48, "ref": COMFORT, "series": ROOMCHART},
@@ -92,6 +94,8 @@ def entities():
         for s in d.get("sections", []):
             out.update(x["entity"] for x in s.get("tiles", []))
             out.update(x[0] for x in s.get("rows", []) + s.get("items", []))
+            for c in s.get("cells", []):
+                out.update(e for e in c[1:] if e)
         for c in d["charts"]:
             out.update(e for e, _, _ in c["series"])
         out.update(b["entity"] for b in d["buttons"])

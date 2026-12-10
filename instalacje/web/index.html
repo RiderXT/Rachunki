@@ -20,7 +20,7 @@ header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:
 .ico{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c)}
 .ico svg,nav svg,.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .grid>.dev:last-child:nth-child(odd){grid-column:span 2}.rows{margin-top:10px}.r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 0;border-top:1px solid var(--line,#2b3340)}.r:first-child{border-top:0}.r b{font-size:16px;white-space:nowrap}
-.br{padding:7px 0}.bt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bt b{font-size:15px}.trk{height:8px;border-radius:4px;background:var(--line);margin-top:5px;overflow:hidden}.trk i{display:block;height:100%;border-radius:4px}.card>.r:first-child{border-top:0}
+.temps{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:10px 6px;margin:10px 0 8px}.tv{font-size:23px;font-weight:700;line-height:1.2}.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px}.mini small{display:block}.mini b{font-size:16px;display:block}.tip{min-height:18px;font-size:12px;color:var(--text);margin-top:4px}.chart svg{touch-action:pan-y;cursor:crosshair}.br{padding:7px 0}.bt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bt b{font-size:15px}.trk{height:8px;border-radius:4px;background:var(--line);margin-top:5px;overflow:hidden}.trk i{display:block;height:100%;border-radius:4px}.card>.r:first-child{border-top:0}
 .val{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile{display:flex;align-items:center;gap:11px}.tile .val{font-size:18px}.tile .ico{width:40px;height:40px}
 h2{font-size:14px;color:var(--muted);font-weight:600;margin:16px 4px 8px}
@@ -53,7 +53,7 @@ refresh:"M20 11a8 8 0 0 0-14-4M4 4v4h4M4 13a8 8 0 0 0 14 4M20 20v-4h-4",power:"M
 const ic=n=>`<svg viewBox="0 0 24 24"><path d="${P[n]||P.info}"/></svg>`;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
-let D=null,view=location.hash.slice(2)||'',charts={};
+let hold=0,D=null,view=location.hash.slice(2)||'',charts={};
 function fmt(e,tile){const s=D.states[e];if(!s)return'—';
  if(/^\d{4}-\d\d-\d\dT/.test(s.state)){const q=new Date(s.state);if(!isNaN(q))return esc(q.toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}
  if(tile&&tile.on&&['on','off'].includes(s.state))return s.state==='on'?tile.on:tile.off;
@@ -77,11 +77,14 @@ function barsSec(s){const it=s.items.map(([e,l,c])=>{const v=D.states[e],n=v?par
  if(s.sort)it.sort((a,b)=>(b.n||0)-(a.n||0));const mx=Math.max(1e-9,...it.map(x=>x.n||0));
  return `<h2>${esc(s.title)}</h2><div class="card">${it.map(x=>`<div class="br"><div class="bt"><small>${esc(x.l)}</small><b>${fmt(x.e)}</b></div><div class="trk"><i style="width:${x.n?Math.max(2,x.n/mx*100):0}%;background:${x.c}"></i></div></div>`).join('')}</div>`}
 function detail(d){
- let h=`${alertCard(d)}<div class="card hero" style="--c:${d.color}"><small>${esc(d.title)}</small><div class="big">${esc(label(d))}</div><small>${d.summary.slice(0,5).map(s=>esc(s[1])+' '+fmt(s[0],{on:s[2],off:s[3]})).join(' · ')}</small></div>`;
+ const m=mins(d);let h=alertCard(d);
+ if(m.length&&healthy(d))h+=`<div class="card hero" style="--c:${d.color}"><small>${esc(d.title)} · temperatury</small><div class="temps">${m.map(s=>`<div><small>${esc(s[1])}</small><div class="tv" style="color:var(${below(s)?'--warn':'--good'})">${fmt(s[0])}</div></div>`).join('')}</div><small>${m.length-m.filter(below).length}/${m.length} pokoi w normie</small></div>`;
+ else h+=`<div class="card hero" style="--c:${d.color}"><small>${esc(d.title)}</small><div class="big">${esc(label(d))}</div><small>${d.summary.slice(0,5).map(s=>esc(s[1])+' '+fmt(s[0],{on:s[2],off:s[3]})).join(' · ')}</small></div>`;
  if(d.tiles.length)h+=`<div class="grid">${d.tiles.map(tile).join('')}</div>`;
  (d.sections||[]).forEach(s=>{
   if(s.type==='rows')h+=`<h2>${esc(s.title)}</h2><div class="card">${s.rows.map(([e,l])=>`<div class="r"><small>${esc(l)}</small><b>${fmt(e)}</b></div>`).join('')}</div>`;
   else if(s.type==='bars')h+=barsSec(s);
+  else if(s.type==='mini')h+=`<h2>${esc(s.title)}</h2><div class="card mini">${s.cells.map(([l,a,b])=>`<div><small>${esc(l)}</small><b>${fmt(a)}</b>${b?`<small>${fmt(b)}</small>`:''}</div>`).join('')}</div>`;
   else h+=`<h2>${esc(s.title)}</h2><div class="grid">${s.tiles.map(tile).join('')}</div>`});
  if(d.charts.length)h+='<h2>Wykresy</h2>';
  d.charts.forEach((c,i)=>{h+=`<div class="card chart" id="ch${i}"><small>${esc(c.title)}</small><div class="msg" style="padding:14px 0">Ładowanie wykresu…</div></div>`});
@@ -90,7 +93,7 @@ function detail(d){
  return h}
 const nice=v=>Math.abs(v)>=100?String(Math.round(v)):String(Math.round(v*10)/10).replace('.',',');
 function chartSvg(c,h){const L=34,R=316,T=8,B=96,S=[...c.series];let body='',ticks='',xl='';
- const all=[];S.forEach(s=>(h[s[0]]||[]).forEach(v=>{if(v!==null)all.push(v)}));if(!all.length)return '';
+ const all=[];S.forEach(s=>(h[s[0]]||[]).forEach(v=>{if(v!==null)all.push(v)}));if(!all.length)return null;
  let lo=Math.min(...all),hi=Math.max(...all);
  if(c.daily){lo=0;hi=(hi||1)*1.1}else{if(c.ref){lo=Math.min(lo,c.ref.value);hi=Math.max(hi,c.ref.value)}const p=(hi-lo)*0.1||1;lo-=p;hi+=p}
  const y=v=>B-(v-lo)/(hi-lo)*(B-T);
@@ -104,19 +107,30 @@ function chartSvg(c,h){const L=34,R=316,T=8,B=96,S=[...c.series];let body='',tic
   if(c.ref)body+=`<line x1="${L}" x2="${R}" y1="${y(c.ref.value).toFixed(1)}" y2="${y(c.ref.value).toFixed(1)}" stroke="#ffb020" stroke-width="1" stroke-dasharray="4 3" opacity=".8"/><text x="${R}" y="${(y(c.ref.value)-3).toFixed(1)}" text-anchor="end" fill="#ffb020" font-size="9">${esc(c.ref.label)}</text>`;
   const hh=c.hours>=48?'−'+Math.round(c.hours/24)+' d':'−'+c.hours+' h';
   xl=`<text x="${L}" y="${B+13}" fill="#98a4b3" font-size="9">${hh}</text><text x="${R}" y="${B+13}" text-anchor="end" fill="#98a4b3" font-size="9">teraz</text>`}
- return `<svg viewBox="0 0 320 112">${ticks}${body}${xl}</svg>`}
+ return {y,L,R,svg:`<svg viewBox="0 0 320 112">${ticks}${body}${xl}<g class="cur"></g></svg>`}}
+const unitOf=e=>(D.states[e]&&D.states[e].unit)||'';
+function wire(el,c,h,cs){const svg=el.querySelector('svg'),cur=svg.querySelector('.cur'),tip=el.querySelector('.tip');
+ const n=c.daily?(h._days||[]).length:Math.max(0,...c.series.map(s=>(h[s[0]]||[]).length));if(!n)return;
+ const go=ev=>{hold=Date.now()+8000;const r=svg.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*320,L=cs.L,R=cs.R;let i,cx,lab;
+  if(c.daily){const gw=(R-L)/n;i=Math.min(n-1,Math.max(0,Math.floor((x-L)/gw)));cx=L+i*gw+gw/2;lab=new Date(h._days[i]+'T12:00:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'})}
+  else{i=Math.min(n-1,Math.max(0,Math.round((x-L)/(R-L)*(n-1))));cx=L+i/(n-1)*(R-L);const t=new Date(Date.now()-(n-1-i)/(n-1)*c.hours*3600000);lab=t.toLocaleString('pl-PL',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}
+  let g=`<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="8" y2="96" stroke="#eef1f5" stroke-width="1" opacity=".5"/>`,txt=[];
+  c.series.forEach(s=>{const v=(h[s[0]]||[])[i];if(v==null)return;if(!c.daily)g+=`<circle cx="${cx.toFixed(1)}" cy="${cs.y(v).toFixed(1)}" r="3.5" fill="${s[2]}"/>`;txt.push(`<span style="color:${s[2]}">●</span> ${c.series.length>1?esc(s[1])+' ':''}<b>${nice(v)}${unitOf(s[0])?' '+esc(unitOf(s[0])):''}</b>`)});
+  cur.innerHTML=g;tip.innerHTML=`${esc(lab)} · ${txt.join(' · ')||'brak danych'}`};
+ svg.addEventListener('pointerdown',go);svg.addEventListener('pointermove',go)}
 async function drawCharts(d){for(const [i,c] of d.charts.entries()){const key=d.id+i;
  if(!charts[key]||Date.now()-charts[key].t>120000){try{charts[key]={t:Date.now(),d:await (await fetch('api/history?h='+c.hours+(c.daily?'&d=1':'')+'&e='+c.series.map(s=>s[0]).join(','))).json()}}catch(e){continue}}
  const el=document.getElementById('ch'+i);if(!el||view!==d.id)continue;const h=charts[key].d;
  const sub=c.daily?Math.round(c.hours/24)+' dni':(c.hours>=48?Math.round(c.hours/24)+' dni':c.hours+' h');
- const svg=chartSvg(c,h);
- el.innerHTML=`<small>${esc(c.title)} · ${sub}</small>${svg||'<div class="msg" style="padding:14px 0">Brak danych w tym okresie</div>'}<div class="leg">${c.series.map(s=>`<span style="--c:${s[2]}"><i>●</i> ${esc(s[1])} ${fmt(s[0])}</span>`).join('')}${c.ref?`<span style="--c:#ffb020"><i>- -</i> ${esc(c.ref.label)}</span>`:''}</div>`}}
+ const cs=chartSvg(c,h);
+ el.innerHTML=`<small>${esc(c.title)} · ${sub}</small>${cs?cs.svg+'<div class="tip">Dotknij wykresu, aby zobaczyć wartość</div>':'<div class="msg" style="padding:14px 0">Brak danych w tym okresie</div>'}<div class="leg">${c.series.map(s=>`<span style="--c:${s[2]}"><i>●</i> ${esc(s[1])} ${fmt(s[0])}</span>`).join('')}${c.ref?`<span style="--c:#ffb020"><i>- -</i> ${esc(c.ref.label)}</span>`:''}</div>`;
+ if(cs)wire(el,c,h,cs)}}
 function render(){const n=D.devices.filter(healthy).length;
  
  const d=D.devices.find(x=>x.id===view);$('#main').innerHTML=d?detail(d):overview();
  $('#nav').innerHTML=[['','Przegląd','grid'],...D.devices.map(x=>[x.id,x.title,x.icon])].map(([id,l,i])=>`<button class="${id===view?'on':''}" data-go="${id}">${ic(i)}${esc(l)}</button>`).join('');
  if(d)drawCharts(d)}
-async function load(){try{D=await (await fetch('api/data')).json();render()}catch(e){if(!D)$('#main').innerHTML='<div class="msg">Nie udało się wczytać danych.</div>'}}
+async function load(){try{D=await (await fetch('api/data')).json();if(Date.now()<hold)return;render()}catch(e){if(!D)$('#main').innerHTML='<div class="msg">Nie udało się wczytać danych.</div>'}}
 async function post(path,entity){try{await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entity})})}catch(e){}setTimeout(load,1200)}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'),p=e.target.closest('[data-press]'),t=e.target.closest('[data-toggle]');
  if(g){view=g.dataset.go;location.hash='/'+view;scrollTo(0,0);D&&render()}
