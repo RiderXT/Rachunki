@@ -36,7 +36,7 @@ def states():
     for r in rows:
         try:
             out[r["entity_id"]] = {"state": r["state"], "attr": r.get("attributes") or {},
-                                   "changed": ts(r.get("last_changed")), "updated": ts(r.get("last_updated"))}
+                                   "changed": ts(r.get("last_changed")), "updated": ts(r.get("last_updated")), "reported": ts(r.get("last_reported") or r.get("last_updated"))}
         except KeyError:
             continue
     return out

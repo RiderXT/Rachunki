@@ -248,6 +248,10 @@ class Engine:
             if s is None or match(e, p["ignore"]):
                 continue
             m = self.mins_since(c, e, "changed" if s["state"] in ("unavailable", "unknown") else "updated")
+            for x in p.get("sources", []):                 # czujnik wyliczany z termostatu żyje, gdy termostat raportuje
+                if x["entity"] == e and (src := c["states"].get(x["source"])) and src["state"] not in ("unavailable", "unknown"):
+                    alt = self.mins_since(c, x["source"], "reported")
+                    m = alt if m is None or (alt is not None and alt < m) else m
             if m is not None and m >= p["hours"] * 60:
                 out.append({"key": f"stale:{e}", "title": f"Brak odczytów: {self.nm(c, e)}",
                             "text": f"Ostatni odczyt {dur(m)} temu. Sprawdź baterie albo łączność urządzenia.", "entities": [e]})
