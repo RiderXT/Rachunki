@@ -70,25 +70,33 @@ def history(entities, hours, daily=False, points=60):
     def load():
         now = datetime.now(timezone.utc)
         if daily:
+            # osobne zapytanie na każdą dobę: długie okno Home Assistant potrafi zwrócić pustą odpowiedź
             days = max(1, hours // 24)
             first = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=days - 1)
             out = {"_days": [(first + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days)]}
             for ent in entities:
-                raw = fetch([ent], first)
+                out[ent] = [None] * days
+            for i in range(days):
+                begin = first + timedelta(days=i)
+                end = begin + timedelta(days=1)
+                raw = ha(f"history/period/{begin.strftime('%Y-%m-%dT%H:%M:%S')}+00:00?filter_entity_id={','.join(entities)}"
+                         f"&end_time={end.strftime('%Y-%m-%dT%H:%M:%S')}%2B00:00&minimal_response&no_attributes")
                 if raw is None:
                     return None
-                buckets = [None] * days
                 for rows in raw:
+                    if not rows:
+                        continue
+                    name = rows[0].get("entity_id") or (entities[0] if len(entities) == 1 else None)
+                    if name not in out:
+                        continue
                     for r in rows:
                         try:
                             value = float(r["state"])
                             when = datetime.fromisoformat(r.get("last_changed") or r["last_updated"]).timestamp()
                         except (ValueError, KeyError, TypeError):
                             continue
-                        i = int((when - first.timestamp()) // 86400)
-                        if 0 <= i < days and (buckets[i] is None or value > buckets[i]):
-                            buckets[i] = round(value, 2)
-                out[ent] = buckets
+                        if begin.timestamp() <= when < end.timestamp() and (out[name][i] is None or value > out[name][i]):
+                            out[name][i] = round(value, 2)
             return out
         start = now - timedelta(hours=hours)
         raw = fetch(entities, start)
