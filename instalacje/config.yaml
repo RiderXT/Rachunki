@@ -1,5 +1,5 @@
 name: Instalacje
-version: "1.4.4"
+version: "1.4.5"
 slug: instalacje_domu
 description: Instalacje domu - ogrzewanie, energia i nawodnienie
 url: https://github.com/RiderXT/Rachunki
@@ -13,3 +13,4 @@ ingress: true
 ingress_port: 8099
 panel_title: Instalacje
 panel_icon: mdi:home-lightning-bolt
+panel_admin: false

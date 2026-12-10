@@ -1,5 +1,5 @@
 name: Rachunki domowe
-version: "2026-12-10.5"
+version: "2026-12-10.6"
 slug: rachunki
 description: Faktury za prąd, gaz, wodę i paliwo, statystyki i oszczędzanie
 url: https://github.com/RiderXT/Rachunki
@@ -13,6 +13,7 @@ ingress: true
 ingress_port: 8099
 panel_title: Rachunki
 panel_icon: mdi:receipt-text
+panel_admin: false
 map:
   - type: share
     read_only: false

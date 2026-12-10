@@ -1,5 +1,5 @@
 name: System
-version: "1.2.4"
+version: "1.2.5"
 slug: system_domu
 description: Stan domowej infrastruktury - Starlink, Synology, Proxmox i UPS
 url: https://github.com/RiderXT/Rachunki
@@ -13,3 +13,4 @@ ingress: true
 ingress_port: 8099
 panel_title: System
 panel_icon: mdi:server-network
+panel_admin: false
