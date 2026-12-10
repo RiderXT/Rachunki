@@ -121,6 +121,34 @@ def current_odometer(entries, values):
     return max([e["odometer"] or 0 for e in entries] + [car.odometer(values["car_entity"]) or 0])
 
 
+FUEL_KM = 50                                             # powiadom, gdy do przewidywanego tankowania zostało tyle km
+
+
+def fuel_check(c, entries, values, odometer, v, many):
+    """Jedno powiadomienie na każde tankowanie, gdy zbliża się przewidywane następne. Tylko w godzinach 8-21."""
+    now = datetime.now()
+    if not values.get("notify") or not 8 <= now.hour < 21 or not entries:
+        return
+    nxt = calc.report(entries, float(values["tank"]), values["fuel"])["next"]
+    if not nxt:
+        return
+    left = nxt["odometer"] - odometer
+    last = max(e["odometer"] or 0 for e in entries)
+    key = f"fuel_notified_{v['id']}"
+    row = c.execute("SELECT value FROM settings WHERE key=?", [key]).fetchone()
+    if left > FUEL_KM or (row and json.loads(row["value"]) == last):
+        return
+    text = (f"{v['name']} · " if many else "") + (
+        f"Czas zatankować? Przewidywane tankowanie za ok. {left} km (około {nxt['odometer']} km, {nxt['date']})."
+        if left > 0 else f"Czas zatankować? Przewidywany przebieg do tankowania ({nxt['odometer']} km) już osiągnięty.")
+    try:
+        reminders.send(values["notify"], text)
+    except ValueError as e:
+        print(e)
+        return
+    c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [key, json.dumps(last)])
+
+
 def notify_due():
     with LOCK:
         found = vehicles()
@@ -133,6 +161,7 @@ def notify_due():
                 with conn() as c:
                     reminders.check(c, odometer, values, vehicle=v["id"],
                                     prefix=f"{v['name']} · " if len(found) > 1 else "")
+                    fuel_check(c, entries, values, odometer, v, len(found) > 1)
         finally:
             CTX.vehicle = chosen
 
