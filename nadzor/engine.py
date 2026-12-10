@@ -202,7 +202,7 @@ class Engine:
     def rule_offline(self, r, p, c):
         cand = {}
         for e, s in c["states"].items():
-            if s["state"] != "unavailable" or match(e, p["ignore"]):
+            if s["state"] != "unavailable" or s["attr"].get("restored") or match(e, p["ignore"]):
                 continue
             if e.split(".")[0] in p["domains"] or match(e, p["watch"]):
                 m = self.mins_since(c, e)
