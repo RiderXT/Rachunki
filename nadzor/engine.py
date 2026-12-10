@@ -339,6 +339,14 @@ class Engine:
                     allowed, typ = min(p["cap_minutes"], max(p["floor_minutes"], b["p95"] * p["mult"])), f" (zwykle do {dur(b['p95'])})"
                 else:
                     allowed, typ = max(p["floor_minutes"], 60), ""
+                hr = c["local"].hour + c["local"].minute / 60
+                nf, nt = p.get("night_from", 0), p.get("night_to", 5)
+                in_night = nf <= hr < nt if nf <= nt else not (nt <= hr < nf)
+                if in_night:
+                    for o in p.get("night_limits", []):
+                        if o["entity"] == ent:
+                            allowed = min(allowed, o["minutes"])
+                            typ = f" (limit nocny {dur(o['minutes'])})"
                 if m < allowed:
                     continue
                 f = {"key": f"lightlong:{ent}", "title": f"Za długo świeci: {self.nm(c, ent)}", "entities": [ent],
