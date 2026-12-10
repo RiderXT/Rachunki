@@ -158,4 +158,43 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'),p=e.
  else if(t)post('api/toggle',t.dataset.toggle)
  else{const m=e.target.closest('[data-mode]');if(m){const k=m.dataset.mode,d=D.devices.find(x=>x.id===view),s=d.sections[+k.split('s')[1]],cur=secMode[k]||s.modes[0];secMode[k]=s.modes[(s.modes.indexOf(cur)+1)%s.modes.length];render()}}});
 load();setInterval(load,10000);
-</script></body></html>
+</script><!--DOCK-START-->
+<style id="dock-css">
+:root{--dock-h:64px}
+body{padding-top:66px!important;padding-bottom:calc(var(--dock-h) + 22px + env(safe-area-inset-bottom))!important}
+body>nav,#nav{position:fixed!important;top:0!important;bottom:auto!important;left:0;right:0;border-top:0!important;border-bottom:1px solid var(--line);z-index:30;padding-top:max(4px,env(safe-area-inset-top))!important;padding-bottom:4px!important}
+body>nav .add{width:44px!important;height:44px!important;font-size:24px!important;margin-top:0!important}
+.save{bottom:calc(var(--dock-h) + 14px)!important}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px max(6px,env(safe-area-inset-bottom));font-family:system-ui,-apple-system,Roboto,sans-serif}
+#dock button{background:none;border:0;color:var(--muted);font-size:11px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;cursor:pointer}
+#dock button.on{color:var(--main);font-weight:700}
+#dock svg,#dsheet svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#dback{position:fixed;inset:0;z-index:40;background:#0008;display:none}
+#dsheet{position:fixed;left:10px;right:10px;bottom:calc(var(--dock-h) + 14px + env(safe-area-inset-bottom));z-index:45;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:8px;display:none;flex-direction:column;box-shadow:0 8px 32px #000a}
+#dsheet button{background:none;border:0;color:var(--text);font-size:16px;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;text-align:left;cursor:pointer}
+#dsheet button:active,#dsheet button.on{background:var(--bg)}
+#dsheet button.on{color:var(--main);font-weight:700}
+.dock-open #dback{display:block}.dock-open #dsheet{display:flex}
+</style>
+<div id="dback"></div><div id="dsheet"></div><div id="dock"></div>
+<script id="dock-js" data-app="instalacje">(function(){
+var APP=document.currentScript.dataset.app||'';
+var I={home:'M3 11l9-8 9 8M5 10v10h14V10',wallet:'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12v3M16 13h2',server:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',cam:'M3 9l11-4 2 5-11 4zM9 14l-2 7M18 12l3 1',more:'M5 12h.01M12 12h.01M19 12h.01',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',gas:'M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3',bolt:'M13 2L4 14h7l-1 8 9-12h-7z',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',sliders:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',tool:'M14 6a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3z'};
+var slug=function(s){return '/app/f81347dd_'+s};
+var SUB={wydatki:[['receipt','Rachunki',slug('rachunki'),'rachunki'],['gas','Tankowania',slug('tankowania'),'tankowania']],
+ systemy:[['server','System',slug('system_domu'),'system'],['bolt','Instalacje',slug('instalacje_domu'),'instalacje']],
+ wiecej:[['shield','Nadzór',slug('nadzor_domu'),'nadzor'],['sliders','Ustawienia','/config/dashboard',''],['tool','Narzędzia deweloperskie','/developer-tools/yaml','']]};
+var TABS=[['home','Home','/dashboard-home/0',''],['wallet','Wydatki','','wydatki'],['server','Systemy','','systemy'],['cam','Kamery','/dashboard-home/0#kamery',''],['more','Więcej','','wiecej']];
+function go(p){try{var t=window.top;if(t!==window){t.history.pushState(null,'',p);t.dispatchEvent(new CustomEvent('location-changed',{detail:{replace:false}}))}else location.href=p}catch(e){window.open(p,'_top')}}
+function svg(k){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+I[k]+'"/></svg>'}
+function group(){for(var g in SUB)if(SUB[g].some(function(x){return x[3]===APP}))return g;return ''}
+var dock=document.getElementById('dock'),sheet=document.getElementById('dsheet'),back=document.getElementById('dback');
+dock.innerHTML=TABS.map(function(t,i){return '<button data-i="'+i+'" class="'+(group()===t[3]&&t[3]?'on':'')+'">'+svg(t[0])+t[1]+'</button>'}).join('');
+function close(){document.body.classList.remove('dock-open')}
+function open(g){sheet.innerHTML=SUB[g].map(function(x,i){return '<button data-g="'+g+'" data-i="'+i+'" class="'+(x[3]&&x[3]===APP?'on':'')+'">'+svg(x[0])+x[1]+'</button>'}).join('');document.body.classList.add('dock-open')}
+dock.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var t=TABS[+b.dataset.i];if(t[3]){document.body.classList.contains('dock-open')?close():open(t[3])}else{close();go(t[2])}});
+sheet.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var x=SUB[b.dataset.g][+b.dataset.i];close();if(x[3]&&x[3]===APP)return;go(x[2])});
+back.addEventListener('click',close);
+})();</script>
+<!--DOCK-END-->
+</body></html>
