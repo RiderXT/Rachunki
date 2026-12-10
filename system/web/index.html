@@ -19,6 +19,7 @@ header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:
 .head{display:flex;align-items:center;gap:9px;margin-bottom:10px;font-size:14px}
 .ico{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c)}
 .ico svg,nav svg,.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rows{margin-top:10px}.r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 0;border-top:1px solid var(--line,#2b3340)}.r:first-child{border-top:0}.r b{font-size:16px;white-space:nowrap}
 .val{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile{display:flex;align-items:center;gap:11px}.tile .val{font-size:18px}.tile .ico{width:40px;height:40px}
 h2{font-size:14px;color:var(--muted);font-weight:600;margin:16px 4px 8px}
@@ -64,7 +65,7 @@ function tile(t){return `<div class="card tile" style="--c:${t.color}"><div clas
 const onBattery=d=>d.alert&&D.states[d.alert.entity]&&D.states[d.alert.entity].state==='on';
 const alertCard=d=>onBattery(d)?`<div class="card hero alert">${esc(d.alert.text)}<br><small>Pozostało: ${fmt(d.alert.extra)}</small></div>`:'';
 function overview(){const ok=D.devices.filter(healthy).length,all=D.devices.length;
- const cards=D.devices.map(d=>{const [a,b]=d.summary;return `<button class="card dev" data-go="${d.id}" style="--c:${d.color}"><div class="head"><div class="ico">${ic(d.icon)}</div><span>${esc(d.title)}</span><span class="dot ${healthy(d)?'':'bad'}" style="margin-left:auto"></span></div><div class="val">${fmt(a[0])}</div><small>${esc(b[1])} ${fmt(b[0])}</small></button>`}).join('');
+ const cards=D.devices.map(d=>{return `<button class="card dev" data-go="${d.id}" style="--c:${d.color}"><div class="head"><div class="ico">${ic(d.icon)}</div><span>${esc(d.title)}</span><span class="dot ${healthy(d)?'':'bad'}" style="margin-left:auto"></span></div><div class="rows">${d.summary.map(([e,l])=>`<div class="r"><small>${esc(l)}</small><b>${fmt(e)}</b></div>`).join('')}</div></button>`}).join('');
  return `${D.devices.map(alertCard).join('')}<div class="card hero" style="--c:${ok===all?'var(--warn)':'var(--bad)'}"><small>Stan infrastruktury</small><div class="big">${ok} z ${all} online</div><small>${D.devices.map(d=>esc(d.title)+' '+(healthy(d)?'✓':'✗')).join(' · ')}</small></div><div class="grid">${cards}</div>`}
 function detail(d){
  let h=`${alertCard(d)}<div class="card hero" style="--c:${d.color}"><small>${esc(d.title)}</small><div class="big">${esc(label(d))}</div><small>${d.summary.map(([e,l])=>esc(l)+' '+fmt(e)).join(' · ')}</small></div>`;

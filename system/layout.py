@@ -26,7 +26,7 @@ DEVICES = [
                   "confirm": "Zrestartować Starlink?"}]},
     {"id": "synology", "title": "Synology", "icon": "server", "color": OR,
      "health": {"entity": "sensor.homecloud_temperatura", "bad": BAD, "ok": "Działa", "fail": "Niedostępny"},
-     "summary": [("sensor.homecloud_wykorzystanie_procesora_lacznie", "CPU"), ("sensor.homecloud_uzycie_pamieci_rzeczywiste", "RAM")],
+     "summary": [("sensor.homecloud_wykorzystanie_procesora_lacznie", "CPU"), ("sensor.homecloud_uzycie_pamieci_rzeczywiste", "RAM"), ("sensor.homecloud_temperatura", "Temp."), ("sensor.homecloud_volume_1_zuzyta_objetosc", "Dysk")],
      "tiles": [t("CPU", "sensor.homecloud_wykorzystanie_procesora_lacznie", "cpu", OR), t("RAM", "sensor.homecloud_uzycie_pamieci_rzeczywiste", "database", BL),
                t("Temperatura", "sensor.homecloud_temperatura", "temperature", RD)],
      "sections": [
@@ -40,7 +40,7 @@ DEVICES = [
                  {"entity": "button.homecloud_shutdown", "label": "Wyłącz", "icon": "power", "confirm": "Wyłączyć HomeCloud (Synology)?"}]},
     {"id": "proxmox", "title": "Proxmox", "icon": "cpu", "color": GN,
      "health": {"entity": "sensor.proxmox_cluster_nodes_online", "bad": BAD + ["0"], "ok": "Węzeł online", "fail": "Węzeł offline"},
-     "summary": [("sensor.proxmox_cluster_virtual_machines_running", "Maszyny"), ("sensor.node_proxmox_cpu_used", "CPU")],
+     "summary": [("sensor.proxmox_cluster_virtual_machines_running", "Maszyny"), ("sensor.node_proxmox_cpu_used", "CPU"), ("sensor.node_proxmox_memory_used_percentage", "RAM"), ("sensor.node_proxmox_disk_used_percentage", "Dysk")],
      "tiles": [t("CPU", "sensor.node_proxmox_cpu_used", "cpu", OR), t("RAM", "sensor.node_proxmox_memory_used_percentage", "database", BL),
                t("Dysk", "sensor.node_proxmox_disk_used_percentage", "server", PU), t("Maszyny VM", "sensor.node_proxmox_virtual_machines_running", "server", GN)],
      "sections": [
