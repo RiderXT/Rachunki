@@ -75,7 +75,7 @@ DEFAULT = {
         {"id": "light_long", "type": "light_long", "name": "Zbyt długo włączone światła", "enabled": True, "severity": "warn",
          "params": {"entities": ["light.swiatlo_wc", "light.swiatlo_korytarz", "light.swiatlo_klatka", "light.swiatlo_taras", "light.swiatlo_garaz"],
                     "floor_minutes": 20, "mult": 2, "cap_minutes": 240,
-                    "auto_off": ["light.swiatlo_wc", "light.swiatlo_klatka"], "overrides": [], "ignore": []}},
+                    "auto_off": ["light.swiatlo_wc", "light.swiatlo_klatka", "light.swiatlo_garaz"], "overrides": [], "ignore": []}},
         {"id": "frigate", "type": "expected", "name": "Powiadomienia Frigate", "enabled": True, "severity": "warn",
          "params": {"entities": ["automation.frigate_notifications_test_all", "automation.nowa_automatyzacja"], "expected": "on", "minutes": 10, "ignore": []}},
         {"id": "ups", "type": "expected", "name": "Zasilanie z sieci (UPS)", "enabled": True, "severity": "critical",
