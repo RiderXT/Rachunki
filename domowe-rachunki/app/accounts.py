@@ -1,4 +1,4 @@
-"""Konta u dostawców prądu i gazu. Stan z ostatniej faktury obejmuje wpłaty do dnia jej wystawienia,
+"""Konta u dostawców prądu i gazu. Stan z ostatniej faktury obejmuje wpłaty sprzed dnia jej wystawienia (wpłata z tego samego dnia liczy się jako późniejsza),
 więc aktualny stan to: saldo z faktury + wpłaty późniejsze - późniejsze faktury bez podanego salda."""
 from datetime import date
 
@@ -45,7 +45,7 @@ def state(bills, utility, today=None):
     if hist.empty:
         return None
     last = hist.iloc[-1]
-    paid = sum(d["amount"] for d in deposits(utility, today) if pd.Timestamp(d["date"]) > last["date"])
+    paid = sum(d["amount"] for d in deposits(utility, today) if pd.Timestamp(d["date"]) >= last["date"])
     later = bills[(bills["utility"] == utility) & (bills["issue_date"] > last["date"]) & bills["amount_gross"].notna()]
     charged = float(later["amount_gross"].sum())
     return {"balance": float(last["balance"]) + paid - charged, "invoice_balance": float(last["balance"]),
