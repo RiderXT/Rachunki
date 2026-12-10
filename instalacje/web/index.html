@@ -20,7 +20,7 @@ header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:
 .ico{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c)}
 .ico svg,nav svg,.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .grid>.dev:last-child:nth-child(odd){grid-column:span 2}.rows{margin-top:10px}.r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 0;border-top:1px solid var(--line,#2b3340)}.r:first-child{border-top:0}.r b{font-size:16px;white-space:nowrap}
-.temps{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:10px 6px;margin:10px 0 8px}.tv{font-size:23px;font-weight:700;line-height:1.2}.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px}.mini small{display:block}.mini b{font-size:16px;display:block}.tip{min-height:18px;font-size:12px;color:var(--text);margin-top:4px}.chart svg{touch-action:pan-y;cursor:crosshair}.br{padding:7px 0}.bt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bt b{font-size:15px}.trk{height:8px;border-radius:4px;background:var(--line);margin-top:5px;overflow:hidden}.trk i{display:block;height:100%;border-radius:4px}.card>.r:first-child{border-top:0}
+.temps{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:10px 6px;margin:10px 0 8px}.tv{font-size:23px;font-weight:700;line-height:1.2}.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px}.mini small{display:block}.mini b{font-size:16px;display:block}.tip{min-height:18px;font-size:12px;color:var(--text);margin-top:4px}.chart svg{touch-action:pan-y;cursor:crosshair}.sh{display:flex;align-items:center;justify-content:space-between;margin:16px 4px 8px}.sh h2{margin:0}.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;color:var(--text);font:inherit;font-size:12px;padding:5px 11px;cursor:pointer}.br{padding:7px 0}.bt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bt b{font-size:15px}.trk{height:8px;border-radius:4px;background:var(--line);margin-top:5px;overflow:hidden}.trk i{display:block;height:100%;border-radius:4px}.card>.r:first-child{border-top:0}
 .val{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile{display:flex;align-items:center;gap:11px}.tile .val{font-size:18px}.tile .ico{width:40px;height:40px}
 h2{font-size:14px;color:var(--muted);font-weight:600;margin:16px 4px 8px}
@@ -73,17 +73,33 @@ const alertCard=d=>onBattery(d)?`<div class="card hero alert">${esc(d.alert.text
 function overview(){
  const cards=D.devices.map(d=>`<button class="card dev" data-go="${d.id}" style="--c:${d.color}"><div class="head"><div class="ico">${ic(d.icon)}</div><span>${esc(d.title)}</span><span class="dot ${dotCls(d)}" style="margin-left:auto"></span></div><div class="rows">${d.summary.map(s=>`<div class="r"><small>${esc(s[1])}</small>${sval(s)}</div>`).join('')}</div></button>`).join('');
  return `${D.devices.map(alertCard).join('')}<div class="grid">${cards}</div>`}
-function barsSec(s){const it=s.items.map(([e,l,c])=>{const v=D.states[e],n=v?parseFloat(v.state):NaN;return {e,l,c,n:isNaN(n)?null:n}});
+let secMode={},modeData={};
+const unitTxt=e=>(D.states[e]&&D.states[e].unit)||'';
+function barsSec(s,key){const mode=secMode[key]||(s.modes&&s.modes[0])||'now';
+ const head=`<div class="sh"><h2>${esc(s.title)}</h2>${s.modes?`<button class="chip" data-mode="${key}">${esc(s.labels[mode])} ▾</button>`:''}</div>`;
+ if(mode==='week')return head+`<div class="card chart" id="wk${key}"><div class="msg" style="padding:14px 0">Ładowanie wykresu…</div></div>`;
+ const md=modeData[key]&&modeData[key][mode];
+ if((mode==='avg'||mode==='peak')&&!md)return head+`<div class="card"><div class="msg" style="padding:14px 0">Ładowanie…</div></div>`;
+ const it=s.items.map(([e,l,c])=>{let n;if(md){n=md[e]===undefined?null:md[e]}else{const v=D.states[e];n=v?parseFloat(v.state):NaN;if(isNaN(n))n=null}return {e,l,c,n}});
  if(s.sort)it.sort((a,b)=>(b.n||0)-(a.n||0));const mx=Math.max(1e-9,...it.map(x=>x.n||0));
- return `<h2>${esc(s.title)}</h2><div class="card">${it.map(x=>`<div class="br"><div class="bt"><small>${esc(x.l)}</small><b>${fmt(x.e)}</b></div><div class="trk"><i style="width:${x.n?Math.max(2,x.n/mx*100):0}%;background:${x.c}"></i></div></div>`).join('')}</div>`}
+ const show=x=>md?(x.n===null?'brak danych':nice(x.n)+(unitTxt(x.e)?' '+esc(unitTxt(x.e)):'')):fmt(x.e);
+ return head+`<div class="card">${it.map(x=>`<div class="br"><div class="bt"><small>${esc(x.l)}</small><b>${show(x)}</b></div><div class="trk"><i style="width:${x.n?Math.max(2,x.n/mx*100):0}%;background:${x.c}"></i></div></div>`).join('')}</div>`}
+async function loadModes(d){let changed=false;
+ for(const [i,s] of (d.sections||[]).entries()){const key=d.id+'s'+i,mode=secMode[key];
+  if(s.type!=='bars'||(mode!=='avg'&&mode!=='peak'))continue;
+  const c=modeData[key]||(modeData[key]={});if(c.t&&Date.now()-c.t<120000&&c[mode])continue;
+  try{const hh=await (await fetch('api/history?h=24&e='+s.items.map(x=>x[0]).join(','))).json();
+   for(const m of ['avg','peak']){c[m]={};for(const [e] of s.items){const v=(hh[e]||[]).filter(x=>x!==null);if(v.length)c[m][e]=m==='avg'?v.reduce((a,b)=>a+b,0)/v.length:Math.max(...v)}}
+   c.t=Date.now();changed=true}catch(e){}}
+ if(changed&&view===d.id)render()}
 function detail(d){
  const m=mins(d);let h=alertCard(d);
  if(m.length&&healthy(d))h+=`<div class="card hero" style="--c:${d.color}"><small>${esc(d.title)} · temperatury</small><div class="temps">${m.map(s=>`<div><small>${esc(s[1])}</small><div class="tv" style="color:var(${below(s)?'--warn':'--good'})">${fmt(s[0])}</div></div>`).join('')}</div><small>${m.length-m.filter(below).length}/${m.length} pokoi w normie</small></div>`;
  else h+=`<div class="card hero" style="--c:${d.color}"><small>${esc(d.title)}</small><div class="big">${esc(label(d))}</div><small>${d.summary.slice(0,5).map(s=>esc(s[1])+' '+fmt(s[0],{on:s[2],off:s[3]})).join(' · ')}</small></div>`;
  if(d.tiles.length)h+=`<div class="grid">${d.tiles.map(tile).join('')}</div>`;
- (d.sections||[]).forEach(s=>{
+ (d.sections||[]).forEach((s,si)=>{
   if(s.type==='rows')h+=`<h2>${esc(s.title)}</h2><div class="card">${s.rows.map(([e,l])=>`<div class="r"><small>${esc(l)}</small><b>${fmt(e)}</b></div>`).join('')}</div>`;
-  else if(s.type==='bars')h+=barsSec(s);
+  else if(s.type==='bars')h+=barsSec(s,d.id+'s'+si);
   else if(s.type==='mini')h+=`<h2>${esc(s.title)}</h2><div class="card mini">${s.cells.map(([l,a,b])=>`<div><small>${esc(l)}</small><b>${fmt(a)}</b>${b?`<small>${fmt(b)}</small>`:''}</div>`).join('')}</div>`;
   else h+=`<h2>${esc(s.title)}</h2><div class="grid">${s.tiles.map(tile).join('')}</div>`});
  if(d.charts.length)h+='<h2>Wykresy</h2>';
@@ -118,13 +134,17 @@ function wire(el,c,h,cs){const svg=el.querySelector('svg'),cur=svg.querySelector
   c.series.forEach(s=>{const v=(h[s[0]]||[])[i];if(v==null)return;if(!c.daily)g+=`<circle cx="${cx.toFixed(1)}" cy="${cs.y(v).toFixed(1)}" r="3.5" fill="${s[2]}"/>`;txt.push(`<span style="color:${s[2]}">●</span> ${c.series.length>1?esc(s[1])+' ':''}<b>${nice(v)}${unitOf(s[0])?' '+esc(unitOf(s[0])):''}</b>`)});
   cur.innerHTML=g;tip.innerHTML=`${esc(lab)} · ${txt.join(' · ')||'brak danych'}`};
  svg.addEventListener('pointerdown',go);svg.addEventListener('pointermove',go)}
-async function drawCharts(d){for(const [i,c] of d.charts.entries()){const key=d.id+i;
- if(!charts[key]||Date.now()-charts[key].t>120000){try{charts[key]={t:Date.now(),d:await (await fetch('api/history?h='+c.hours+(c.daily?'&d=1':'')+'&e='+c.series.map(s=>s[0]).join(','))).json()}}catch(e){continue}}
- const el=document.getElementById('ch'+i);if(!el||view!==d.id)continue;const h=charts[key].d;
+async function paintChart(el,c,key,did){
+ if(!charts[key]||Date.now()-charts[key].t>120000){try{charts[key]={t:Date.now(),d:await (await fetch('api/history?h='+c.hours+(c.daily?'&d=1':'')+'&e='+c.series.map(s=>s[0]).join(','))).json()}}catch(e){return}}
+ if(!el.isConnected||view!==did)return;const h=charts[key].d;
  const sub=c.daily?Math.round(c.hours/24)+' dni':(c.hours>=48?Math.round(c.hours/24)+' dni':c.hours+' h');
  const cs=chartSvg(c,h);
  el.innerHTML=`<small>${esc(c.title)} · ${sub}</small>${cs?cs.svg+'<div class="tip">Dotknij wykresu, aby zobaczyć wartość</div>':'<div class="msg" style="padding:14px 0">Brak danych w tym okresie</div>'}<div class="leg">${c.series.map(s=>`<span style="--c:${s[2]}"><i>●</i> ${esc(s[1])} ${fmt(s[0])}</span>`).join('')}${c.ref?`<span style="--c:#ffb020"><i>- -</i> ${esc(c.ref.label)}</span>`:''}</div>`;
- if(cs)wire(el,c,h,cs)}}
+ if(cs)wire(el,c,h,cs)}
+async function drawCharts(d){
+ (d.sections||[]).forEach((s,si)=>{const key=d.id+'s'+si;if(s.type==='bars'&&secMode[key]==='week'){const el=document.getElementById('wk'+key);if(el)paintChart(el,s.week,key,d.id)}});
+ for(const [i,c] of d.charts.entries()){await paintChart(document.getElementById('ch'+i),c,d.id+i,d.id)}
+ loadModes(d)}
 function render(){const n=D.devices.filter(healthy).length;
  
  const d=D.devices.find(x=>x.id===view);$('#main').innerHTML=d?detail(d):overview();
@@ -135,6 +155,7 @@ async function post(path,entity){try{await fetch(path,{method:'POST',headers:{'C
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'),p=e.target.closest('[data-press]'),t=e.target.closest('[data-toggle]');
  if(g){view=g.dataset.go;location.hash='/'+view;scrollTo(0,0);D&&render()}
  else if(p){if(confirm(p.dataset.confirm))post('api/press',p.dataset.press)}
- else if(t)post('api/toggle',t.dataset.toggle)});
+ else if(t)post('api/toggle',t.dataset.toggle)
+ else{const m=e.target.closest('[data-mode]');if(m){const k=m.dataset.mode,d=D.devices.find(x=>x.id===view),s=d.sections[+k.split('s')[1]],cur=secMode[k]||s.modes[0];secMode[k]=s.modes[(s.modes.indexOf(cur)+1)%s.modes.length];render()}}});
 load();setInterval(load,10000);
 </script></body></html>

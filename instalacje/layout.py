@@ -45,7 +45,10 @@ DEVICES = [
              ("Od ostatniej faktury za gaz", "sensor.rachunki_gaz_od_faktury_zl", None),
              ("Cena", "sensor.rachunki_gaz_cena_kwh", None)]},
          {"type": "rows", "title": "Koszt gazu według pokoi · miesiąc", "rows": [(f"sensor.rachunki_gaz_{k}_miesiac_zl", n) for k, n, i in ROOMS[:4]]},
-         {"type": "bars", "title": "Ogrzewanie dziś", "items": [(HEAT[k], n, ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)]}],
+         {"type": "bars", "title": "Ogrzewanie", "modes": ["now", "week"], "labels": {"now": "Dziś", "week": "7 dni"},
+          "items": [(HEAT[k], n, ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)],
+          "week": {"title": "Czas ogrzewania na dobę (min)", "hours": 168, "daily": True,
+                   "series": [(HEAT[k], n, ROOMCOL[j]) for j, (k, n, i) in enumerate(ROOMS)]}}],
      "charts": [{"title": "Temperatury w pokojach", "hours": 48, "ref": COMFORT, "series": ROOMCHART},
                 {"title": "Gaz na dobę (kWh)", "hours": 336, "daily": True, "series": [("sensor.rachunki_gaz_dzisiaj_kwh", "kWh", OR)]}] +
                [{"title": n, "hours": 48, "ref": COMFORT, "series": [(TEMP[k], "Temperatura", ROOMCOL[j])]} for j, (k, n, i) in enumerate(ROOMS)],
@@ -57,10 +60,11 @@ DEVICES = [
      "tiles": [t("Moc", "sensor.f1_f2_f3_moc", "bolt", BL), t("Dziś", "sensor.energia_dzienna", "gauge", OR),
                t("Miesiąc", "sensor.energia_miesieczna", "gauge", GN), t("Rok", "sensor.energia_roczna", "gauge", PU)],
      "sections": [
-         {"type": "bars", "title": "Pobór urządzeń teraz", "sort": True, "items": [(e, n, PCOL[j]) for j, (e, n) in enumerate(DEVICES_POWER)]},
+         {"type": "bars", "title": "Pobór urządzeń", "sort": True, "modes": ["now", "avg", "peak"],
+          "labels": {"now": "Teraz", "avg": "Średnio 24 h", "peak": "Szczyt 24 h"}, "items": [(e, n, PCOL[j]) for j, (e, n) in enumerate(DEVICES_POWER)]},
          {"type": "rows", "title": "Oświetlenie", "rows": [("sensor.lights_on", "Włączone światła")]}],
      "charts": [{"title": "Moc całego domu", "hours": 48, "series": [("sensor.f1_f2_f3_moc", "Moc", BL)]},
-                {"title": "Pobór urządzeń", "hours": 48, "series": [(e, n, PCOL[j]) for j, (e, n) in enumerate(DEVICES_POWER)]}],
+                ],
      "buttons": []},
     {"id": "nawodnienie", "title": "Nawodnienie", "icon": "droplet", "color": GN,
      "health": {"entity": "binary_sensor.sterownik_nawadniania_lacznosc", "bad": BAD + ["off"], "ok": "Sterownik online", "fail": "Sterownik offline"},
@@ -94,6 +98,7 @@ def entities():
         for s in d.get("sections", []):
             out.update(x["entity"] for x in s.get("tiles", []))
             out.update(x[0] for x in s.get("rows", []) + s.get("items", []))
+            out.update(e for e, *_ in s.get("week", {}).get("series", []))
             for c in s.get("cells", []):
                 out.update(e for e in c[1:] if e)
         for c in d["charts"]:
