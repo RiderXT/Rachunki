@@ -121,17 +121,18 @@ document.addEventListener('click',async e=>{const c=e.target.closest.bind(e.targ
 function keepOpen(){document.querySelectorAll('details[data-d]').forEach(d=>{if(d.open)draft.rules[+d.dataset.d]._open=true})}
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.d!==undefined&&draft)draft.rules[+d.dataset.d]._open=d.open},true);
 loadOv().then(render);loadCfg();setInterval(loadOv,15000);
-</script><!--DOCK-START-->
+</script>
+<!--DOCK-START-->
 <style id="dock-css">
-:root{--dock-h:64px}
-body{padding-top:66px!important;padding-bottom:calc(var(--dock-h) + 22px + env(safe-area-inset-bottom))!important}
-body>nav,#nav{position:fixed!important;top:0!important;bottom:auto!important;left:0;right:0;border-top:0!important;border-bottom:1px solid var(--line);z-index:30;padding-top:max(4px,env(safe-area-inset-top))!important;padding-bottom:4px!important}
+:root{--dock-h:50px}
+body{padding-bottom:calc(var(--dock-h) + 22px + env(safe-area-inset-bottom))!important}
+body>nav,#nav{position:fixed!important;top:0!important;bottom:auto!important;left:0;right:0;border-top:0!important;border-bottom:1px solid var(--line);z-index:30;padding-top:0!important;padding-bottom:0!important}
 body>nav .add{width:44px!important;height:44px!important;font-size:24px!important;margin-top:0!important}
 .save{bottom:calc(var(--dock-h) + 14px)!important}
-#dock{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px max(6px,env(safe-area-inset-bottom));font-family:system-ui,-apple-system,Roboto,sans-serif}
-#dock button{background:none;border:0;color:var(--muted);font-size:11px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;cursor:pointer}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:2px 4px 2px;font-family:system-ui,-apple-system,Roboto,sans-serif}
+#dock button{background:none;border:0;color:var(--muted);font-size:10px;padding:4px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;flex:1;min-width:0;cursor:pointer}
 #dock button.on{color:var(--main);font-weight:700}
-#dock svg,#dsheet svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#dock svg{width:22px;height:22px}#dsheet svg{width:24px;height:24px}#dock svg,#dsheet svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #dback{position:fixed;inset:0;z-index:40;background:#0008;display:none}
 #dsheet{position:fixed;left:10px;right:10px;bottom:calc(var(--dock-h) + 14px + env(safe-area-inset-bottom));z-index:45;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:8px;display:none;flex-direction:column;box-shadow:0 8px 32px #000a}
 #dsheet button{background:none;border:0;color:var(--text);font-size:16px;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;text-align:left;cursor:pointer}
@@ -151,6 +152,7 @@ var TABS=[['home','Home','/dashboard-home/0',''],['wallet','Wydatki','','wydatki
 function go(p){try{var t=window.top;if(t!==window){t.history.pushState(null,'',p);t.dispatchEvent(new CustomEvent('location-changed',{detail:{replace:false}}))}else location.href=p}catch(e){window.open(p,'_top')}}
 function svg(k){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+I[k]+'"/></svg>'}
 function group(){for(var g in SUB)if(SUB[g].some(function(x){return x[3]===APP}))return g;return ''}
+function fit(){var n=document.querySelector('body>nav,#nav'),h=n?n.offsetHeight:0;document.body.style.paddingTop=h+'px';var d=document.getElementById('dock');document.documentElement.style.setProperty('--dock-h',d.offsetHeight+'px');document.body.style.paddingBottom=(d.offsetHeight+16)+'px'}
 var dock=document.getElementById('dock'),sheet=document.getElementById('dsheet'),back=document.getElementById('dback');
 dock.innerHTML=TABS.map(function(t,i){return '<button data-i="'+i+'" class="'+(group()===t[3]&&t[3]?'on':'')+'">'+svg(t[0])+t[1]+'</button>'}).join('');
 function close(){document.body.classList.remove('dock-open')}
@@ -158,6 +160,7 @@ function open(g){sheet.innerHTML=SUB[g].map(function(x,i){return '<button data-g
 dock.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var t=TABS[+b.dataset.i];if(t[3]){document.body.classList.contains('dock-open')?close():open(t[3])}else{close();go(t[2])}});
 sheet.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var x=SUB[b.dataset.g][+b.dataset.i];close();if(x[3]&&x[3]===APP)return;go(x[2])});
 back.addEventListener('click',close);
+fit();addEventListener('resize',fit);addEventListener('load',fit);setTimeout(fit,300);setTimeout(fit,1500);if(window.ResizeObserver){var n0=document.querySelector('body>nav,#nav');if(n0)new ResizeObserver(fit).observe(n0)}
 })();</script>
 <!--DOCK-END-->
 </body></html>
