@@ -43,7 +43,7 @@ def post(path, body):
         E.set_config(body)
         return {"ok": True}
     if path == "run":
-        E.wake.set()
+        E.cycle()                                      # od razu, żeby odpowiedź zawierała świeży wynik
         return {"ok": True}
     if path == "test":
         ok = E.send("Nadzór: test powiadomienia", "Jeśli to widzisz, powiadomienia działają.", "warn", "nadzor_test")

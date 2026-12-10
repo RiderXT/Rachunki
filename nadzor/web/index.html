@@ -104,7 +104,7 @@ function addItem(p,val){val=val.trim().toLowerCase();if(!val)return;const l=get(
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.add){e.preventDefault();addItem(e.target.dataset.add,e.target.value)}});
 document.addEventListener('click',async e=>{const c=e.target.closest.bind(e.target);let x;if(c('summary .sw'))e.preventDefault();
  if(x=c('[data-go]')){view=x.dataset.go;scrollTo(0,0);if(view==='home'||view==='log')await loadOv();render()}
- else if(x=c('[data-run]')){await api('run',{});setTimeout(loadOv,1500)}
+ else if(x=c('[data-run]')){x.disabled=true;x.textContent='Sprawdzam…';try{await api('run',{})}catch(err){}await loadOv();render();const b=document.querySelector('[data-run]');if(b){b.textContent='Sprawdzono ✓';setTimeout(()=>{if(b.isConnected)b.textContent='Sprawdź teraz'},2000)}}
  else if(x=c('[data-ack]')){await api('ack',{key:x.dataset.ack,hours:24});loadOv()}
  else if(x=c('[data-ack7]')){await api('ack',{key:x.dataset.ack7,hours:168});loadOv()}
  else if(x=c('[data-unack]')){await api('unack',{key:x.dataset.unack});loadOv()}
