@@ -19,6 +19,7 @@ h2{font-size:14px;color:var(--muted);font-weight:600;margin:16px 4px 8px}
 .knob{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;transition:background .2s}
 .knob:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
 .on .knob{background:var(--main)}.on .knob:after{left:21px}
+details.route summary{cursor:pointer;list-style:none;padding:2px 0 8px}details.route{border-left:2px solid var(--line);padding-left:12px;margin:0 0 8px 6px}.tg{border-top:1px solid var(--line)}.tg:first-of-type{border-top:0}
 details.card summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}details summary::-webkit-details-marker{display:none}
 summary .t{flex:1;min-width:0}summary .t b{display:block;font-size:16px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;margin:3px 4px 3px 0;max-width:100%;word-break:break-all}
@@ -87,8 +88,16 @@ function rules(){const T=CF.types;
   ${t.fields.map(f=>field(f,`rules.${i}.params.${f.k}`)).join('')}${learnedLine(r)}
   <div class="row"><button class="btn bad" data-delrule="${i}">Usuń regułę</button></div></details>`});
  h+=`<h2>Nowa reguła</h2><div class="card"><select id="newtype">${Object.entries(T).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('')}</select><div class="row"><button class="btn pri" data-newrule="1">Dodaj regułę</button></div></div>`;return h}
+const RT=n=>{const r=(draft.settings.routes||{})[n]||{};return {sev:r.sev===undefined?Object.keys(SEV):r.sev,off:r.off_rules||[]}};
+const setRT=(n,v)=>{(draft.settings.routes=draft.settings.routes||{})[n]={sev:v.sev,off_rules:v.off}};
 function settings(){const s=draft.settings;
- return `<div class="card"><b>Powiadomienia na telefon</b>${notifySv.length?notifySv.map(n=>`<div class="sw ${s.targets.includes(n)?'on':''}" data-tg="${n}" style="padding:9px 0"><span>${esc(n.replace('notify.','').replace('mobile_app_','Telefon: '))}</span><span class="knob"></span></div>`).join(''):'<div class="msg">Nie znaleziono usług powiadomień.</div>'}<div class="f"><div class="sw ${s.persistent?'on':''}" data-b="settings.persistent"><span>Dodatkowo powiadomienie w panelu HA</span><span class="knob"></span></div></div><div class="row"><button class="btn" data-test="1">Wyślij test</button></div></div>
+ const phone=n=>{const on=s.targets.includes(n),r=RT(n),nm=esc(n.replace('notify.','').replace('mobile_app_',''));
+  return `<div class="tg"><div class="sw ${on?'on':''}" data-tg="${n}" style="padding:9px 0"><span>${nm}</span><span class="knob"></span></div>`+(on?`<details class="route"><summary><small>Co ma trafiać do tego odbiorcy (${r.sev.length} z 3 ważności, ${draft.rules.length-draft.rules.filter(x=>r.off.includes(x.id)).length} z ${draft.rules.length} reguł)</small></summary>
+   <div class="f"><label>Ważność</label>${Object.entries(SEV).map(([k,v])=>`<div class="sw ${r.sev.includes(k)?'on':''}" data-rs="${n}|${k}" style="padding:6px 0"><span>${v}</span><span class="knob"></span></div>`).join('')}</div>
+   <div class="f"><label>Reguły</label>${draft.rules.map(x=>`<div class="sw ${r.off.includes(x.id)?'':'on'}" data-rr="${n}|${esc(x.id)}" style="padding:6px 0"><span>${esc(x.name)}</span><span class="knob"></span></div>`).join('')}</div>
+   <div class="row"><button class="btn" data-test="${n}">Wyślij test na ten telefon</button></div></details>`:'')+`</div>`};
+ return `<div class="card"><b>Powiadomienia na telefon</b><div class="f"><small>Włącz odbiorców, a po rozwinięciu wybierz, jakie alerty ma dostawać każdy z nich.</small></div>${notifySv.length?notifySv.map(phone).join(''):'<div class="msg">Nie znaleziono usług powiadomień.</div>'}<div class="f"><div class="sw ${s.persistent?'on':''}" data-b="settings.persistent"><span>Dodatkowo powiadomienie w panelu HA</span><span class="knob"></span></div></div><div class="row"><button class="btn" data-test="">Wyślij test do wszystkich</button></div></div>
+ <div class="card"><b>Jedna wiadomość zamiast wielu</b><div class="f"><label>Zbieraj alerty przez (min), potem wyślij jedną zbiorczą wiadomość (0 = od razu, osobno)</label><input type="number" data-p="settings.batch_minutes" data-t="num" data-opt="0" value="${s.batch_minutes}"><div class="h">Krytyczne alerty nie czekają i wychodzą od razu.</div></div></div>
  <div class="card"><b>Godziny ciszy</b><div class="f"><small>Ostrzeżenia z nocy dojdą rano, krytyczne zawsze od razu.</small></div><div class="f" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label>Od</label><input type="time" data-p="settings.quiet_from" data-t="text" value="${s.quiet_from}"></div><div><label>Do</label><input type="time" data-p="settings.quiet_to" data-t="text" value="${s.quiet_to}"></div></div></div>
  <div class="card"><b>Podsumowanie dnia</b><div class="f"><small>Informacje (mało ważne) są zbierane w jedną wiadomość o tej godzinie.</small></div><div class="f"><input type="time" data-p="settings.digest_time" data-t="text" value="${s.digest_time}"></div></div>
  <div class="card"><b>Przypomnienia</b><div class="f"><label>Ponów powiadomienie, gdy problem trwa (co ile godzin, 0 = nigdy)</label><input type="number" data-p="settings.renotify_hours" data-t="num" data-opt="0" value="${s.renotify_hours}"></div><div class="f"><div class="sw ${s.notify_resolved?'on':''}" data-b="settings.notify_resolved"><span>Powiadom, gdy problem minie</span><span class="knob"></span></div></div></div>`}
@@ -110,14 +119,16 @@ document.addEventListener('click',async e=>{const c=e.target.closest.bind(e.targ
  else if(x=c('[data-unack]')){await api('unack',{key:x.dataset.unack});loadOv()}
  else if(x=c('[data-ignore]')){if(confirm('Ta encja zostanie dodana do listy ignorowanych w regule. Można to cofnąć w zakładce Reguły. Kontynuować?')){await api('ignore',{key:x.dataset.ignore});await loadOv();loadCfg()}}
  else if(x=c('[data-b]')){const p=x.dataset.b;set(draft,p,!get(draft,p));dirt();x.classList.toggle('on')}
- else if(x=c('[data-tg]')){const t=draft.settings.targets,n=x.dataset.tg;draft.settings.targets=t.includes(n)?t.filter(y=>y!==n):[...t,n];dirt();x.classList.toggle('on')}
+ else if(x=c('[data-tg]')){const t=draft.settings.targets,n=x.dataset.tg;draft.settings.targets=t.includes(n)?t.filter(y=>y!==n):[...t,n];dirt();render()}
+ else if(x=c('[data-rs]')){const [n,k]=x.dataset.rs.split('|'),r=RT(n);r.sev=r.sev.includes(k)?r.sev.filter(y=>y!==k):[...r.sev,k];setRT(n,r);dirt();x.classList.toggle('on')}
+ else if(x=c('[data-rr]')){const [n,k]=x.dataset.rr.split('|'),r=RT(n);r.off=r.off.includes(k)?r.off.filter(y=>y!==k):[...r.off,k];setRT(n,r);dirt();x.classList.toggle('on')}
  else if(x=c('[data-rm]')){const [p,i]=x.dataset.rm.split('|');get(draft,p).splice(+i,1);dirt();render()}
  else if(x=c('[data-addb]')){const inp=x.parentElement.querySelector('input');addItem(x.dataset.addb,inp.value)}
  else if(x=c('[data-rmrow]')){const [p,i]=x.dataset.rmrow.split('|');get(draft,p).splice(+i,1);dirt();keepOpen();render()}
  else if(x=c('[data-addrow]')){const p=x.dataset.addrow,m=p.match(/rules\.(\d+)\.params\.(\w+)/),r=draft.rules[+m[1]],f=CF.types[r.type].fields.find(q=>q.k===m[2]);const row={};f.sub.forEach(s=>row[s.k]=s.kind==='bool'?false:s.kind==='number'?(s.opt?null:0):'');get(draft,p).push(row);dirt();keepOpen();render()}
  else if(x=c('[data-delrule]')){if(confirm('Usunąć tę regułę?')){draft.rules.splice(+x.dataset.delrule,1);dirt();render()}}
  else if(x=c('[data-newrule]')){const t=$('#newtype').value,d=CF.defaults.find(r=>r.type===t),id=t+'_'+(Date.now()%100000);const r=d?JSON.parse(JSON.stringify(d)):{type:t,name:CF.types[t].label,enabled:true,severity:'warn',params:{}};r.id=id;r.enabled=false;r._open=true;if(!d)CF.types[t].fields.forEach(f=>r.params[f.k]=f.kind==='list'||f.kind==='objects'?[]:f.kind==='bool'?false:f.kind==='text'?'':f.min||0);draft.rules.push(r);dirt();render()}
- else if(x=c('[data-test]')){const r=await api('test',{});alert(r.ok?'Wysłano - sprawdź telefon.':'Nie udało się wysłać. Zapisz najpierw wybór telefonów.')}
+ else if(x=c('[data-test]')){const r=await api('test',{target:x.dataset.test});alert(r.ok?'Wysłano - sprawdź telefon.':'Nie udało się wysłać. Zapisz najpierw wybór telefonów.')}
  else if(x=c('[data-save]')){const body=JSON.parse(JSON.stringify(draft));body.rules.forEach(r=>delete r._open);busy=1;await api('config',body);busy=0;await loadCfg();await loadOv();alert('Zapisano.')}});
 function keepOpen(){document.querySelectorAll('details[data-d]').forEach(d=>{if(d.open)draft.rules[+d.dataset.d]._open=true})}
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.d!==undefined&&draft)draft.rules[+d.dataset.d]._open=d.open},true);

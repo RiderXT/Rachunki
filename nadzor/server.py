@@ -46,8 +46,7 @@ def post(path, body):
         E.cycle()                                      # od razu, żeby odpowiedź zawierała świeży wynik
         return {"ok": True}
     if path == "test":
-        ok = E.send("Nadzór: test powiadomienia", "Jeśli to widzisz, powiadomienia działają.", "warn", "nadzor_test")
-        return {"ok": ok}
+        return {"ok": E.send_test(str(body.get("target") or "") or None)}
     key = str(body.get("key", ""))
     with E.lock:
         a = E.st["alerts"].get(key)

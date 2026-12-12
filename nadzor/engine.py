@@ -30,6 +30,10 @@ def dur(minutes):
     return f"{m // 1440} dni"
 
 
+def problems(n):
+    return f"{n} " + ("problem" if n == 1 else "problemy" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "problemów")
+
+
 def match(entity, patterns):
     return any(fnmatch.fnmatchcase(entity, p) for p in patterns)
 
@@ -427,24 +431,65 @@ class Engine:
         a, b = st["quiet_from"], st["quiet_to"]
         return (a <= h < b) if a <= b else (h >= a or h < b)
 
-    def send(self, title, message, sev, tag):
-        st = self.cfg["settings"]
-        ok = False
-        data = {"tag": tag, "group": "nadzor"}
+    def route(self, target):
+        """Ustawienia odbiorcy: które ważności i które reguły ma dostawać (domyślnie wszystko)."""
+        r = (self.cfg["settings"].get("routes") or {}).get(target) or {}
+        sev = r.get("sev")
+        return (set(SEV_ORDER) if sev is None else set(sev)), set(r.get("off_rules") or [])
+
+    @staticmethod
+    def compose(items, title=None):
+        """Jedna wiadomość z listy alertów: pojedynczy alert zachowuje swój tytuł, kilka - zbiorczą listę."""
+        if len(items) == 1 and not title:
+            a = items[0]
+            return a["title"], a["text"] + (" (przypomnienie)" if a.get("notified") else ""), a["sev"], "nadzor_" + a["key"]
+        sev = "critical" if any(a["sev"] == "critical" for a in items) else min((a["sev"] for a in items), key=lambda x: SEV_ORDER[x])
+        lines = [f"- {a['title']}" + (f": {a['text']}" if len(items) <= 4 else "") for a in items[:10]]
+        if len(items) > 10:
+            lines.append(f"...i {len(items) - 10} więcej")
+        return title or f"Nadzór: {problems(len(items))}", "\n".join(lines), sev, f"nadzor_batch_{int(time.time())}"
+
+    def push(self, target, title, message, sev, tag):
+        dom, name = target.split(".", 1)
+        data = {"tag": tag, "group": "nadzor", "push": {"thread-id": "nadzor"}}    # group: Android, thread-id: iOS
         if sev == "critical":
             data.update({"ttl": 0, "priority": "high", "importance": "high"})
+            data["push"]["interruption-level"] = "time-sensitive"
+        return ha.service(dom, name, {"title": title, "message": message, "data": data})
+
+    def send_alerts(self, items, title=None):
+        """Wysyła alerty jako jedną wiadomość do każdego odbiorcy (z jego własnym filtrem). True = załatwione."""
+        st = self.cfg["settings"]
+        if not items:
+            return True
+        ok, tried = False, False
         for t in st["targets"]:
-            dom, name = t.split(".", 1)
-            ok = ha.service(dom, name, {"title": title, "message": message, "data": data}) or ok
+            sevs, off = self.route(t)
+            mine = [a for a in items if a["sev"] in sevs and a.get("rule") not in off]
+            if not mine:
+                continue
+            tried = True
+            ok = self.push(t, *self.compose(mine, title)) or ok
         if st["persistent"] or not st["targets"]:
-            ok = ha.service("persistent_notification", "create", {"title": title, "message": message, "notification_id": tag}) or ok
+            ttl, msg, _, tag = self.compose(items, title)
+            tried = True
+            ok = ha.service("persistent_notification", "create", {"title": ttl, "message": msg, "notification_id": tag}) or ok
+        return ok or not tried            # nikt nie chce tych alertów - nie ponawiaj w nieskończoność
+
+    def send_test(self, target=None):
+        ok = False
+        for t in ([target] if target else self.cfg["settings"]["targets"]):
+            if t in self.cfg["settings"]["targets"]:
+                ok = self.push(t, "Nadzór: test powiadomienia", "Jeśli to widzisz, powiadomienia działają.", "warn", "nadzor_test") or ok
+        if not target and (self.cfg["settings"]["persistent"] or not self.cfg["settings"]["targets"]):
+            ok = ha.service("persistent_notification", "create", {"title": "Nadzór: test powiadomienia", "message": "Jeśli to widzisz, powiadomienia działają.", "notification_id": "nadzor_test"}) or ok
         return ok
 
     def reconcile(self, findings, c):
         st, cfg = self.st, self.cfg["settings"]
         now, first = c["now"], not self.st.get("started")
         alerts = st["alerts"]
-        seen = set()
+        seen, resolved = set(), []
         for f in findings:
             key = f["key"]
             seen.add(key)
@@ -464,16 +509,17 @@ class Engine:
                 st["missing"].pop(key, None)
                 self.log("resolved", a["title"], "Wróciło do normy.", a["rule"])
                 if cfg["notify_resolved"] and a.get("notified") and a["sev"] != "info":
-                    self.send("Nadzór: wróciło do normy", a["title"], "info", "nadzor_" + key)
+                    resolved.append({"key": key, "title": a["title"], "text": "Wróciło do normy.", "sev": a["sev"], "rule": a.get("rule"), "notified": None})
+        if resolved:
+            self.send_alerts(resolved, "Nadzór: wróciło do normy" + (f" ({len(resolved)})" if len(resolved) > 1 else ""))
         if first:
             # pierwsze uruchomienie: bieżące problemy nie spadają lawiną - jedno podsumowanie
             for a in alerts.values():
                 a["notified"] = now.isoformat(timespec="seconds")
             st["started"] = now.isoformat()
-            act = sorted(alerts.values(), key=lambda a: SEV_ORDER[a["sev"]])
+            act = [dict(a, notified=None) for a in sorted(alerts.values(), key=lambda a: SEV_ORDER[a["sev"]]) if a["sev"] != "info"]
             if act:
-                msg = "\n".join("- " + a["title"] for a in act[:8]) + (f"\n...i {len(act) - 8} więcej" if len(act) > 8 else "")
-                self.send(f"Nadzór uruchomiony: {len(act)} bieżących problemów", msg, "warn", "nadzor_start")
+                self.send_alerts(act, f"Nadzór uruchomiony: {problems(len(act))} na starcie")
             return
         due = []
         quiet = self.quiet(c["local"], cfg)
@@ -489,23 +535,25 @@ class Engine:
                 last = datetime.fromisoformat(a.get("reminded") or a["notified"])
                 if (now - last).total_seconds() > cfg["renotify_hours"] * 3600:
                     due.append(a)
-        if len(due) >= 4:
-            if self.send(f"Nadzór: {len(due)} problemów", "\n".join("- " + a["title"] for a in due[:10]), "warn", "nadzor_batch"):
-                for a in due:
-                    a["notified"] = a["reminded"] = now.isoformat(timespec="seconds")
+        # zbieramy alerty przez chwilę i wysyłamy jedną wiadomość; krytyczne nie czekają
+        if due:
+            since = datetime.fromisoformat(st["due_since"]) if st.get("due_since") else now
+            st["due_since"] = since.isoformat(timespec="seconds")
+            if any(a["sev"] == "critical" for a in due) or (now - since).total_seconds() >= cfg["batch_minutes"] * 60:
+                if self.send_alerts(due):
+                    for a in due:
+                        a["reminded"] = now.isoformat(timespec="seconds")
+                        a["notified"] = a["notified"] or a["reminded"]
+                    st["due_since"] = None
         else:
-            for a in due:
-                body = a["text"] + ("" if a["notified"] is None else " (przypomnienie)")
-                if self.send(a["title"], body, a["sev"], "nadzor_" + a["key"]):
-                    a["reminded"] = now.isoformat(timespec="seconds")
-                    a["notified"] = a["notified"] or a["reminded"]
+            st["due_since"] = None
         # podsumowanie dnia: informacje zbiera jedna wiadomość o zadanej godzinie
         today = c["local"].strftime("%Y-%m-%d")
         if c["local"].strftime("%H:%M") >= cfg["digest_time"] and st.get("digest") != today:
             infos = [a for a in alerts.values() if a["sev"] == "info" and not a.get("notified")]
             st["digest"] = today
             if infos:
-                if self.send(f"Nadzór: {len(infos)} informacji", "\n".join("- " + a["title"] for a in infos[:12]), "info", "nadzor_digest"):
+                if self.send_alerts([dict(a, notified=None) for a in infos], f"Nadzór: {len(infos)} informacji"):
                     for a in infos:
                         a["notified"] = now.isoformat(timespec="seconds")
 

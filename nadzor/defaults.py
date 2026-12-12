@@ -68,7 +68,7 @@ def metric(entity, name, mx=None, mn=None, anomaly=True):
 
 DEFAULT = {
     "settings": {"targets": [], "quiet_from": "23:00", "quiet_to": "07:00", "digest_time": "08:00", "renotify_hours": 12,
-                 "notify_resolved": False, "persistent": False},
+                 "notify_resolved": False, "persistent": False, "batch_minutes": 3, "routes": {}},
     "rules": [
         {"id": "offline", "type": "offline", "name": "Urządzenia niedostępne", "enabled": True, "severity": "warn",
          "params": {"minutes": 30, "domains": ["light", "switch", "fan", "climate", "cover", "lock", "alarm_control_panel"], "watch": [],
@@ -166,6 +166,11 @@ def clean(cfg):
     st["digest_time"] = hhmm(s.get("digest_time"), "08:00")
     st["renotify_hours"] = _num(s.get("renotify_hours", 12), 0, 720)
     st["notify_resolved"], st["persistent"] = bool(s.get("notify_resolved")), bool(s.get("persistent"))
+    st["batch_minutes"] = _num(s.get("batch_minutes", 3), 0, 60)
+    for t, r in (s.get("routes") or {}).items():
+        if t in st["targets"] and isinstance(r, dict):
+            st["routes"][t] = {"sev": [x for x in SEVERITIES if x in (r.get("sev") if r.get("sev") is not None else SEVERITIES)],
+                               "off_rules": sorted({re.sub(r"[^a-z0-9_]", "", str(x).lower())[:40] for x in (r.get("off_rules") or [])} - {""})[:100]}
     rules, seen = [], set()
     for r in (cfg or {}).get("rules") or []:
         try:
