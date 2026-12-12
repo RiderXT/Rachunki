@@ -64,8 +64,10 @@ def history(entities, hours, daily=False, points=60):
     hours = max(1, min(hours, 336 if daily else 168))
 
     def fetch(names, start):
+        # bez end_time Home Assistant zwraca tylko dobę od początku okna - dłuższe wykresy urywały się w połowie
+        end = datetime.now(timezone.utc)
         return ha(f"history/period/{start.strftime('%Y-%m-%dT%H:%M:%S')}+00:00?filter_entity_id={','.join(names)}"
-                  "&minimal_response&no_attributes")
+                  f"&end_time={end.strftime('%Y-%m-%dT%H:%M:%S')}%2B00:00&minimal_response&no_attributes")
 
     def load():
         now = datetime.now(timezone.utc)
