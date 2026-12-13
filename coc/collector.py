@@ -96,6 +96,18 @@ class Collector:
                     c.execute("INSERT OR IGNORE INTO battles VALUES (?,?,?)",
                               (tag, str(b.get("battleTimestamp", "")), json.dumps(b, sort_keys=True)))
                 c.commit()
+                self.ranked(c, tag, p)
+            self.fetch(c, "tiers", "/leaguetiers", 86000)
+
+    def ranked(self, c, tag, p):
+        """Historia sezonów rankingowych oraz logi ataków i obron z bieżącej i poprzedniej grupy."""
+        q = urllib.parse.quote
+        self.fetch(c, "lh:" + tag, f"/players/{q(tag)}/leaguehistory", 21000)
+        for prefix, every in (("current", 3500), ("previous", 86000)):
+            group, season = (p or {}).get(prefix + "LeagueGroupTag"), (p or {}).get(prefix + "LeagueSeasonId")
+            if group and season and group != "#0":
+                # klucz z numerem sezonu, więc starsze tygodnie zostają w bazie
+                self.fetch(c, f"lg:{tag}:{season}", f"/leaguegroup/{q(group)}/{season}?playerTag={q(tag)}", every)
 
     def cwl(self, c, base):
         group = self.fetch(c, "cwl", base + "/currentwar/leaguegroup", 3500)
