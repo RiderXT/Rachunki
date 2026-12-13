@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clash of Clans</title>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#eef2fb;background:radial-gradient(circle at 85% 0,#1b2a55,transparent 340px) #060913;min-height:100vh;padding-bottom:76px}
+main{max-width:960px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+h1,h2{margin:0}h2{font-size:19px}.m{color:#8e9ab3;font-size:13px}
+.card{background:#0d1424;border:1px solid #1f2c47;border-radius:18px;padding:16px;cursor:default}
+.red{background:#1c111d;border-color:#6b2a37}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:10px}
+.tile{background:#0a101e;border:1px solid #1f2c47;border-radius:12px;padding:8px;text-align:center;font-size:12px}.tile b{display:block;font-size:16px;margin-top:4px}.max{border-color:#8a6a18}.max b{color:#ffc531}
+.boxes{display:flex;flex-wrap:wrap;gap:8px}.box{flex:1 1 110px;background:#0a101e;border:1px solid #1f2c47;border-radius:12px;padding:9px 12px}.box b{display:block;font-size:21px}
+.bar{height:8px;border-radius:4px;background:#1a243a;margin:5px 0 10px}.bar i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,#10a7e8,#25d6a0)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #1f2c47}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;background:#0a1222;border-top:1px solid #1f2c47}
+button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde0;font:700 14px inherit;cursor:pointer}nav button{flex:1}button.on{background:#08689b;color:#fff}
+</style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav>
+<script>
+const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil',ranked:'Ranking'};
+let D,page='home',sel,sort='reliability';
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const box=(l,v)=>`<div class="box"><span class="m">${l}</span><b>${esc(v)}</b></div>`;
+const bar=p=>`<div class="bar"><i style="width:${Number(p)||0}%"></i></div>`;
+function home(){
+  const w=D.war;let h=`<h1>${esc(D.clan||D.clanTag)}</h1>`;
+  if(w){const s=Math.max(0,w.end-Date.now()/1000);
+    h+=`<section class="card"><span class="m">NA ŻYWO · vs ${esc(w.opponent)}</span><h1>${w.stars} : ${w.theirs}</h1><div class="m">Do końca ${Math.floor(s/3600)} h ${Math.floor(s%3600/60)} min</div></section>
+    <section class="card red"><h2>Zaległe ataki: ${w.left.reduce((a,x)=>a+x[1],0)}</h2>${w.left.map(x=>`<div class="row"><span>${esc(x[0])}</span><b>${x[1]}</b></div>`).join('')}</section>`;
+  }else h+='<section class="card">Teraz nie ma trwającej wojny.</section>';
+  return h+`<div class="boxes">${box('Gracze',D.players.filter(p=>p.inClan).length)}${box('Zapisane wojny',D.wars)}</div>`;
+}
+function players(){
+  const val=p=>(sort==='dev'?p.dev:p.war?.[sort])??-1;
+  return '<h1>Gracze</h1><div>'+[['reliability','Niezawodność'],['avg','Średnia ★'],['tripleRate','Trójki'],['dev','Rozbudowa']].map(([k,n])=>`<button class="${sort===k?'on':''}" data-sort="${k}">&nbsp;${n}&nbsp;</button>`).join('')+'</div><div class="grid">'+
+  D.players.filter(p=>p.inClan).sort((a,b)=>val(b)-val(a)).map(p=>`<article class="card" data-tag="${esc(p.tag)}" style="cursor:pointer"><button data-tag="${esc(p.tag)}" style="padding:0;color:#eef2fb;font-size:17px">${esc(p.name)}</button><div class="m">Ratusz ${esc(p.th)}</div>
+  <div class="row"><span>Niezawodność</span><b>${esc(p.war?.reliability)}</b></div><div class="row"><span>Średnia ★ / trójki %</span><b>${esc(p.war?.avg)} / ${esc(p.war?.tripleRate)}</b></div><div class="row"><span>Pominięte ataki</span><b>${esc(p.war?.missed)}</b></div>
+  <div class="row"><span>Rozbudowa armii</span><b>${esc(p.dev)}%</b></div>${bar(p.dev)}</article>`).join('')+'</div>';
+}
+function profile(){
+  const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza. Poczekaj na pierwsze pobranie.</section>';
+  const w=p.war||{};
+  return `<h1>${esc(p.name)}</h1><div class="m">${esc(p.tag)} · ratusz ${esc(p.th)}</div>
+  <div class="boxes">${box('Puchary',p.trophies)}${box('Gwiazdki woj.',p.warStars)}${box('Donacje',p.donations)}${box('Otrzymane',p.received)}${box('Stolica',p.capital)}</div>
+  <section class="card"><h2>Wojny (od uruchomienia)</h2><div class="boxes">${box('Niezawodność',w.reliability)}${box('Śr. ★',w.avg)}${box('Śr. zniszcz. %',w.destruction)}${box('3★ %',w.tripleRate)}${box('Pominięte',w.missed)}</div></section>
+  <section class="card"><h2>Rozbudowa armii: ${esc(p.dev)}%</h2><div class="m">poziomy / maksimum w grze</div>${Object.entries(p.cats).map(([n,c])=>`<div class="row"><span>${n}</span><b>${c.pct}%</b></div>${bar(c.pct)}`).join('')}</section>`+
+  Object.entries(p.cats).map(([n,c])=>`<section class="card"><h2>${n}</h2><div class="tiles">${c.items.map(([name,l,m])=>`<div class="tile ${l>=m?'max':''}">${esc(name)}<b>${l} / ${m}</b></div>`).join('')}</div></section>`).join('');
+}
+function ranked(){
+  return '<h1>Ranking</h1>'+D.players.slice().sort((a,b)=>b.trophies-a.trophies).map((p,i)=>`<section class="card"><div class="row" style="border:0"><b>${i+1}. ${esc(p.name)}</b><b>${esc(p.trophies)}</b></div>${p.battles.slice(0,5).map(b=>`<div class="row m"><span>${b.attack?'Atak':'Obrona'} · ${esc(b.battleType)}</span><span>${esc(b.stars)}★ · ${esc(b.destructionPercentage)}%</span></div>`).join('')}</section>`).join('');
+}
+function draw(){
+  document.getElementById('nav').innerHTML=Object.entries(PAGES).map(([k,n])=>`<button data-page="${k}" class="${k===page?'on':''}">${n}</button>`).join('');
+  if(D)document.getElementById('app').innerHTML=(D.error?`<section class="card red">${esc(D.error)}</section>`:'')+({home,players,profile,ranked})[page]();
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-page],[data-sort],[data-tag]');if(!t)return;const d=t.dataset;
+  if(d.page){page=d.page;sel=null}else if(d.sort)sort=d.sort;else{sel=d.tag;page='profile'}draw();scrollTo(0,0)});
+async function load(){try{D=await (await fetch('api/data')).json();draw()}catch(e){document.getElementById('app').textContent='Błąd: '+e.message}}
+draw();load();setInterval(load,60000);
+</script></body></html>

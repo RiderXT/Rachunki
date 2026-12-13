@@ -1,0 +1,26 @@
+name: Clash of Clans
+version: "0.1.0"
+slug: coc_staty
+description: Statystyki klanu i gracza z API Clash of Clans
+url: https://github.com/RiderXT/Rachunki
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_title: Clash of Clans
+panel_icon: mdi:sword-cross
+panel_admin: false
+map: []
+options:
+  api_token: ""
+  clan_tag: "#80R0CJUR"
+  player_tag: "#YQY2UCUPL"
+  api_url: "https://cocproxy.royaleapi.dev/v1"
+schema:
+  api_token: password
+  clan_tag: str
+  player_tag: str
+  api_url: url
