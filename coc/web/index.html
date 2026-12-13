@@ -44,7 +44,7 @@ function profile(){
   return `<h1>${esc(p.name)}</h1><div class="m">${esc(p.tag)} · ratusz ${esc(p.th)}</div>
   <div class="boxes">${box('Puchary',p.trophies)}${box('Gwiazdki woj.',p.warStars)}${box('Donacje',p.donations)}${box('Otrzymane',p.received)}${box('Stolica',p.capital)}</div>
   <section class="card"><h2>Wojny (od uruchomienia)</h2><div class="boxes">${box('Niezawodność',w.reliability)}${box('Śr. ★',w.avg)}${box('Śr. zniszcz. %',w.destruction)}${box('3★ %',w.tripleRate)}${box('Pominięte',w.missed)}</div></section>
-  <section class="card"><h2>Rozbudowa armii: ${esc(p.dev)}%</h2><div class="m">poziomy / maksimum w grze</div>${Object.entries(p.cats).map(([n,c])=>`<div class="row"><span>${n}</span><b>${c.pct}%</b></div>${bar(c.pct)}`).join('')}</section>`+
+  <section class="card"><h2>Rozbudowa armii na TH${esc(p.th)}: ${esc(p.dev)}%</h2><div class="m">poziomy / maksimum dla tego ratusza (tylko posiadane)</div>${Object.entries(p.cats).map(([n,c])=>`<div class="row"><span>${n}</span><b>${c.pct}%</b></div>${bar(c.pct)}`).join('')}</section>`+
   Object.entries(p.cats).map(([n,c])=>`<section class="card"><h2>${n}</h2><div class="tiles">${c.items.map(([name,l,m])=>`<div class="tile ${l>=m?'max':''}" title="${esc(name)}">${ico(name)}<b>${l} / ${m}</b></div>`).join('')}</div></section>`).join('')+'<div class="m">Strona nieoficjalna, niezatwierdzona przez Supercell: www.supercell.com/fan-content-policy</div>';
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';

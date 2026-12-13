@@ -2,12 +2,16 @@
 import json
 from contextlib import closing
 from datetime import datetime, timezone
+from pathlib import Path
 
 from collector import db, get
 
 
 # super jednostki bez "Super" w nazwie
 SUPER = {"Sneaky Goblin", "Rocket Balloon", "Inferno Dragon", "Ice Hound"}
+
+
+TH = json.loads((Path(__file__).parent / "thmax.json").read_text(encoding="utf-8"))
 
 
 def when(s):
@@ -44,18 +48,35 @@ def war_stats(wars):
 
 
 def development(p):
-    """% rozbudowy armii: poziomy gracza / maksimum w grze (tylko wioska główna)."""
+    """% rozbudowy: poziomy gracza / maksimum dostępne na jego ratuszu (tylko wioska główna).
+
+    thmax.json: dla każdej nazwy wymagany ratusz kolejnych poziomów (ClashKingAssets, listopad 2026).
+    Dla nazw spoza pliku zostaje maksimum z całej gry, które podaje API."""
+    th = p.get("townHallLevel") or 0
+
+    def limit(i):
+        req = TH["req"].get(i["name"])
+        top = sum(t <= th for t in req) if req else i["maxLevel"]
+        return max(top, i["level"])          # gdy gra wyprzedzi plik
+
+    def unit(i):
+        name = i.get("name", "")
+        return (i.get("village") == "home" and not name.startswith("Super ")
+                and name not in SUPER and not name.endswith(" Squad"))
+
+    troops = [i for i in p.get("troops", []) if unit(i)]
+    groups = (("Bohaterowie", p.get("heroes", [])), ("Ekwipunek", p.get("heroEquipment", [])),
+              ("Wojska", [i for i in troops if i["name"] not in TH["pets"] + TH["siege"]]),
+              ("Maszyny oblężnicze", [i for i in troops if i["name"] in TH["siege"]]),
+              ("Zwierzaki", [i for i in troops if i["name"] in TH["pets"]]),
+              ("Zaklęcia", p.get("spells", [])))
     cats = {}
-    for label, key in (("Bohaterowie", "heroes"), ("Ekwipunek", "heroEquipment"),
-                       ("Wojska i zwierzaki", "troops"), ("Zaklęcia", "spells")):
-        items = [i for i in p.get(key, []) if i.get("village") == "home"
-                 and not i.get("name", "").startswith("Super ")
-                 and i.get("name") not in SUPER and not i.get("name", "").endswith(" Squad")]
+    for label, found in groups:
+        items = [[i["name"], i["level"], limit(i)] for i in found if unit(i)]
         if items:
-            cats[label] = {"pct": round(100 * sum(i["level"] for i in items) / sum(i["maxLevel"] for i in items)),
-                           "items": [[i["name"], i["level"], i["maxLevel"]] for i in items]}
-    every = [i for c in cats.values() for i in c["items"]]
-    total = round(100 * sum(i[1] for i in every) / sum(i[2] for i in every)) if every else None
+            cats[label] = {"pct": round(100 * sum(x[1] for x in items) / sum(x[2] for x in items)), "items": items}
+    every = [x for c in cats.values() for x in c["items"]]
+    total = round(100 * sum(x[1] for x in every) / sum(x[2] for x in every)) if every else None
     return total, cats
 
 
