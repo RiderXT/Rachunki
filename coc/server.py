@@ -1,6 +1,7 @@
 """Panel Clash of Clans (ingress) + kolektor w tle. Dane: SQLite w /data."""
 import json
 import os
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,6 +13,18 @@ DB = os.environ.get("DB_PATH", "/data/coc.sqlite")
 OPTIONS = os.environ.get("OPTIONS_PATH", "/data/options.json")
 ALLOW = os.environ.get("ALLOW_IP", "172.30.32.2")      # bramka ingress Home Assistant
 WEB = Path(__file__).parent / "web" / "index.html"
+ICONS = Path(os.environ.get("ICONS_PATH", "/share/coc-icons"))  # własne ikony użytkownika
+TYPES = {".png": "image/png", ".webp": "image/webp"}
+
+
+def icon(name):
+    """Plik ikony po nazwie jednostki: 'P.E.K.K.A' -> pekka.png / pekka.webp."""
+    if re.fullmatch(r"[a-z0-9]+", name):
+        for ext, kind in TYPES.items():
+            f = ICONS / (name + ext)
+            if f.is_file():
+                return f.read_bytes(), kind
+    return None
 
 collector = Collector(json.loads(Path(OPTIONS).read_text()), DB)
 
@@ -20,7 +33,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.client_address[0] != ALLOW:
             return self.send_error(403)
-        if self.path.split("?")[0].endswith("/api/data"):
+        path = self.path.split("?")[0]
+        if "/api/icon/" in path:
+            found = icon(path.rsplit("/", 1)[1])
+            if not found:
+                return self.send_error(404)
+            body, kind = found
+        elif path.endswith("/api/data"):
             body = json.dumps(stats.build(DB, collector.clan, collector.player, collector.error)).encode()
             kind = "application/json"
         else:
