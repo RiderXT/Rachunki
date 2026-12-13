@@ -26,10 +26,12 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .u img{width:100%;height:100%;object-fit:cover}.u i{position:absolute;left:2px;bottom:2px;min-width:17px;padding:0 2px;border-radius:4px;background:#111a;border:1px solid #fff;font:800 12px/16px system-ui;font-style:normal}
 .u.max i{background:#e79a12}.u.late{border-color:#ff5068}.u.late i{background:#c2283f}.u.locked{filter:grayscale(1) brightness(.85)}
 #info{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#000d;padding:8px 14px;border-radius:999px;font-weight:700;white-space:nowrap}#info:empty{display:none}
+.wrap{overflow-x:auto}.board th[data-sort]{cursor:pointer}.board tr[data-tag]{cursor:pointer}.board .by{color:#25d6a0}.board tr.me td{background:#14304a}
+.board th:nth-child(-n+2),.board td:nth-child(-n+2){position:sticky;left:0;background:#0d1424;z-index:1}.board th:nth-child(1),.board td:nth-child(1){width:22px;min-width:22px}.board th:nth-child(2),.board td:nth-child(2){left:38px;max-width:120px;overflow:hidden;text-overflow:ellipsis}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil'};
-let D,page='home',tab='profile',sel,sort='reliability';
+let D,page='home',tab='profile',sel,sort='league',flip=false;
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const box=(l,v)=>`<div class="box"><span class="m">${l}</span><b>${esc(v)}</b></div>`;
 const bar=p=>`<div class="bar"><i style="width:${Number(p)||0}%"></i></div>`;
@@ -41,12 +43,30 @@ function home(){
   }else h+='<section class="card">Teraz nie ma trwającej wojny.</section>';
   return h+`<div class="boxes">${box('Gracze',D.players.filter(p=>p.inClan).length)}${box('Zapisane wojny',D.wars)}</div>`;
 }
+// kolumny tabeli: klucz, nagłówek, wartość do sortowania, co pokazać, -1 gdy mniej znaczy lepiej
+const COLS=[
+ ['league','Liga',p=>p.card.leagueId?p.card.leagueId*1e5+(p.trophies||0):null,p=>p.card.league],
+ ['trophies','Puchary',p=>p.trophies],
+ ['th','TH',p=>p.th],
+ ['atk','Atak ★',p=>p.stats.atk.all.avg,p=>p.stats.atk.all.avg?.toFixed(2)],
+ ['triple','Trójki %',p=>p.stats.atk.all.triple],
+ ['def','Obrona ★',p=>p.stats.def.all.avg,p=>p.stats.def.all.avg?.toFixed(2),-1],
+ ['war','Wojny ★',p=>p.war?.avg,p=>p.war?.avg?.toFixed(2)],
+ ['rel','Niezawodność',p=>p.war?.reliability],
+ ['missed','Pominięte',p=>p.war?.missed,null,-1],
+ ['dev','Rozbudowa %',p=>p.dev],
+ ['behind','Zaległości',p=>p.behind,null,-1],
+ ['don','Przekazane',p=>p.donations],
+ ['rec','Otrzymane',p=>p.received],
+ ['stars','Gwiazdki woj.',p=>p.warStars]];
 function players(){
-  const val=p=>(sort==='dev'||sort==='trophies'?p[sort]:p.war?.[sort])??-1;
-  return '<h1>Gracze</h1><div>'+[['reliability','Niezawodność'],['avg','Średnia ★'],['tripleRate','Trójki'],['dev','Rozbudowa'],['trophies','Puchary']].map(([k,n])=>`<button class="${sort===k?'on':''}" data-sort="${k}">&nbsp;${n}&nbsp;</button>`).join('')+'</div><div class="grid">'+
-  D.players.filter(p=>p.inClan).sort((a,b)=>val(b)-val(a)).map(p=>`<article class="card" data-tag="${esc(p.tag)}" style="cursor:pointer"><button data-tag="${esc(p.tag)}" style="padding:0;color:#eef2fb;font-size:17px">${esc(p.name)}</button><div class="m">Ratusz ${esc(p.th)}</div>
-  <div class="row"><span>Puchary</span><b>${esc(p.trophies)}</b></div><div class="row"><span>Niezawodność</span><b>${esc(p.war?.reliability)}</b></div><div class="row"><span>Średnia ★ / trójki %</span><b>${esc(p.war?.avg)} / ${esc(p.war?.tripleRate)}</b></div><div class="row"><span>Pominięte ataki</span><b>${esc(p.war?.missed)}</b></div>
-  <div class="row"><span>Zaległości z poprzednich TH</span><b>${esc(p.behind)}</b></div><div class="row"><span>Rozbudowa armii</span><b>${esc(p.dev)}%</b></div>${bar(p.dev)}</article>`).join('')+'</div>';
+  const col=COLS.find(c=>c[0]===sort)||COLS[0],val=col[2],dir=(col[4]||1)*(flip?-1:1);
+  // brak danych zawsze na końcu
+  const list=D.players.filter(p=>p.inClan).sort((a,b)=>{const x=val(a),y=val(b);return x==null?(y==null?0:1):y==null?-1:(y-x)*dir||(b.trophies||0)-(a.trophies||0)});
+  const arrow=dir>0?' ▼':' ▲';
+  return `<h1>Gracze</h1><div class="m">Dotknij nagłówka, aby posortować od najlepszego. Drugie dotknięcie odwraca kolejność.</div>
+  <section class="card wrap" style="padding:0"><table class="board"><tr><th>#</th><th>Gracz</th>${COLS.map(c=>`<th data-sort="${c[0]}" class="${c[0]===col[0]?'by':''}">${c[1]}${c[0]===col[0]?arrow:''}</th>`).join('')}</tr>
+  ${list.map((p,i)=>`<tr data-tag="${esc(p.tag)}" class="${p.tag===D.me?'me':''}"><td>${i+1}</td><td><b>${esc(p.name)}</b></td>${COLS.map(c=>`<td class="${c[0]===col[0]?'by':''}">${esc((c[3]||c[2])(p))}</td>`).join('')}</tr>`).join('')}</table></section>`;
 }
 // ikona z /share/coc-icons; gdy pliku brak, zostaje nazwa
 const ico=n=>`<img src="api/icon/${n.toLowerCase().replace(/[^a-z0-9]/g,'')}" alt="${esc(n)}" loading="lazy" onerror="this.replaceWith(this.alt)">`;
@@ -165,12 +185,14 @@ const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$
 function draw(){
   document.getElementById('nav').innerHTML=Object.entries(PAGES).map(([k,n])=>`<button data-page="${k}" class="${k===page?'on':''}">${n}</button>`).join('');
   const open=[...document.querySelectorAll('details[open] summary span:first-child')].map(e=>e.textContent);
+  const side=document.querySelector('.wrap')?.scrollLeft;
   if(D)document.getElementById('app').innerHTML=(D.error?`<section class="card red">${esc(D.error)}</section>`:'')+({home,players,profile})[page]();
   document.querySelectorAll('details summary span:first-child').forEach(e=>{if(open.includes(e.textContent))e.closest('details').open=true});
+  const w=document.querySelector('.wrap');if(w&&side)w.scrollLeft=side;
 }
 document.addEventListener('click',e=>{const u=e.target.closest('[data-info]');document.getElementById('info').textContent=u?u.dataset.info:'';
   const t=e.target.closest('[data-page],[data-sort],[data-tag],[data-sub]');if(!t)return;const d=t.dataset;
-  if(d.page){page=d.page;sel=null;tab='profile'}else if(d.sub)tab=d.sub;else if(d.sort)sort=d.sort;else{sel=d.tag;page='profile';tab='profile'}draw();if(!d.sub)scrollTo(0,0)});
+  if(d.page){page=d.page;sel=null;tab='profile'}else if(d.sub)tab=d.sub;else if(d.sort){flip=sort===d.sort&&!flip;sort=d.sort}else{sel=d.tag;page='profile';tab='profile'}draw();if(!d.sub&&!d.sort)scrollTo(0,0)});
 async function load(){try{D=await (await fetch('api/data')).json();draw()}catch(e){document.getElementById('app').textContent='Błąd: '+e.message}}
 draw();load();setInterval(load,60000);
 </script></body></html>

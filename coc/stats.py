@@ -191,6 +191,7 @@ def build(path, clan_tag, player_tag, error):
             card = dict(exp=p.get("expLevel"), clan=owner.get("name"),
                         badge=(owner.get("badgeUrls") or {}).get("medium"),
                         league=(p.get("leagueTier") or {}).get("name"),
+                        leagueId=(p.get("leagueTier") or {}).get("id"),
                         leagueIcon=((p.get("leagueTier") or {}).get("iconUrls") or {}).get("large")
                         or ((p.get("leagueTier") or {}).get("iconUrls") or {}).get("small"),
                         bestTrophies=p.get("bestTrophies"), legendTrophies=legend.get("legendTrophies"),
