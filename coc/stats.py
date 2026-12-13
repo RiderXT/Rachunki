@@ -6,6 +6,10 @@ from datetime import datetime, timezone
 from collector import db, get
 
 
+# super jednostki bez "Super" w nazwie
+SUPER = {"Sneaky Goblin", "Rocket Balloon", "Inferno Dragon", "Ice Hound"}
+
+
 def when(s):
     return datetime.strptime(s, "%Y%m%dT%H%M%S.%fZ").replace(tzinfo=timezone.utc).timestamp() if s else 0
 
@@ -45,7 +49,8 @@ def development(p):
     for label, key in (("Bohaterowie", "heroes"), ("Ekwipunek", "heroEquipment"),
                        ("Wojska i zwierzaki", "troops"), ("Zaklęcia", "spells")):
         items = [i for i in p.get(key, []) if i.get("village") == "home"
-                 and not i.get("name", "").startswith("Super ")]
+                 and not i.get("name", "").startswith("Super ")
+                 and i.get("name") not in SUPER and not i.get("name", "").endswith(" Squad")]
         if items:
             cats[label] = {"pct": round(100 * sum(i["level"] for i in items) / sum(i["maxLevel"] for i in items)),
                            "items": [[i["name"], i["level"], i["maxLevel"]] for i in items]}

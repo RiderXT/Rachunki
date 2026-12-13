@@ -1,5 +1,5 @@
 name: Clash of Clans
-version: "0.1.0"
+version: "0.1.1"
 slug: coc_staty
 description: Statystyki klanu i gracza z API Clash of Clans
 url: https://github.com/RiderXT/Rachunki
@@ -17,7 +17,7 @@ map: []
 options:
   api_token: ""
   clan_tag: "#80R0CJUR"
-  player_tag: "#YQY2UCUPL"
+  player_tag: "#YQY2UCYPL"
   api_url: "https://cocproxy.royaleapi.dev/v1"
 schema:
   api_token: password

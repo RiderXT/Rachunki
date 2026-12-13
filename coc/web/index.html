@@ -45,8 +45,9 @@ function profile(){
   <section class="card"><h2>Rozbudowa armii: ${esc(p.dev)}%</h2><div class="m">poziomy / maksimum w grze</div>${Object.entries(p.cats).map(([n,c])=>`<div class="row"><span>${n}</span><b>${c.pct}%</b></div>${bar(c.pct)}`).join('')}</section>`+
   Object.entries(p.cats).map(([n,c])=>`<section class="card"><h2>${n}</h2><div class="tiles">${c.items.map(([name,l,m])=>`<div class="tile ${l>=m?'max':''}">${esc(name)}<b>${l} / ${m}</b></div>`).join('')}</div></section>`).join('');
 }
+const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function ranked(){
-  return '<h1>Ranking</h1>'+D.players.slice().sort((a,b)=>b.trophies-a.trophies).map((p,i)=>`<section class="card"><div class="row" style="border:0"><b>${i+1}. ${esc(p.name)}</b><b>${esc(p.trophies)}</b></div>${p.battles.slice(0,5).map(b=>`<div class="row m"><span>${b.attack?'Atak':'Obrona'} · ${esc(b.battleType)}</span><span>${esc(b.stars)}★ · ${esc(b.destructionPercentage)}%</span></div>`).join('')}</section>`).join('');
+  return '<h1>Ranking</h1>'+D.players.slice().sort((a,b)=>b.trophies-a.trophies).map((p,i)=>`<section class="card"><div class="row" style="border:0"><b>${i+1}. ${esc(p.name)}</b><b>${esc(p.trophies)}</b></div>${p.battles.slice(0,5).map(b=>`<div class="row m"><span>${b.attack?'Atak':'Obrona'} · ${esc({ranked:'rankingowa',homeVillage:'zwykła'}[b.battleType]||b.battleType)}${b.opponentName?' · '+esc(b.opponentName)+' (TH'+esc(b.opponentTownHallLevel)+')':''} · ${esc(bt(b.battleTimestamp))}</span><span>${esc(b.stars)}★ · ${esc(b.destructionPercentage)}%</span></div>`).join('')}</section>`).join('');
 }
 function draw(){
   document.getElementById('nav').innerHTML=Object.entries(PAGES).map(([k,n])=>`<button data-page="${k}" class="${k===page?'on':''}">${n}</button>`).join('');
