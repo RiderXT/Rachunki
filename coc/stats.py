@@ -184,7 +184,19 @@ def build(path, clan_tag, player_tag, error):
                         trophies=table[rank - 1].get("leagueTrophies") if rank else None)
             # z grup zostają tylko logi gracza; lista 100 uczestników jest za duża na odpowiedź
             logs = {k: {"atk": v.get("attackLogs", []), "def": v.get("defenseLogs", [])} for k, v in groups.items()}
+            squads = [[i["name"], i["level"], i["maxLevel"]] for i in p.get("troops", [])
+                      if i.get("name", "").endswith(" Squad")]
+            legend = p.get("legendStatistics") or {}
+            owner = p.get("clan") or {}
+            card = dict(exp=p.get("expLevel"), clan=owner.get("name"),
+                        badge=(owner.get("badgeUrls") or {}).get("medium"),
+                        league=(p.get("leagueTier") or {}).get("name"),
+                        leagueIcon=((p.get("leagueTier") or {}).get("iconUrls") or {}).get("large")
+                        or ((p.get("leagueTier") or {}).get("iconUrls") or {}).get("small"),
+                        bestTrophies=p.get("bestTrophies"), legendTrophies=legend.get("legendTrophies"),
+                        bestRank=(legend.get("bestSeason") or {}).get("rank"))
             players.append(dict(
+                card=card, squads=squads,
                 seasons=seasons, groups=logs, week=week, warlog=warlog, warform=warform,
                 stats=analysis(every), history=history,
                 tag=tag, name=p.get("name"), th=p.get("townHallLevel"), role=p.get("role"),

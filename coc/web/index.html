@@ -14,7 +14,19 @@ h1,h2{margin:0}h2{font-size:19px}.m{color:#8e9ab3;font-size:13px}
 .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #1f2c47}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;background:#0a1222;border-top:1px solid #1f2c47}
 button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde0;font:700 14px inherit;cursor:pointer}nav button{flex:1;font-size:13px}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}th,td{padding:7px 8px;text-align:left;border-top:1px solid #1f2c47}th{color:#8e9ab3;font-weight:600}summary{cursor:pointer;list-style:none}.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid #1f2c47;padding-bottom:8px}.tabs button{white-space:nowrap;padding:0 14px}button.on{background:#08689b;color:#fff}
-</style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav>
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));background:#6d7798;border:4px solid #8d97b5;border-radius:14px;overflow:hidden;color:#fff;text-shadow:0 1px 2px #000}.hero>div{padding:14px}.hero .m{color:#e3e8f7}
+.who{display:flex;gap:12px;align-items:center}.who b{font-size:22px}.xp{display:grid;place-items:center;min-width:54px;height:54px;border-radius:50%;background:#2f8fd8;border:3px solid #9fe0ff;font:800 18px system-ui}
+.mid{display:flex;flex-direction:column;align-items:center;gap:4px}.badge{width:92px;height:92px}.big{font-size:20px}
+.lg{display:flex;gap:10px;align-items:center;background:#5b6486;border-radius:8px;padding:8px;margin-bottom:6px}.lg b,.lg span{display:block}.lgi{width:56px;height:56px}
+.hero .don{grid-column:1/-1;display:flex;gap:24px;flex-wrap:wrap;background:#4d4c7a;padding:10px 14px}
+.village{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:8px;background:#6d7798;border:4px solid #8d97b5;border-radius:14px;padding:8px}@media(max-width:640px){.village{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:8px}.panel{background:#7a84a4;border-radius:10px;padding:10px;text-shadow:0 1px 2px #000}.panel h2{margin-bottom:8px;font-size:17px}
+.th{display:flex;flex-direction:column;align-items:center}.th img{width:160px;height:160px;object-fit:contain}
+.units{display:flex;flex-wrap:wrap;gap:5px}.u{position:relative;width:52px;height:52px;min-height:0;padding:0;border-radius:8px;border:2px solid #c3cbe6;background:linear-gradient(#5a6fb5,#8ea3dd);overflow:hidden;font-size:9px;color:#fff}
+.u img{width:100%;height:100%;object-fit:cover}.u i{position:absolute;left:2px;bottom:2px;min-width:17px;padding:0 2px;border-radius:4px;background:#111a;border:1px solid #fff;font:800 12px/16px system-ui;font-style:normal}
+.u.max i{background:#e79a12}.u.late{border-color:#ff5068}.u.late i{background:#c2283f}.u.locked{filter:grayscale(1) brightness(.85)}
+#info{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#000d;padding:8px 14px;border-radius:999px;font-weight:700;white-space:nowrap}#info:empty{display:none}
+</style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil'};
 let D,page='home',tab='profile',sel,sort='reliability';
@@ -45,10 +57,46 @@ function late(p){
   if(!list.length)return `<section class="card"><h2>${head}</h2><div class="m">Wszystko co najmniej na maksimum TH${p.th-1}.</div></section>`;
   return `<section class="card red"><h2>${head}</h2><div class="m">poziom / minimum, czyli maksimum TH${p.th-1}</div>${list.sort((a,b)=>(b[3]-b[1])-(a[3]-a[1])).map(([n,l,,prev])=>`<div class="row"><span>${esc(n)}</span><b>${l} / ${prev} (brakuje ${prev-l})</b></div>`).join('')}</section>`;
 }
+// kolejność jednostek jak w profilu w grze
+const ORDER={
+ 'Bohaterowie':['Barbarian King','Archer Queen','Minion Prince','Grand Warden','Royal Champion','Dragon Duke'],
+ 'Wojska':['Barbarian','Archer','Giant','Goblin','Wall Breaker','Balloon','Wizard','Healer','Dragon','P.E.K.K.A','Baby Dragon','Miner','Electro Dragon','Yeti','Dragon Rider','Electro Titan','Root Rider','Thrower','Meteor Golem','Minion','Hog Rider','Valkyrie','Golem','Witch','Lava Hound','Bowler','Ice Golem','Headhunter','Apprentice Warden','Druid','Furnace','Ruin Witch','Barch Squad','Giant Wizard Squad','Wall Breaker Squad','Minion Squad','Balloon Squad','Golem Witch Squad','Hog Rider Squad','Miner Squad','Healer Squad','PEKKA Etitan Squad','Dragon Squad','Baby Dragon Squad'],
+ 'Zwierzaki':['L.A.S.S.I','Electro Owl','Mighty Yak','Unicorn','Frosty','Diggy','Poison Lizard','Phoenix','Spirit Fox','Angry Jelly','Sneezy','Greedy Raven'],
+ 'Zaklęcia':['Lightning Spell','Healing Spell','Rage Spell','Jump Spell','Freeze Spell','Clone Spell','Invisibility Spell','Recall Spell','Revive Spell','Totem Spell','Heroic Spell','Poison Spell','Earthquake Spell','Haste Spell','Skeleton Spell','Bat Spell','Overgrowth Spell','Ice Block Spell','Angry Spell'],
+ 'Maszyny oblężnicze':['Wall Wrecker','Battle Blimp','Stone Slammer','Siege Barracks','Log Launcher','Flame Flinger','Battle Drill','Troop Launcher','Sky Wagon']};
+const slug=n=>n.toLowerCase().replace(/[^a-z0-9]/g,'');
+const ROLE={leader:'Przywódca',coLeader:'Zastępca',admin:'Starszy',member:'Członek'};
+// kafelek: poziom w rogu, złoty = maksimum, czerwony = zaległość, szary = nieodblokowane
+function unit(name,i){
+  if(!i)return `<button class="u locked" data-info="${esc(name)}: nieodblokowane">${ico(name)}</button>`;
+  const [,l,m,prev]=i,cls=l>=m?'max':l<prev?'late':'';
+  return `<button class="u ${cls}" data-info="${esc(name)}: ${l} / ${m}">${ico(name)}<i>${l}</i></button>`;
+}
+function panel(title,p,cat,locked){
+  const have=[...(p.cats[cat]?.items||[]),...(cat==='Wojska'?p.squads:[])];
+  const order=ORDER[cat]||[];
+  const names=[...order.filter(n=>locked||have.some(i=>slug(i[0])===slug(n))),...have.map(i=>i[0]).filter(n=>!order.some(o=>slug(o)===slug(n)))];
+  if(!have.length)return '';
+  return `<section class="panel"><h2>${title}</h2><div class="units">${names.map(n=>unit(n,have.find(i=>slug(i[0])===slug(n)))).join('')}</div></section>`;
+}
+const img=(u,alt,cls)=>u?`<img class="${cls}" src="${esc(u)}" alt="${esc(alt)}">`:'';
 function tabProfile(p){
-  return `<div class="boxes">${box('Puchary',p.trophies)}${box('Gwiazdki woj.',p.warStars)}${box('Donacje',p.donations)}${box('Otrzymane',p.received)}${box('Stolica',p.capital)}</div>
-  <section class="card"><h2>Rozbudowa armii na TH${esc(p.th)}: ${esc(p.dev)}%</h2><div class="m">poziomy / maksimum dla tego ratusza (tylko posiadane, bez ekwipunku)</div>${Object.entries(p.cats).map(([n,c])=>`<div class="row"><span>${n}</span><b>${c.pct}%</b></div>${bar(c.pct)}`).join('')}</section>`+
-  late(p)+Object.entries(p.cats).map(([n,c])=>`<section class="card"><h2>${n}</h2><div class="tiles">${c.items.map(([name,l,m,prev])=>`<div class="tile ${l>=m?'max':l<prev?'late':''}" title="${esc(name)}">${ico(name)}<b>${l} / ${m}</b></div>`).join('')}</div></section>`).join('')+'<div class="m">Strona nieoficjalna, niezatwierdzona przez Supercell: www.supercell.com/fan-content-policy</div>';
+  const c=p.card;
+  const best=p.seasons.slice().sort((a,b)=>b.leagueTierId-a.leagueTierId||a.placement-b.placement)[0];
+  return `<section class="hero">
+   <div><div class="who"><span class="xp">${esc(c.exp)}</span><div><b>${esc(p.name)}</b><div class="m">${esc(p.tag)}</div><div>${esc(ROLE[p.role]||p.role)}</div></div></div></div>
+   <div class="mid"><b>${esc(c.clan)}</b>${img(c.badge,c.clan,'badge')}<span class="m">Zdobyte gwiazdy</span><b class="big">★ ${esc(p.warStars)}</b></div>
+   <div class="leagues"><div class="lg">${img(c.leagueIcon,c.league,'lgi')}<div><span class="m">Bieżąca liga: ${esc(c.league)}</span><b>${p.week.rank?p.week.rank+'. miejsce':'—'}</b></div></div>
+    ${best?`<div class="lg"><div><span class="m">Najlepszy z ostatnich tygodni: ${esc(best.tier)}</span><b>${best.placement}. miejsce</b></div></div>`:''}
+    <div class="lg"><div><span class="m">Najlepszy historyczny wynik</span><b>${c.bestRank?c.bestRank+'. miejsce':'—'}</b><span>🏆 ${esc(c.bestTrophies)}${c.legendTrophies?' · Legendy '+c.legendTrophies:''}</span></div></div></div>
+   <div class="don"><span>Oddziały przekazane: <b>${esc(p.donations)}</b></span><span>Otrzymane oddziały: <b>${esc(p.received)}</b></span></div>
+  </section>
+  <div class="village">
+   <div class="col"><section class="panel th">${ico('townhall'+p.th)}<b>Ratusz ${esc(p.th)}</b></section>${panel('Herosi',p,'Bohaterowie')}${panel('Zwierzęta',p,'Zwierzaki')}</div>
+   <div class="col">${panel('Oddziały',p,'Wojska',true)}${panel('Zaklęcia',p,'Zaklęcia')}${panel('Maszyny oblężnicze',p,'Maszyny oblężnicze')}</div>
+  </div>
+  ${panel('Ekwipunek',p,'Ekwipunek')}
+  <section class="card"><h2>Rozbudowa armii na TH${esc(p.th)}: ${esc(p.dev)}%</h2><div class="m">poziomy / maksimum dla tego ratusza (tylko posiadane, bez ekwipunku i drużyn)</div>${Object.entries(p.cats).map(([n,x])=>`<div class="row"><span>${n}</span><b>${x.pct}%</b></div>${bar(x.pct)}`).join('')}</section>`+late(p);
 }
 const day=d=>`${d.slice(6,8)}.${d.slice(4,6)}`;
 function formCard(title,s){
@@ -120,7 +168,8 @@ function draw(){
   if(D)document.getElementById('app').innerHTML=(D.error?`<section class="card red">${esc(D.error)}</section>`:'')+({home,players,profile})[page]();
   document.querySelectorAll('details summary span:first-child').forEach(e=>{if(open.includes(e.textContent))e.closest('details').open=true});
 }
-document.addEventListener('click',e=>{const t=e.target.closest('[data-page],[data-sort],[data-tag],[data-sub]');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{const u=e.target.closest('[data-info]');document.getElementById('info').textContent=u?u.dataset.info:'';
+  const t=e.target.closest('[data-page],[data-sort],[data-tag],[data-sub]');if(!t)return;const d=t.dataset;
   if(d.page){page=d.page;sel=null;tab='profile'}else if(d.sub)tab=d.sub;else if(d.sort)sort=d.sort;else{sel=d.tag;page='profile';tab='profile'}draw();if(!d.sub)scrollTo(0,0)});
 async function load(){try{D=await (await fetch('api/data')).json();draw()}catch(e){document.getElementById('app').textContent='Błąd: '+e.message}}
 draw();load();setInterval(load,60000);
