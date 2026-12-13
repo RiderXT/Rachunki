@@ -13,7 +13,7 @@ h1,h2{margin:0}h2{font-size:19px}.m{color:#8e9ab3;font-size:13px}
 .bar{height:8px;border-radius:4px;background:#1a243a;margin:5px 0 10px}.bar i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,#10a7e8,#25d6a0)}
 .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #1f2c47}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;background:#0a1222;border-top:1px solid #1f2c47}
-button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde0;font:700 14px inherit;cursor:pointer}nav button{flex:1;font-size:13px}button.on{background:#08689b;color:#fff}
+button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde0;font:700 14px inherit;cursor:pointer}nav button{flex:1;font-size:13px}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}th,td{padding:7px 8px;text-align:left;border-top:1px solid #1f2c47}th{color:#8e9ab3;font-weight:600}summary{cursor:pointer;list-style:none}button.on{background:#08689b;color:#fff}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav>
 <script>
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil',analysis:'Analiza',ranked:'Ranking'};
@@ -61,15 +61,49 @@ function formCard(title,s){
   return `<section class="card"><h2>${title}</h2>${rows.map(([n,x])=>`<div class="row"><span>${n}</span><span>${x.n?`<b>${x.avg}★</b> · ${x.destr}% · trójki ${x.triple}% <span class="m">(${x.n})</span>`:'<span class="m">brak bitew</span>'}</span></div>`).join('')}`+
   (a.n?`<h2 style="margin-top:14px">Rozkład gwiazdek</h2>${a.dist.map((v,i)=>`<div class="row" style="border:0;padding:2px 0"><span>${i}★</span><span class="m">${v} (${Math.round(100*v/a.n)}%)</span></div>${bar(100*v/a.n)}`).join('')}`:'')+'</section>';
 }
+const date=t=>new Date(t*1000).toLocaleDateString('pl-PL',{day:'numeric',month:'numeric'});
+const mean=(a,k)=>a.length?a.reduce((x,y)=>x+y[k],0)/a.length:null;
+// wykres liniowy: punkty [etykieta, wartość], oś od 0 do max
+function chart(title,pts,max){
+  pts=pts.filter(p=>p[1]!=null);
+  if(pts.length<2)return `<div class="m">${title}: za mało danych na wykres.</div>`;
+  const x=i=>30+i*(560/(pts.length-1)),y=v=>130-v/max*110;
+  const step=Math.ceil(pts.length/6);
+  return `<div class="m" style="margin-top:10px">${title}</div><svg viewBox="0 0 620 156" style="width:100%">`+
+   [0,.5,1].map(f=>`<line x1="30" x2="600" y1="${y(max*f)}" y2="${y(max*f)}" stroke="#1f2c47"/><text x="0" y="${y(max*f)+4}" fill="#8e9ab3" font-size="11">${Math.round(max*f*10)/10}</text>`).join('')+
+   `<polyline fill="none" stroke="#25d6a0" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p[1])).join(' ')}"/>`+
+   pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[1])}" r="3" fill="#25d6a0"><title>${p[0]}: ${Math.round(p[1]*100)/100}</title></circle>`+(i%step?'':`<text x="${x(i)}" y="150" fill="#8e9ab3" font-size="11" text-anchor="middle">${p[0]}</text>`)).join('')+'</svg>';
+}
+// ataki i obrony ze wszystkich zapisanych tygodni, pogrupowane po dniu
+function days(p){
+  const d={};
+  Object.values(p.groups).forEach(g=>['atk','def'].forEach(k=>g[k].forEach(e=>{
+    const t=new Date(e.creationTime),key=t.toLocaleDateString('sv-SE');
+    (d[key]??={atk:[],def:[]})[k].push(e);
+  })));
+  return Object.entries(d).sort((a,b)=>a[0]<b[0]?-1:1);
+}
+const dm=k=>`${+k.slice(8,10)}.${k.slice(5,7)}`;
+const hit=e=>`<div class="row m"><span>${new Date(e.creationTime).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} · ${esc(e.opponentName)}</span><span>${e.stars}★ · ${e.destructionPercentage}% · <b>+${e.trophies}</b></span></div>`;
+const sum=a=>a.reduce((x,e)=>x+e.trophies,0);
 function analysis(){
   const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza.</section>';
-  const s=p.stats,w=p.war;
-  const since=s.since?new Date(s.since*1000).toLocaleDateString('pl-PL'):'—';
-  return `<h1>Analiza: ${esc(p.name)}</h1><div class="m">Bitwy zapisane od ${since}. Historia rośnie, dopóki dodatek działa.</div>
+  const s=p.stats,w=p.war,dd=days(p);
+  const seasons=p.seasons.slice().sort((a,b)=>a.leagueSeasonId-b.leagueSeasonId);
+  const starsOf=id=>{const g=p.groups[id];return g&&g.atk.length?mean(g.atk,'stars').toFixed(2)+'★':'—'};
+  return `<h1>Analiza: ${esc(p.name)}</h1>
+  <section class="card"><h2>Bieżący tydzień rankingowy</h2><div class="boxes">${box('Puchary',p.week.trophies)}${box('Miejsce w grupie',p.week.rank?p.week.rank+' / '+p.week.size:null)}${box('Ataki',p.groups[p.week.season]?.atk.length)}${box('Obrony',p.groups[p.week.season]?.def.length)}</div></section>
+  <section class="card"><h2>Trend wydajności</h2>
+   ${chart('Średnie gwiazdki w ataku (dzień)',dd.map(([k,v])=>[dm(k),mean(v.atk,'stars')]),3)}
+   ${chart('Średnie zniszczenia % w ataku (dzień)',dd.map(([k,v])=>[dm(k),mean(v.atk,'destructionPercentage')]),100)}
+   ${chart('Puchary na koniec tygodnia',seasons.map(x=>[date(x.leagueSeasonId),x.leagueTrophies]),Math.max(100,...seasons.map(x=>x.leagueTrophies)))}
+  </section>
+  <section class="card"><h2>Codzienne śledzenie</h2>${dd.slice().reverse().map(([k,v])=>`<details><summary class="row"><span>${dm(k)}</span><span class="m">${v.atk.length} atak. (+${sum(v.atk)}) · ${v.def.length} obr. (+${sum(v.def)})</span><b>+${sum(v.atk)+sum(v.def)}</b></summary>${v.atk.length?'<div class="m">Ataki</div>'+v.atk.map(hit).join(''):''}${v.def.length?'<div class="m" style="margin-top:8px">Obrony</div>'+v.def.map(hit).join(''):''}</details>`).join('')||'<div class="m">Brak bitew rankingowych.</div>'}</section>
+  <section class="card"><h2>Historia sezonów</h2><div style="overflow-x:auto"><table><tr><th>Od</th><th>Liga</th><th>Puchary</th><th>Miejsce</th><th>Ataki</th><th>Śr. ★ ataku</th><th>Obrony W/P</th><th>★ stracone</th></tr>${seasons.slice().reverse().map(x=>`<tr><td>${date(x.leagueSeasonId)}</td><td>${esc(x.tier)}</td><td>${x.leagueTrophies}</td><td>${x.placement}</td><td>${x.attackWins+x.attackLosses}/${x.maxBattles}</td><td>${starsOf(x.leagueSeasonId)}</td><td>${x.defenseWins}/${x.defenseLosses}</td><td>${x.defenseStars}</td></tr>`).join('')}</table></div></section>
   <div class="grid">${formCard('Forma w ataku',s.atk)}${formCard('Forma w obronie',s.def)}</div>
-  <section class="card"><h2>Dzień po dniu</h2>${s.daily.slice().reverse().map(([d,a,o,avg,destr])=>`<div class="row"><span>${day(d)}</span><span class="m">${a} atak. · ${o} obr.</span><b>${avg==null?'—':avg+'★ · '+destr+'%'}</b></div>`).join('')||'<div class="m">Brak bitew.</div>'}</section>
-  <section class="card"><h2>Wojny klanowe</h2>${w&&w.attacks?`<div class="boxes">${box('Ataki',w.attacks)}${box('Śr. ★',w.avg)}${box('Śr. zniszcz. %',w.destruction)}${box('3★ %',w.tripleRate)}${box('Pominięte',w.missed)}</div>${w.buckets.map((v,i)=>`<div class="row"><span>${i}★</span><b>${v}</b></div>`).join('')}`:'<div class="m">Brak zapisanych ataków wojennych.</div>'}</section>
-  <section class="card"><h2>Puchary</h2>${p.history.slice().reverse().map(([d,t])=>`<div class="row"><span>${day(d.replace(/-/g,''))}</span><b>${esc(t)}</b></div>`).join('')}</section>`;
+  <section class="card"><h2>Forma w wojnach klanowych</h2>${p.warform.map(([n,x])=>`<div class="row"><span>Ostatnie ${n} dni</span><span>${x.n?`<b>${x.avg}★</b> · ${x.destr}% · trójki ${x.triple}% <span class="m">(${x.n})</span>`:'<span class="m">brak ataków</span>'}</span></div>`).join('')}
+   ${w&&w.attacks?`<div class="boxes" style="margin-top:10px">${box('Ataki',w.attacks)}${box('Śr. ★',w.avg)}${box('3★ %',w.tripleRate)}${box('Pominięte',w.missed)}</div><h2 style="margin-top:14px">Rozkład gwiazdek</h2>${w.buckets.map((v,i)=>`<div class="row" style="border:0;padding:2px 0"><span>${i}★</span><span class="m">${v}</span></div>${bar(100*v/w.attacks)}`).join('')}`:''}</section>
+  <section class="card"><h2>Historia wojen</h2>${p.warlog.map(r=>`<div class="row"><span>${date(r.end)} · ${esc(r.opponent)}</span><span>${r.attacks.map(a=>a[0]+'★ '+a[1]+'%').join(' · ')||'<span class="m">bez ataku</span>'}${r.missed?` <b style="color:#ff7a8c">pominięte ${r.missed}</b>`:''}</span></div>`).join('')||'<div class="m">Brak zapisanych wojen.</div>'}</section>`;
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function ranked(){
@@ -77,7 +111,9 @@ function ranked(){
 }
 function draw(){
   document.getElementById('nav').innerHTML=Object.entries(PAGES).map(([k,n])=>`<button data-page="${k}" class="${k===page?'on':''}">${n}</button>`).join('');
+  const open=[...document.querySelectorAll('details[open] summary span:first-child')].map(e=>e.textContent);
   if(D)document.getElementById('app').innerHTML=(D.error?`<section class="card red">${esc(D.error)}</section>`:'')+({home,players,profile,analysis,ranked})[page]();
+  document.querySelectorAll('details summary span:first-child').forEach(e=>{if(open.includes(e.textContent))e.closest('details').open=true});
 }
 document.addEventListener('click',e=>{const t=e.target.closest('[data-page],[data-sort],[data-tag]');if(!t)return;const d=t.dataset;
   if(d.page){page=d.page;if(d.page!=='analysis')sel=null}else if(d.sort)sort=d.sort;else{sel=d.tag;page='profile'}draw();scrollTo(0,0)});

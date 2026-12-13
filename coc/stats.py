@@ -129,6 +129,26 @@ def analysis(battles, now=None):
     return out
 
 
+def war_log(wars, tag, now=None):
+    """Wojny gracza (najnowsze na górze) i forma z 30/60/90 dni."""
+    now = now or datetime.now(timezone.utc).timestamp()
+    rows = []
+    for w in wars:
+        for m in w["clan"].get("members", []):
+            if m["tag"] == tag:
+                att = m.get("attacks", [])
+                rows.append({"end": when(w.get("endTime")), "opponent": w["opponent"].get("name"),
+                             "attacks": [[a["stars"], a["destructionPercentage"]] for a in att],
+                             "missed": max(0, w["attacksPerMember"] - len(att)) if w["state"] == "warEnded" else 0})
+    rows.sort(key=lambda r: r["end"], reverse=True)
+    windows = []
+    for days in (30, 60, 90):
+        att = [{"stars": s, "destructionPercentage": d}
+               for r in rows if r["end"] >= now - days * 86400 for s, d in r["attacks"]]
+        windows.append([days, form(att)])
+    return rows[:40], windows
+
+
 def build(path, clan_tag, player_tag, error):
     with closing(db(path)) as c:
         clan = get(c, "clan") or {}
@@ -151,8 +171,16 @@ def build(path, clan_tag, player_tag, error):
                        for s in (get(c, "lh:" + tag) or {}).get("items", [])]
             groups = {k.rsplit(":", 1)[1]: json.loads(body) for k, body in c.execute(
                 "SELECT key, body FROM docs WHERE key LIKE ?", (f"lg:{tag}:%",))}
+            warlog, warform = war_log(wars, tag)
+            current = groups.get(str(p.get("currentLeagueSeasonId"))) or {}
+            table = sorted(current.get("members", []), key=lambda m: -m.get("leagueTrophies", 0))
+            rank = next((i + 1 for i, m in enumerate(table) if m.get("playerTag") == tag), None)
+            week = dict(season=p.get("currentLeagueSeasonId"), rank=rank, size=len(table),
+                        trophies=table[rank - 1].get("leagueTrophies") if rank else None)
+            # z grup zostają tylko logi gracza; lista 100 uczestników jest za duża na odpowiedź
+            logs = {k: {"atk": v.get("attackLogs", []), "def": v.get("defenseLogs", [])} for k, v in groups.items()}
             players.append(dict(
-                seasons=seasons, groups=groups,
+                seasons=seasons, groups=logs, week=week, warlog=warlog, warform=warform,
                 stats=analysis(every), history=history,
                 tag=tag, name=p.get("name"), th=p.get("townHallLevel"), role=p.get("role"),
                 inClan=tag in members, trophies=p.get("trophies"), warStars=p.get("warStars"),
