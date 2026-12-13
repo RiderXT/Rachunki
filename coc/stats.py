@@ -77,10 +77,13 @@ def development(p):
               ("Zaklęcia", p.get("spells", [])))
     cats = {}
     for label, found in groups:
-        items = [[i["name"], i["level"], limit(i), previous(i)] for i in found if unit(i)]
+        # ekwipunku nie liczymy względem ratusza: maksimum z gry, bez zaległości
+        gear = label == "Ekwipunek"
+        items = [[i["name"], i["level"], i["maxLevel"] if gear else limit(i), 0 if gear else previous(i)]
+                 for i in found if unit(i)]
         if items:
             cats[label] = {"pct": round(100 * sum(x[1] for x in items) / sum(x[2] for x in items)), "items": items}
-    every = [x for c in cats.values() for x in c["items"]]
+    every = [x for label, c in cats.items() if label != "Ekwipunek" for x in c["items"]]
     total = round(100 * sum(x[1] for x in every) / sum(x[2] for x in every)) if every else None
     return total, cats
 
