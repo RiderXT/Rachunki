@@ -8,7 +8,8 @@ CDN = "https://media.ffycdn.net/eu/supercell/{}.png?width=128"
 IDS = {}
 for pair in """
 archerqueen:gbNgArDD27HqhShCgvoC barbarianking:WyTCEBPaT8UBkuMDrhc9 grandwarden:JAhvhDizB7sKBvMbARZv royalchampion:UkwPSLhp7wkAbrVQapjH
-dragonduke:sd7gDwbNdF5iduUkiDS8
+dragonduke:sd7gDwbNdF5iduUkiDS8 minionprince:zLs4FUDBKDjsLrv8U2J1
+heroictorch:Kf4wALfJUNJSCKVggrPe meteorstaff:fjH7ChuR2dd68v9oG1ru stickhorse:1pcS4MhAR65PnXo7kr2Y stunblaster:XU9j4gRc4ZFYGhZunT75
 actionfigure:PTd8RRmFTKsH9vUP98qL archerpuppet:G99Kon8fPwi9iwuqdSiz barbarianpuppet:z3vtbAFPDutkj2ms6iNM blizzardaxe:e5usi2K3BCDdu6prYkAf
 darkorb:94mxPG9QsoEZxU7YAUfx darkcrown:JhTVb4Y3hfnpZN6dmaDZ earthquakeboots:upG7hj5NAE3nY4XRt23n electroboots:N8bGNjoRcTf2Q9dtAahk
 electrofangs:Yjsrf9c5ZWifJvaJPcSq eternaltome:H1qq9yXGfbz6ZwTGuxQs fireball:LN7MmoPzHCKgXv1oMe3s fireheart:uW6CoquGWYK2xau6qgoz
