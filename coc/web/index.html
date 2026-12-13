@@ -28,6 +28,7 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 #info{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#000d;padding:8px 14px;border-radius:999px;font-weight:700;white-space:nowrap}#info:empty{display:none}
 .wrap{overflow-x:auto}.board th[data-sort]{cursor:pointer}.board tr[data-tag]{cursor:pointer}.board .by{color:#25d6a0}.board tr.me td{background:#14304a}
 .board th:nth-child(-n+2),.board td:nth-child(-n+2){position:sticky;left:0;background:#0d1424;z-index:1}.board th:nth-child(1),.board td:nth-child(1){width:22px;min-width:22px}.board th:nth-child(2),.board td:nth-child(2){left:38px;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil'};
@@ -59,6 +60,8 @@ const COLS=[
  ['don','Przekazane',p=>p.donations],
  ['rec','Otrzymane',p=>p.received],
  ['stars','Gwiazdki woj.',p=>p.warStars]];
+// mała ikona ratusza; gdy pliku brak, zostaje liczba
+const thIcon=t=>`<img class="thi" src="api/icon/townhall${Number(t)}" alt="${esc(t)}" title="TH${esc(t)}" onerror="this.replaceWith(this.alt)">`;
 function players(){
   const col=COLS.find(c=>c[0]===sort)||COLS[0],val=col[2],dir=(col[4]||1)*(flip?-1:1);
   // brak danych zawsze na końcu
@@ -66,7 +69,7 @@ function players(){
   const arrow=dir>0?' ▼':' ▲';
   return `<h1>Gracze</h1><div class="m">Dotknij nagłówka, aby posortować od najlepszego. Drugie dotknięcie odwraca kolejność.</div>
   <section class="card wrap" style="padding:0"><table class="board"><tr><th>#</th><th>Gracz</th>${COLS.map(c=>`<th data-sort="${c[0]}" class="${c[0]===col[0]?'by':''}">${c[1]}${c[0]===col[0]?arrow:''}</th>`).join('')}</tr>
-  ${list.map((p,i)=>`<tr data-tag="${esc(p.tag)}" class="${p.tag===D.me?'me':''}"><td>${i+1}</td><td><b>${esc(p.name)}</b></td>${COLS.map(c=>`<td class="${c[0]===col[0]?'by':''}">${esc((c[3]||c[2])(p))}</td>`).join('')}</tr>`).join('')}</table></section>`;
+  ${list.map((p,i)=>`<tr data-tag="${esc(p.tag)}" class="${p.tag===D.me?'me':''}"><td>${i+1}</td><td><b>${esc(p.name)}</b></td>${COLS.map(c=>`<td class="${c[0]===col[0]?'by':''}">${c[0]==='th'?thIcon(p.th):esc((c[3]||c[2])(p))}</td>`).join('')}</tr>`).join('')}</table></section>`;
 }
 // ikona z /share/coc-icons; gdy pliku brak, zostaje nazwa
 const ico=n=>`<img src="api/icon/${n.toLowerCase().replace(/[^a-z0-9]/g,'')}" alt="${esc(n)}" loading="lazy" onerror="this.replaceWith(this.alt)">`;
