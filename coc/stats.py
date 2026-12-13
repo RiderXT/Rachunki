@@ -59,6 +59,11 @@ def development(p):
         top = sum(t <= th for t in req) if req else i["maxLevel"]
         return max(top, i["level"])          # gdy gra wyprzedzi plik
 
+    def previous(i):
+        """Maksimum z poprzedniego ratusza; poniżej niego to zaległość."""
+        req = TH["req"].get(i["name"])
+        return sum(t <= th - 1 for t in req) if req else 0
+
     def unit(i):
         name = i.get("name", "")
         return (i.get("village") == "home" and not name.startswith("Super ")
@@ -72,7 +77,7 @@ def development(p):
               ("Zaklęcia", p.get("spells", [])))
     cats = {}
     for label, found in groups:
-        items = [[i["name"], i["level"], limit(i)] for i in found if unit(i)]
+        items = [[i["name"], i["level"], limit(i), previous(i)] for i in found if unit(i)]
         if items:
             cats[label] = {"pct": round(100 * sum(x[1] for x in items) / sum(x[2] for x in items)), "items": items}
     every = [x for c in cats.values() for x in c["items"]]
@@ -98,7 +103,8 @@ def build(path, clan_tag, player_tag, error):
                 tag=tag, name=p.get("name"), th=p.get("townHallLevel"), role=p.get("role"),
                 inClan=tag in members, trophies=p.get("trophies"), warStars=p.get("warStars"),
                 donations=p.get("donations"), received=p.get("donationsReceived"),
-                capital=p.get("clanCapitalContributions"), dev=total, cats=cats, war=ws.get(tag), battles=battles))
+                capital=p.get("clanCapitalContributions"), dev=total,
+                behind=sum(x[2] > x[1] and x[3] > x[1] for v in cats.values() for x in v["items"]), cats=cats, war=ws.get(tag), battles=battles))
         current = None
         live = [w for w in wars if w["state"] == "inWar"]
         if live:

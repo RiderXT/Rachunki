@@ -8,7 +8,7 @@ h1,h2{margin:0}h2{font-size:19px}.m{color:#8e9ab3;font-size:13px}
 .red{background:#1c111d;border-color:#6b2a37}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:10px}
-.tile{background:#0a101e;border:1px solid #1f2c47;border-radius:12px;padding:8px;text-align:center;font-size:12px}.tile b{display:block;font-size:16px;margin-top:4px}.tile img{display:block;width:56px;height:56px;object-fit:contain;margin:0 auto}.max{border-color:#8a6a18}.max b{color:#ffc531}
+.tile{background:#0a101e;border:1px solid #1f2c47;border-radius:12px;padding:8px;text-align:center;font-size:12px}.tile b{display:block;font-size:16px;margin-top:4px}.tile img{display:block;width:56px;height:56px;object-fit:contain;margin:0 auto}.late{border-color:#a33a4d;background:#1c111d}.late b{color:#ff7a8c}.max{border-color:#8a6a18}.max b{color:#ffc531}
 .boxes{display:flex;flex-wrap:wrap;gap:8px}.box{flex:1 1 110px;background:#0a101e;border:1px solid #1f2c47;border-radius:12px;padding:9px 12px}.box b{display:block;font-size:21px}
 .bar{height:8px;border-radius:4px;background:#1a243a;margin:5px 0 10px}.bar i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,#10a7e8,#25d6a0)}
 .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #1f2c47}
@@ -34,10 +34,17 @@ function players(){
   return '<h1>Gracze</h1><div>'+[['reliability','Niezawodność'],['avg','Średnia ★'],['tripleRate','Trójki'],['dev','Rozbudowa']].map(([k,n])=>`<button class="${sort===k?'on':''}" data-sort="${k}">&nbsp;${n}&nbsp;</button>`).join('')+'</div><div class="grid">'+
   D.players.filter(p=>p.inClan).sort((a,b)=>val(b)-val(a)).map(p=>`<article class="card" data-tag="${esc(p.tag)}" style="cursor:pointer"><button data-tag="${esc(p.tag)}" style="padding:0;color:#eef2fb;font-size:17px">${esc(p.name)}</button><div class="m">Ratusz ${esc(p.th)}</div>
   <div class="row"><span>Niezawodność</span><b>${esc(p.war?.reliability)}</b></div><div class="row"><span>Średnia ★ / trójki %</span><b>${esc(p.war?.avg)} / ${esc(p.war?.tripleRate)}</b></div><div class="row"><span>Pominięte ataki</span><b>${esc(p.war?.missed)}</b></div>
-  <div class="row"><span>Rozbudowa armii</span><b>${esc(p.dev)}%</b></div>${bar(p.dev)}</article>`).join('')+'</div>';
+  <div class="row"><span>Zaległości z poprzednich TH</span><b>${esc(p.behind)}</b></div><div class="row"><span>Rozbudowa armii</span><b>${esc(p.dev)}%</b></div>${bar(p.dev)}</article>`).join('')+'</div>';
 }
 // ikona z /share/coc-icons; gdy pliku brak, zostaje nazwa
 const ico=n=>`<img src="api/icon/${n.toLowerCase().replace(/[^a-z0-9]/g,'')}" alt="${esc(n)}" loading="lazy" onerror="this.replaceWith(this.alt)">`;
+// zaległości: poziom niższy niż maksimum poprzedniego ratusza
+function late(p){
+  const list=Object.values(p.cats).flatMap(c=>c.items).filter(([,l,,prev])=>l<prev);
+  const head=`Zaległości z poprzednich ratuszy: ${list.length}`;
+  if(!list.length)return `<section class="card"><h2>${head}</h2><div class="m">Wszystko co najmniej na maksimum TH${p.th-1}.</div></section>`;
+  return `<section class="card red"><h2>${head}</h2><div class="m">poziom / minimum, czyli maksimum TH${p.th-1}</div>${list.sort((a,b)=>(b[3]-b[1])-(a[3]-a[1])).map(([n,l,,prev])=>`<div class="row"><span>${esc(n)}</span><b>${l} / ${prev} (brakuje ${prev-l})</b></div>`).join('')}</section>`;
+}
 function profile(){
   const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza. Poczekaj na pierwsze pobranie.</section>';
   const w=p.war||{};
@@ -45,7 +52,7 @@ function profile(){
   <div class="boxes">${box('Puchary',p.trophies)}${box('Gwiazdki woj.',p.warStars)}${box('Donacje',p.donations)}${box('Otrzymane',p.received)}${box('Stolica',p.capital)}</div>
   <section class="card"><h2>Wojny (od uruchomienia)</h2><div class="boxes">${box('Niezawodność',w.reliability)}${box('Śr. ★',w.avg)}${box('Śr. zniszcz. %',w.destruction)}${box('3★ %',w.tripleRate)}${box('Pominięte',w.missed)}</div></section>
   <section class="card"><h2>Rozbudowa armii na TH${esc(p.th)}: ${esc(p.dev)}%</h2><div class="m">poziomy / maksimum dla tego ratusza (tylko posiadane)</div>${Object.entries(p.cats).map(([n,c])=>`<div class="row"><span>${n}</span><b>${c.pct}%</b></div>${bar(c.pct)}`).join('')}</section>`+
-  Object.entries(p.cats).map(([n,c])=>`<section class="card"><h2>${n}</h2><div class="tiles">${c.items.map(([name,l,m])=>`<div class="tile ${l>=m?'max':''}" title="${esc(name)}">${ico(name)}<b>${l} / ${m}</b></div>`).join('')}</div></section>`).join('')+'<div class="m">Strona nieoficjalna, niezatwierdzona przez Supercell: www.supercell.com/fan-content-policy</div>';
+  late(p)+Object.entries(p.cats).map(([n,c])=>`<section class="card"><h2>${n}</h2><div class="tiles">${c.items.map(([name,l,m,prev])=>`<div class="tile ${l>=m?'max':l<prev?'late':''}" title="${esc(name)}">${ico(name)}<b>${l} / ${m}</b></div>`).join('')}</div></section>`).join('')+'<div class="m">Strona nieoficjalna, niezatwierdzona przez Supercell: www.supercell.com/fan-content-policy</div>';
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function ranked(){
