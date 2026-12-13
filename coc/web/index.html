@@ -12,7 +12,7 @@ h1,h2{margin:0}h2{font-size:19px}.m{color:#8e9ab3;font-size:13px}
 .boxes{display:flex;flex-wrap:wrap;gap:8px}.box{flex:1 1 110px;background:#0a101e;border:1px solid #1f2c47;border-radius:12px;padding:9px 12px}.box b{display:block;font-size:21px}
 .bar{height:8px;border-radius:4px;background:#1a243a;margin:5px 0 10px}.bar i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,#10a7e8,#25d6a0)}
 .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #1f2c47}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;background:#0a1222;border-top:1px solid #1f2c47}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;z-index:10;background:#0a1222;border-top:1px solid #1f2c47}
 button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde0;font:700 14px inherit;cursor:pointer}nav button{flex:1;font-size:13px}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}th,td{padding:7px 8px;text-align:left;border-top:1px solid #1f2c47}th{color:#8e9ab3;font-weight:600}summary{cursor:pointer;list-style:none}.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid #1f2c47;padding-bottom:8px}.tabs button{white-space:nowrap;padding:0 14px}button.on{background:#08689b;color:#fff}
 .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));background:#6d7798;border:4px solid #8d97b5;border-radius:14px;overflow:hidden;color:#fff;text-shadow:0 1px 2px #000}.hero>div{padding:14px}.hero .m{color:#e3e8f7}
 .who{display:flex;gap:12px;align-items:center}.who b{font-size:22px}.xp{display:grid;place-items:center;min-width:54px;height:54px;border-radius:50%;background:#2f8fd8;border:3px solid #9fe0ff;font:800 18px system-ui}
@@ -25,9 +25,10 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .units{display:flex;flex-wrap:wrap;gap:5px}.u{position:relative;width:52px;height:52px;min-height:0;padding:0;border-radius:8px;border:2px solid #c3cbe6;background:linear-gradient(#5a6fb5,#8ea3dd);overflow:hidden;font-size:9px;color:#fff}
 .u img{width:100%;height:100%;object-fit:cover}.u i{position:absolute;left:2px;bottom:2px;min-width:17px;padding:0 2px;border-radius:4px;background:#111a;border:1px solid #fff;font:800 12px/16px system-ui;font-style:normal}
 .u.max i{background:#e79a12}.u.late{border-color:#ff5068}.u.late i{background:#c2283f}.u.locked{filter:grayscale(1) brightness(.85)}
-#info{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#000d;padding:8px 14px;border-radius:999px;font-weight:700;white-space:nowrap}#info:empty{display:none}
+#info{z-index:11;position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#000d;padding:8px 14px;border-radius:999px;font-weight:700;white-space:nowrap}#info:empty{display:none}
 .wrap{overflow-x:auto}.board th[data-sort]{cursor:pointer}.board tr[data-tag]{cursor:pointer}.board .by{color:#25d6a0}.board tr.me td{background:#14304a}
 .board th:nth-child(-n+2),.board td:nth-child(-n+2){position:sticky;left:0;background:#0d1424;z-index:1}.board th:nth-child(1),.board td:nth-child(1){width:22px;min-width:22px}.board th:nth-child(2),.board td:nth-child(2){left:38px;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.stars{display:block;width:78px;height:46px}.stars text{font:800 17px system-ui;fill:#fff;stroke:#000;stroke-width:4px;paint-order:stroke;text-anchor:middle}
 .thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
@@ -44,12 +45,24 @@ function home(){
   }else h+='<section class="card">Teraz nie ma trwającej wojny.</section>';
   return h+`<div class="boxes">${box('Gracze',D.players.filter(p=>p.inClan).length)}${box('Zapisane wojny',D.wars)}</div>`;
 }
+// trzy gwiazdki jak w grze; złote wypełnienie odpowiada średniej, liczba na środku
+const STAR='M12 1l3.2 6.9 7.5.9-5.5 5.2 1.4 7.5L12 17.8l-6.6 3.7 1.4-7.5L1.3 8.8l7.5-.9z';
+const starShape=(fill,line)=>`<path d="${STAR}" fill="${fill}" stroke="${line}" stroke-width="1.4" stroke-linejoin="round"/>`;
+function stars(v){
+  if(v==null)return '—';
+  const pos=[[1,11,24],[22,1,34],[53,11,24]];
+  return `<svg class="stars" viewBox="0 0 78 46" role="img" aria-label="${v.toFixed(2)} z 3 gwiazdek">${pos.map(([x,y,w],i)=>{
+    const f=Math.max(0,Math.min(1,v-i));
+    // ramiona gwiazdki zajmują x 1.3–22.7, więc ucinamy w tym zakresie
+    const cut=f>=1?24:f?1.3+21.4*f:0;
+    return `<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="0 0 24 24">${starShape('#3a4563','#8e9ab3')}<svg width="${cut}" height="24" viewBox="0 0 ${cut} 24">${starShape('#ffc531','#fff1b8')}</svg></svg>`}).join('')}<text x="39" y="44">${v.toFixed(2)}</text></svg>`;
+}
 // kolumny tabeli: klucz, nagłówek, wartość do sortowania, co pokazać, -1 gdy mniej znaczy lepiej
 const COLS=[
  ['league','Liga',p=>p.card.leagueId?p.card.leagueId*1e5+(p.trophies||0):null,p=>p.card.league],
  ['trophies','Puchary',p=>p.trophies],
  ['th','TH',p=>p.th],
- ['atk','Atak ★',p=>p.stats.atk.all.avg,p=>p.stats.atk.all.avg?.toFixed(2)],
+ ['atk','Atak ★',p=>p.stats.atk.all.avg],
  ['triple','Trójki %',p=>p.stats.atk.all.triple],
  ['def','Obrona ★',p=>p.stats.def.all.avg,p=>p.stats.def.all.avg?.toFixed(2),-1],
  ['war','Wojny ★',p=>p.war?.avg,p=>p.war?.avg?.toFixed(2)],
@@ -69,7 +82,7 @@ function players(){
   const arrow=dir>0?' ▼':' ▲';
   return `<h1>Gracze</h1><div class="m">Dotknij nagłówka, aby posortować od najlepszego. Drugie dotknięcie odwraca kolejność.</div>
   <section class="card wrap" style="padding:0"><table class="board"><tr><th>#</th><th>Gracz</th>${COLS.map(c=>`<th data-sort="${c[0]}" class="${c[0]===col[0]?'by':''}">${c[1]}${c[0]===col[0]?arrow:''}</th>`).join('')}</tr>
-  ${list.map((p,i)=>`<tr data-tag="${esc(p.tag)}" class="${p.tag===D.me?'me':''}"><td>${i+1}</td><td><b>${esc(p.name)}</b></td>${COLS.map(c=>`<td class="${c[0]===col[0]?'by':''}">${c[0]==='th'?thIcon(p.th):esc((c[3]||c[2])(p))}</td>`).join('')}</tr>`).join('')}</table></section>`;
+  ${list.map((p,i)=>`<tr data-tag="${esc(p.tag)}" class="${p.tag===D.me?'me':''}"><td>${i+1}</td><td><b>${esc(p.name)}</b></td>${COLS.map(c=>`<td class="${c[0]===col[0]?'by':''}">${c[0]==='th'?thIcon(p.th):c[0]==='atk'?stars(p.stats.atk.all.avg):esc((c[3]||c[2])(p))}</td>`).join('')}</tr>`).join('')}</table></section>`;
 }
 // ikona z /share/coc-icons; gdy pliku brak, zostaje nazwa
 const ico=n=>`<img src="api/icon/${n.toLowerCase().replace(/[^a-z0-9]/g,'')}" alt="${esc(n)}" loading="lazy" onerror="this.replaceWith(this.alt)">`;
