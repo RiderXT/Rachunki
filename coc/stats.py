@@ -167,7 +167,7 @@ def build(path, clan_tag, player_tag, error):
                 continue
             total, cats = development(p)
             battles = [json.loads(r[0]) for r in c.execute(
-                "SELECT body FROM battles WHERE tag=? ORDER BY ts DESC LIMIT 20", (tag,))]
+                "SELECT body FROM battles WHERE tag=? ORDER BY ts DESC LIMIT 30", (tag,))]
             every = [json.loads(r[0]) for r in c.execute("SELECT body FROM battles WHERE tag=?", (tag,))]
             history = [[day, json.loads(body).get("trophies")] for day, body in c.execute(
                 "SELECT day, body FROM snapshots WHERE tag=? ORDER BY day DESC LIMIT 30", (tag,))][::-1]
@@ -191,7 +191,7 @@ def build(path, clan_tag, player_tag, error):
                 inClan=tag in members, trophies=p.get("trophies"), warStars=p.get("warStars"),
                 donations=p.get("donations"), received=p.get("donationsReceived"),
                 capital=p.get("clanCapitalContributions"), dev=total,
-                behind=sum(x[2] > x[1] and x[3] > x[1] for v in cats.values() for x in v["items"]), cats=cats, war=ws.get(tag), battles=[{k: b.get(k) for k in SHOWN} for b in battles[:5]]))
+                behind=sum(x[2] > x[1] and x[3] > x[1] for v in cats.values() for x in v["items"]), cats=cats, war=ws.get(tag), battles=[{k: b.get(k) for k in SHOWN} for b in battles[:30]]))
         current = None
         live = [w for w in wars if w["state"] == "inWar"]
         if live:
