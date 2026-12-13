@@ -88,6 +88,47 @@ def development(p):
     return total, cats
 
 
+def form(items):
+    """Skuteczność z listy bitew."""
+    n = len(items)
+    if not n:
+        return {"n": 0}
+    dist = [0, 0, 0, 0]
+    for b in items:
+        dist[b.get("stars", 0)] += 1
+    return {"n": n, "avg": round(sum(b.get("stars", 0) for b in items) / n, 2),
+            "destr": round(sum(b.get("destructionPercentage", 0) for b in items) / n, 1),
+            "triple": round(100 * dist[3] / n), "dist": dist}
+
+
+def analysis(battles, now=None):
+    """Atak i obrona z całego zapisanego dziennika oraz bilans dzienny (30 dni)."""
+    now = now or datetime.now(timezone.utc).timestamp()
+    seen = {(b.get("battleTimestamp"), b.get("opponentPlayerTag"), b.get("attack")): b for b in battles}
+    items = [(when(b.get("battleTimestamp")), b) for b in seen.values()]
+
+    def side(attack, days=None, kind=None):
+        return form([b for t, b in items if bool(b.get("attack")) == attack
+                     and (days is None or t >= now - days * 86400)
+                     and (kind is None or b.get("battleType") == kind)])
+
+    out = {}
+    for name, attack in (("atk", True), ("def", False)):
+        out[name] = {"all": side(attack), "d7": side(attack, 7), "d30": side(attack, 30),
+                     "ranked": side(attack, kind="ranked"), "normal": side(attack, kind="homeVillage")}
+    daily = {}
+    for t, b in items:
+        if t >= now - 30 * 86400:
+            daily.setdefault(b["battleTimestamp"][:8], []).append(b)
+    out["daily"] = []
+    for day in sorted(daily):
+        atk = form([b for b in daily[day] if b.get("attack")])
+        out["daily"].append([day, atk["n"], len(daily[day]) - atk["n"], atk.get("avg"), atk.get("destr")])
+    first = min((t for t, _ in items if t), default=None)
+    out["since"] = first
+    return out
+
+
 def build(path, clan_tag, player_tag, error):
     with closing(db(path)) as c:
         clan = get(c, "clan") or {}
@@ -102,7 +143,11 @@ def build(path, clan_tag, player_tag, error):
             total, cats = development(p)
             battles = [json.loads(r[0]) for r in c.execute(
                 "SELECT body FROM battles WHERE tag=? ORDER BY ts DESC LIMIT 20", (tag,))]
+            every = [json.loads(r[0]) for r in c.execute("SELECT body FROM battles WHERE tag=?", (tag,))]
+            history = [[day, json.loads(body).get("trophies")] for day, body in c.execute(
+                "SELECT day, body FROM snapshots WHERE tag=? ORDER BY day DESC LIMIT 30", (tag,))][::-1]
             players.append(dict(
+                stats=analysis(every), history=history,
                 tag=tag, name=p.get("name"), th=p.get("townHallLevel"), role=p.get("role"),
                 inClan=tag in members, trophies=p.get("trophies"), warStars=p.get("warStars"),
                 donations=p.get("donations"), received=p.get("donationsReceived"),

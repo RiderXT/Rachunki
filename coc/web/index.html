@@ -13,10 +13,10 @@ h1,h2{margin:0}h2{font-size:19px}.m{color:#8e9ab3;font-size:13px}
 .bar{height:8px;border-radius:4px;background:#1a243a;margin:5px 0 10px}.bar i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,#10a7e8,#25d6a0)}
 .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #1f2c47}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;background:#0a1222;border-top:1px solid #1f2c47}
-button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde0;font:700 14px inherit;cursor:pointer}nav button{flex:1}button.on{background:#08689b;color:#fff}
+button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde0;font:700 14px inherit;cursor:pointer}nav button{flex:1;font-size:13px}button.on{background:#08689b;color:#fff}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav>
 <script>
-const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil',ranked:'Ranking'};
+const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil',analysis:'Analiza',ranked:'Ranking'};
 let D,page='home',sel,sort='reliability';
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const box=(l,v)=>`<div class="box"><span class="m">${l}</span><b>${esc(v)}</b></div>`;
@@ -54,16 +54,33 @@ function profile(){
   <section class="card"><h2>Rozbudowa armii na TH${esc(p.th)}: ${esc(p.dev)}%</h2><div class="m">poziomy / maksimum dla tego ratusza (tylko posiadane, bez ekwipunku)</div>${Object.entries(p.cats).map(([n,c])=>`<div class="row"><span>${n}</span><b>${c.pct}%</b></div>${bar(c.pct)}`).join('')}</section>`+
   late(p)+Object.entries(p.cats).map(([n,c])=>`<section class="card"><h2>${n}</h2><div class="tiles">${c.items.map(([name,l,m,prev])=>`<div class="tile ${l>=m?'max':l<prev?'late':''}" title="${esc(name)}">${ico(name)}<b>${l} / ${m}</b></div>`).join('')}</div></section>`).join('')+'<div class="m">Strona nieoficjalna, niezatwierdzona przez Supercell: www.supercell.com/fan-content-policy</div>';
 }
+const day=d=>`${d.slice(6,8)}.${d.slice(4,6)}`;
+function formCard(title,s){
+  const rows=[['7 dni',s.d7],['30 dni',s.d30],['Całość',s.all],['Rankingowe',s.ranked],['Zwykłe',s.normal]];
+  const a=s.all;
+  return `<section class="card"><h2>${title}</h2>${rows.map(([n,x])=>`<div class="row"><span>${n}</span><span>${x.n?`<b>${x.avg}★</b> · ${x.destr}% · trójki ${x.triple}% <span class="m">(${x.n})</span>`:'<span class="m">brak bitew</span>'}</span></div>`).join('')}`+
+  (a.n?`<h2 style="margin-top:14px">Rozkład gwiazdek</h2>${a.dist.map((v,i)=>`<div class="row" style="border:0;padding:2px 0"><span>${i}★</span><span class="m">${v} (${Math.round(100*v/a.n)}%)</span></div>${bar(100*v/a.n)}`).join('')}`:'')+'</section>';
+}
+function analysis(){
+  const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza.</section>';
+  const s=p.stats,w=p.war;
+  const since=s.since?new Date(s.since*1000).toLocaleDateString('pl-PL'):'—';
+  return `<h1>Analiza: ${esc(p.name)}</h1><div class="m">Bitwy zapisane od ${since}. Historia rośnie, dopóki dodatek działa.</div>
+  <div class="grid">${formCard('Forma w ataku',s.atk)}${formCard('Forma w obronie',s.def)}</div>
+  <section class="card"><h2>Dzień po dniu</h2>${s.daily.slice().reverse().map(([d,a,o,avg,destr])=>`<div class="row"><span>${day(d)}</span><span class="m">${a} atak. · ${o} obr.</span><b>${avg==null?'—':avg+'★ · '+destr+'%'}</b></div>`).join('')||'<div class="m">Brak bitew.</div>'}</section>
+  <section class="card"><h2>Wojny klanowe</h2>${w&&w.attacks?`<div class="boxes">${box('Ataki',w.attacks)}${box('Śr. ★',w.avg)}${box('Śr. zniszcz. %',w.destruction)}${box('3★ %',w.tripleRate)}${box('Pominięte',w.missed)}</div>${w.buckets.map((v,i)=>`<div class="row"><span>${i}★</span><b>${v}</b></div>`).join('')}`:'<div class="m">Brak zapisanych ataków wojennych.</div>'}</section>
+  <section class="card"><h2>Puchary</h2>${p.history.slice().reverse().map(([d,t])=>`<div class="row"><span>${day(d.replace(/-/g,''))}</span><b>${esc(t)}</b></div>`).join('')}</section>`;
+}
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function ranked(){
   return '<h1>Ranking</h1>'+D.players.slice().sort((a,b)=>b.trophies-a.trophies).map((p,i)=>`<section class="card"><div class="row" style="border:0"><b>${i+1}. ${esc(p.name)}</b><b>${esc(p.trophies)}</b></div>${p.battles.slice(0,5).map(b=>`<div class="row m"><span>${b.attack?'Atak':'Obrona'} · ${esc({ranked:'rankingowa',homeVillage:'zwykła'}[b.battleType]||b.battleType)}${b.opponentName?' · '+esc(b.opponentName)+' (TH'+esc(b.opponentTownHallLevel)+')':''} · ${esc(bt(b.battleTimestamp))}</span><span>${esc(b.stars)}★ · ${esc(b.destructionPercentage)}%</span></div>`).join('')}</section>`).join('');
 }
 function draw(){
   document.getElementById('nav').innerHTML=Object.entries(PAGES).map(([k,n])=>`<button data-page="${k}" class="${k===page?'on':''}">${n}</button>`).join('');
-  if(D)document.getElementById('app').innerHTML=(D.error?`<section class="card red">${esc(D.error)}</section>`:'')+({home,players,profile,ranked})[page]();
+  if(D)document.getElementById('app').innerHTML=(D.error?`<section class="card red">${esc(D.error)}</section>`:'')+({home,players,profile,analysis,ranked})[page]();
 }
 document.addEventListener('click',e=>{const t=e.target.closest('[data-page],[data-sort],[data-tag]');if(!t)return;const d=t.dataset;
-  if(d.page){page=d.page;sel=null}else if(d.sort)sort=d.sort;else{sel=d.tag;page='profile'}draw();scrollTo(0,0)});
+  if(d.page){page=d.page;if(d.page!=='analysis')sel=null}else if(d.sort)sort=d.sort;else{sel=d.tag;page='profile'}draw();scrollTo(0,0)});
 async function load(){try{D=await (await fetch('api/data')).json();draw()}catch(e){document.getElementById('app').textContent='Błąd: '+e.message}}
 draw();load();setInterval(load,60000);
 </script></body></html>
