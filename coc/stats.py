@@ -206,7 +206,7 @@ def build(path, clan_tag, player_tag, error):
                 inClan=tag in members, trophies=p.get("trophies"), warStars=p.get("warStars"),
                 donations=p.get("donations"), received=p.get("donationsReceived"),
                 capital=p.get("clanCapitalContributions"), dev=total,
-                behind=sum(x[2] > x[1] and x[3] > x[1] for v in cats.values() for x in v["items"]), cats=cats, war=ws.get(tag), battles=[{k: b.get(k) for k in SHOWN} for b in battles[:30]]))
+                behind=sum(x[2] > x[1] and x[3] > x[1] for v in cats.values() for x in v["items"]), cats=cats, war=ws.get(tag), battles=[{k: b.get(k) for k in SHOWN} for b in battles if b.get("battleType") == "ranked"][:30]))
         current = None
         live = [w for w in wars if w["state"] == "inWar"]
         if live:

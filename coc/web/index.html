@@ -38,7 +38,9 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0 16px}.mini div{border:1px solid #1f2c47;background:#0a101e;border-radius:12px;padding:10px 14px}.mini small{display:block;font-size:11px;font-weight:700;color:#8e9ab3}.mini b{font-size:22px}.mini .warn{border-color:#6b2a37;background:#1c111d}.mini .warn b{color:#ff7b80}
 .rw{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #1f2c47}.rw span:first-child{flex:1;font-weight:700}
 .nm{font-weight:800;font-size:18px;margin:6px 0}.val{font-weight:800;font-size:28px;color:#ffc531}
-.lgs{display:block;width:40px;height:40px;object-fit:contain}.thi{display:block;width:34px;height:34px;object-fit:contain}
+.lgs{display:block;width:40px;height:40px;object-fit:contain}.tiles2{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}.tl{min-height:64px;border-radius:12px;padding:8px 4px;text-align:center;border:1px solid #1f2c47;background:#0a101e}.tl b{display:block;font-size:13px}.tl.gold{background:#3a2c0c;border-color:#c8921a}.tl.gold b{color:#ffc531}.tl.lost{background:#2a1218;border-color:#a33a4d}.tl.lost b{color:#ff7b80}.tl.empty{background:#0a101e;border-style:dashed;opacity:.5}
+.ts{display:block;margin-top:6px}.ts i{font-style:normal;color:#2a3652;font-size:15px}.ts i.on{color:#ffc531}
+.thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil'};
@@ -160,10 +162,9 @@ function tabProfile(p){
 }
 const day=d=>`${d.slice(6,8)}.${d.slice(4,6)}`;
 function formCard(title,s){
-  const rows=[['7 dni',s.d7],['30 dni',s.d30],['Całość',s.all],['Rankingowe',s.ranked],['Zwykłe',s.normal]];
-  const a=s.all;
-  return `<section class="card"><h2>${title}</h2>${rows.map(([n,x])=>`<div class="row"><span>${n}</span><span>${x.n?`<b>${x.avg}★</b> · ${x.destr}% · trójki ${x.triple}% <span class="m">(${x.n})</span>`:'<span class="m">brak bitew</span>'}</span></div>`).join('')}`+
-  (a.n?`<h2 style="margin-top:14px">Rozkład gwiazdek</h2>${a.dist.map((v,i)=>`<div class="row" style="border:0;padding:2px 0"><span>${i}★</span><span class="m">${v} (${Math.round(100*v/a.n)}%)</span></div>${bar(100*v/a.n)}`).join('')}`:'')+'</section>';
+  const a=s.ranked;
+  return `<section class="card"><h2>${title}</h2><div class="m" style="margin-bottom:6px">Tylko bitwy rankingowe</div>${a.n?`<div class="mini"><div><small>BITWY</small><b>${a.n}</b></div><div><small>ŚR. GWIAZDKI</small><b>${a.avg}★</b></div><div><small>ZNISZCZENIE</small><b>${a.destr}%</b></div><div><small>TRÓJKI</small><b>${a.triple}%</b></div></div>
+  <h2 style="margin-top:14px;font-size:16px">Rozkład gwiazdek</h2>${a.dist.map((v,i)=>`<div class="rw" style="border:0;padding:2px 0"><span>${i}★</span><span class="m">${v} (${Math.round(100*v/a.n)}%)</span></div>${bar(100*v/a.n)}`).join('')}`:'<div class="m">Brak bitew rankingowych.</div>'}</section>`;
 }
 const date=t=>new Date(t*1000).toLocaleDateString('pl-PL',{day:'numeric',month:'numeric'});
 const mean=(a,k)=>a.length?a.reduce((x,y)=>x+y[k],0)/a.length:null;
@@ -216,11 +217,27 @@ function tabRanked(p){
   <section class="card"><h2>Historia sezonów</h2><div style="overflow-x:auto"><table><tr><th>Od</th><th>Liga</th><th>Puchary</th><th>Miejsce</th><th>Ataki</th><th>Śr. ★ ataku</th><th>Obrony W/P</th><th>★ stracone</th></tr>${seasons.slice().reverse().map(x=>`<tr><td>${date(x.leagueSeasonId)}</td><td>${esc(x.tier)}</td><td>${x.leagueTrophies}</td><td>${x.placement}</td><td>${x.attackWins+x.attackLosses}/${x.maxBattles}</td><td>${starsOf(x.leagueSeasonId)}</td><td>${x.defenseWins}/${x.defenseLosses}</td><td>${x.defenseStars}</td></tr>`).join('')}</table></div></section>
 `;
 }
+// dziennik ligi jak w grze: kafelki ataków i obron z pucharami i gwiazdkami
+const tileStars=n=>`<span class="ts">${[0,1,2].map(i=>`<i class="${i<n?'on':''}">★</i>`).join('')}</span>`;
+function tile(e,atk){
+  const cls=atk?(e.stars==3?'gold':'plain'):(e.stars==3?'lost':'plain');
+  return `<div class="tl ${cls}" title="${esc(e.opponentName)} · ${e.destructionPercentage}%"><b>${e.trophies>0?'+':''}${e.trophies}🏆</b>${tileStars(e.stars)}</div>`;
+}
+const slots=(list,atk,min)=>list.map(e=>tile(e,atk)).join('')+Array.from({length:Math.max(0,min-list.length)},()=>'<div class="tl empty"></div>').join('');
+function leagueLog(p,id,label){
+  const g=p.groups[id];if(!g)return '';
+  const by=(a,b)=>new Date(a.creationTime)-new Date(b.creationTime),atk=g.atk.slice().sort(by),def=g.def.slice().sort(by);
+  const rank=id==p.week.season&&p.week.rank?`#${p.week.rank} `:'';
+  return `<section class="card"><div class="top"><div><div class="kick">${label}</div><h2 style="margin-top:4px">${rank}${esc(p.name)}</h2></div><div class="gold" style="font-size:22px;font-weight:800">Ogółem: ${sum(atk)+sum(def)} 🏆</div></div>
+  <div class="two" style="margin-top:12px"><div><div class="rw" style="border:0"><b>Ataki</b><span class="m">+${sum(atk)} 🏆</span></div><div class="tiles2">${slots(atk,true,8)}</div></div>
+  <div><div class="rw" style="border:0"><b>Obrona</b><span class="m">+${sum(def)} 🏆</span></div><div class="tiles2">${slots(def,false,8)}</div></div></div></section>`;
+}
 function tabLog(p){
   const s=p.stats;
-  const name={ranked:'rankingowa',homeVillage:'zwykła'};
-  return `<div class="grid">${formCard('Forma w ataku',s.atk)}${formCard('Forma w obronie',s.def)}</div>
-  <section class="card"><h2>Ostatnie bitwy</h2>${p.battles.map(b=>`<div class="row m"><span>${b.attack?'Atak':'Obrona'} · ${esc(name[b.battleType]||b.battleType)}${b.opponentName?' · '+esc(b.opponentName)+' (TH'+esc(b.opponentTownHallLevel)+')':''} · ${esc(bt(b.battleTimestamp))}</span><span>${esc(b.stars)}★ · ${esc(b.destructionPercentage)}%</span></div>`).join('')||'<div class="m">Brak bitew.</div>'}</section>`;
+  const ids=Object.keys(p.groups).sort((a,b)=>b-a);
+  const logs=ids.map((id,i)=>leagueLog(p,id,i==0?'DZIENNIK LIGI · BIEŻĄCY TYDZIEŃ':'DZIENNIK LIGI · POPRZEDNI TYDZIEŃ')).join('');
+  return `${logs}<div class="grid">${formCard('Forma w ataku',s.atk)}${formCard('Forma w obronie',s.def)}</div>
+  <section class="card"><h2>Ostatnie bitwy rankingowe</h2>${p.battles.map(b=>`<div class="rw"><span>${b.attack?'Atak':'Obrona'}${b.opponentName?' · '+esc(b.opponentName)+' (TH'+esc(b.opponentTownHallLevel)+')':''} <span class="m">${esc(bt(b.battleTimestamp))}</span></span><span class="hits">${pill(esc(b.stars)+'★ '+esc(b.destructionPercentage)+'%',b.stars==3?'good':'mid')}</span></div>`).join('')||'<div class="m">Brak bitew rankingowych.</div>'}</section>`;
 }
 function tabWars(p){
   const w=p.war;
