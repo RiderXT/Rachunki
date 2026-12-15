@@ -48,6 +48,7 @@ let D,page='home',tab='profile',sel,sort='league',flip=false;
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const box=(l,v)=>`<div class="box"><span class="m">${l}</span><b>${esc(v)}</b></div>`;
 const bar=p=>`<div class="bar"><i style="width:${Number(p)||0}%"></i></div>`;
+const hm=t=>t?new Date(t*1000).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
 const pill=(t,c)=>`<span class="pill ${c}">${t}</span>`;
 function home(){
   const w=D.war,ps=D.players.filter(p=>p.inClan);
@@ -62,11 +63,14 @@ function home(){
     const hit=([st,d])=>pill(`${st}★ ${d}%`,st==3?'good':st==0?'bad':'mid');
     h+=`<section class="card live"><div class="top"><div class="vs">${w.badge?`<img src="${esc(w.badge)}" alt="">`:''}<div><b>${esc(D.clan||D.clanTag)}</b><div class="m">vs ${esc(w.opponent)}</div></div>${w.theirBadge?`<img class="opp" src="${esc(w.theirBadge)}" alt="">`:''}</div>${pill(lead>0?`+${lead}★ prowadzimy`:lead<0?`${lead}★ przegrywamy`:'remis',lead<0?'bad':'good')}</div>
      <div class="score"><span class="${lead>0?'gold':''}">${w.stars}</span> <span class="colon">:</span> <span class="${lead<0?'gold':''}">${w.theirs}</span></div>
+     <div class="m" style="margin-top:6px">Start: ${hm(w.start)} · Koniec: ${hm(w.end)}</div>
      <div class="mini"><div><small>DO KOŃCA</small><b>${clock}</b></div><div><small>ATAKI</small><b>${w.used}/${w.total}</b></div><div class="${left?'warn':''}"><small>ZALEGŁE</small><b>${left}</b></div></div>
      ${bar(pc)}</section>
      <section class="card"><h2>Ataki w tej wojnie</h2><div class="m" style="margin-bottom:10px">Kto jak zaatakował</div>
      ${w.members.map(x=>`<div class="rw"><span>${esc(x.name)}</span><span class="hits">${x.att.map(hit).join('')}${x.left>0?pill(x.left+(x.left==1?' atak':' ataki')+' do wykonania','bad'):''}</span></div>`).join('')}</section>`;
   }else h+=`<h1>${esc(D.clan||D.clanTag)}</h1><section class="card">Teraz nie ma trwającej wojny.</section>`;
+  const RES={win:['Wygrana','good'],lose:['Przegrana','bad'],tie:['Remis','mid']};
+  if(D.history?.length)h+=`<section class="card"><h2>Historia wojen</h2><div class="m" style="margin-bottom:10px">Ostatnie zakończone wojny klanu</div>${D.history.map(r=>{const [t,c]=RES[r.result]||['—','mid'];return `<div class="rw"><span class="vs">${r.badge?`<img style="width:32px;height:32px" src="${esc(r.badge)}" alt="">`:''}<span><b>vs ${esc(r.opponent)}</b><div class="m">${hm(r.end-86400)} – ${hm(r.end)}${r.size?' · '+r.size+' vs '+r.size:''}</div></span></span><span class="hits"><b>${r.stars} : ${r.theirs}</b><span class="m">${r.destr?.toFixed?r.destr.toFixed(1):r.destr}% : ${r.theirDestr?.toFixed?r.theirDestr.toFixed(1):r.theirDestr}%</span>${pill(t,c)}</span></div>`}).join('')}</section>`;
   h+=`<h2>Najlepsi gracze</h2><div class="three">${tops.map(([t,p,f])=>`<div class="card"><div class="m">${t}</div><div class="nm">${p?esc(p.name):'—'}</div><div class="val">${p?esc(f(p)):'—'}</div></div>`).join('')}</div>`;
   return h;
 }

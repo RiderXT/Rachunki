@@ -216,6 +216,7 @@ def build(path, clan_tag, player_tag, error):
             used = sum(len(m.get("attacks", [])) for m in w["clan"]["members"])
             current = dict(opponent=w["opponent"]["name"], stars=w["clan"]["stars"],
                            theirs=w["opponent"]["stars"], end=when(w.get("endTime")),
+                           start=when(w.get("startTime")), prep=when(w.get("preparationStartTime")),
                            used=used, total=per * len(w["clan"]["members"]),
                            destr=w["clan"].get("destructionPercentage"),
                            theirDestr=w["opponent"].get("destructionPercentage"),
@@ -225,5 +226,15 @@ def build(path, clan_tag, player_tag, error):
                            members=[dict(name=m["name"], left=per - len(m.get("attacks", [])),
                                          att=[[x["stars"], x["destructionPercentage"]] for x in m.get("attacks", [])])
                                     for m in sorted(w["clan"]["members"], key=lambda m: m.get("mapPosition", 0))])
-        return dict(clan=clan.get("name"), clanTag=clan_tag, me=player_tag, war=current,
+        history = []
+        for w in (get(c, "warlog") or {}).get("items", []):
+            o = w.get("opponent") or {}
+            if not o.get("name"):
+                continue                      # wpisy ligi wojennej nie mają przeciwnika
+            k = w.get("clan") or {}
+            history.append(dict(end=when(w.get("endTime")), result=w.get("result"), opponent=o.get("name"),
+                                badge=(o.get("badgeUrls") or {}).get("small"), stars=k.get("stars"),
+                                theirs=o.get("stars"), destr=k.get("destructionPercentage"),
+                                theirDestr=o.get("destructionPercentage"), size=w.get("teamSize")))
+        return dict(clan=clan.get("name"), clanTag=clan_tag, me=player_tag, war=current, history=history[:20],
                     wars=len(wars), players=players, error=error)
