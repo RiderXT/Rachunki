@@ -29,6 +29,15 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .wrap{overflow-x:auto}.board th[data-sort]{cursor:pointer}.board tr[data-tag]{cursor:pointer}.board .by{color:#25d6a0}.board tr.me td{background:#14304a}
 .board th:nth-child(-n+2),.board td:nth-child(-n+2){position:sticky;left:0;background:#0d1424;z-index:1}.board th:nth-child(1),.board td:nth-child(1){width:22px;min-width:22px}.board th:nth-child(2),.board td:nth-child(2){left:38px;max-width:120px;overflow:hidden;text-overflow:ellipsis}
 .stars{display:block;width:78px;height:46px}.stars text{font:800 17px system-ui;fill:#fff;stroke:#000;stroke-width:4px;paint-order:stroke;text-anchor:middle}
+.chip{display:inline-block;border:1px solid #1f2c47;color:#c3cde0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800}.ttl{font-size:30px;font-weight:800;margin:12px 0 0;color:#3fb6f0}.sub{color:#c3cde0;margin-top:6px}
+.alert{display:flex;flex-wrap:wrap;align-items:center}.alert b{font-size:17px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.live{background:#0b1a33}.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.kick{font-size:12px;font-weight:800;letter-spacing:2px;color:#9fd8ff}
+.pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;white-space:nowrap}.pill.good{border-color:#1c4e42;color:#4fe0b0}.pill.bad{border-color:#6b2a37;color:#ff7b80}
+.score{font-size:52px;font-weight:800;line-height:1.1}.score .gold{color:#ffc531}.colon{color:#8e9ab3;font-size:28px}
+.mini{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}.mini div{flex:1 1 90px;border:1px solid #1f2c47;background:#0a101e;border-radius:12px;padding:10px 14px}.mini small{display:block;font-size:11px;font-weight:700;color:#8e9ab3}.mini b{font-size:22px}.mini .warn{border-color:#6b2a37;background:#1c111d}.mini .warn b{color:#ff7b80}
+.rw{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #1f2c47}.rw span:first-child{flex:1;font-weight:700}
+.nm{font-weight:800;font-size:18px;margin:6px 0}.val{font-weight:800;font-size:28px;color:#ffc531}
 .thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
@@ -37,25 +46,29 @@ let D,page='home',tab='profile',sel,sort='league',flip=false;
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const box=(l,v)=>`<div class="box"><span class="m">${l}</span><b>${esc(v)}</b></div>`;
 const bar=p=>`<div class="bar"><i style="width:${Number(p)||0}%"></i></div>`;
+const pill=(t,c)=>`<span class="pill ${c}">${t}</span>`;
 function home(){
-  const w=D.war;let h=`<h1>${esc(D.clan||D.clanTag)}</h1>`;
-  if(w){const s=Math.max(0,w.end-Date.now()/1000);
-    h+=`<section class="card"><span class="m">NA ŻYWO · vs ${esc(w.opponent)}</span><h1>${w.stars} : ${w.theirs}</h1><div class="m">Do końca ${Math.floor(s/3600)} h ${Math.floor(s%3600/60)} min</div></section>
-    <section class="card red"><h2>Zaległe ataki: ${w.left.reduce((a,x)=>a+x[1],0)}</h2>${w.left.map(x=>`<div class="row"><span>${esc(x[0])}</span><b>${x[1]}</b></div>`).join('')}</section>`;
+  const w=D.war,ps=D.players.filter(p=>p.inClan);
+  const left=w?w.left.reduce((a,x)=>a+x[1],0):0;
+  const sec=w?Math.max(0,w.end-Date.now()/1000):0;
+  const clock=`${Math.floor(sec/3600)}:${String(Math.floor(sec%3600/60)).padStart(2,'0')}`;
+  const top=(f,k)=>ps.filter(p=>f(p)!=null).sort((a,b)=>f(b)-f(a))[0];
+  const tops=[['Najwięcej gwiazdek w wojnach',top(p=>p.war?.stars),p=>p.war.stars],['Najwyższe zniszczenie',top(p=>p.war?.destruction),p=>p.war.destruction+'%'],['Najbardziej niezawodny',top(p=>p.war?.reliability),p=>p.war.reliability]];
+  let h=`<div><span class="chip">● PULS SEZONU</span><h1 class="ttl">${esc(D.clan||D.clanTag)}</h1><div class="sub">Sprawdź stan wojny i zaległe ataki, zanim okno się zamknie.</div></div>`;
+  if(w){
+    const lead=w.stars-w.theirs,pc=w.total?Math.round(100*w.used/w.total):0;
+    h+=left?`<section class="card red alert"><div><b>Zaległe ataki: ${left}</b><div class="m">Wojna kończy się za ${clock} h</div></div></section>`:'';
+    h+=`<div class="two"><section class="card live"><div class="top"><span class="kick">● NA ŻYWO</span>${pill(lead>0?`+${lead}★ prowadzimy`:lead<0?`${lead}★ przegrywamy`:'remis',lead<0?'bad':'good')}</div>
+     <div class="m" style="margin-top:12px">vs ${esc(w.opponent)}</div>
+     <div class="score"><span class="${lead>0?'gold':''}">${w.stars}</span> <span class="colon">:</span> <span class="${lead<0?'gold':''}">${w.theirs}</span></div>
+     <div class="mini"><div><small>DO KOŃCA</small><b>${clock}</b></div><div><small>ATAKI</small><b>${w.used}/${w.total}</b></div><div class="${left?'warn':''}"><small>ZALEGŁE</small><b>${left}</b></div></div>
+     ${bar(pc)}</section>
+     <section class="card"><h2>Ataki w tej wojnie</h2><div class="m" style="margin-bottom:10px">Kto jeszcze musi zaatakować</div>
+     ${w.left.map(x=>`<div class="rw"><span>${esc(x[0])}</span>${pill(x[1]+(x[1]==1?' atak':' ataki'),'bad')}</div>`).join('')}
+     ${w.done.map(n=>`<div class="rw"><span>${esc(n)}</span>${pill('Komplet','good')}</div>`).join('')}</section></div>`;
   }else h+='<section class="card">Teraz nie ma trwającej wojny.</section>';
-  return h+`<div class="boxes">${box('Gracze',D.players.filter(p=>p.inClan).length)}${box('Zapisane wojny',D.wars)}</div>`;
-}
-// trzy gwiazdki jak w grze; złote wypełnienie odpowiada średniej, liczba na środku
-const STAR='M12 1l3.2 6.9 7.5.9-5.5 5.2 1.4 7.5L12 17.8l-6.6 3.7 1.4-7.5L1.3 8.8l7.5-.9z';
-const starShape=(fill,line)=>`<path d="${STAR}" fill="${fill}" stroke="${line}" stroke-width="1.4" stroke-linejoin="round"/>`;
-function stars(v){
-  if(v==null)return '—';
-  const pos=[[1,11,24],[22,1,34],[53,11,24]];
-  return `<svg class="stars" viewBox="0 0 78 46" role="img" aria-label="${v.toFixed(2)} z 3 gwiazdek">${pos.map(([x,y,w],i)=>{
-    const f=Math.max(0,Math.min(1,v-i));
-    // ramiona gwiazdki zajmują x 1.3–22.7, więc ucinamy w tym zakresie
-    const cut=f>=1?24:f?1.3+21.4*f:0;
-    return `<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="0 0 24 24">${starShape('#3a4563','#8e9ab3')}<svg width="${cut}" height="24" viewBox="0 0 ${cut} 24">${starShape('#ffc531','#fff1b8')}</svg></svg>`}).join('')}<text x="39" y="44">${v.toFixed(2)}</text></svg>`;
+  h+=`<h2>Najlepsi gracze</h2><div class="three">${tops.map(([t,p,f])=>`<div class="card"><div class="m">${t}</div><div class="nm">${p?esc(p.name):'—'}</div><div class="val">${p?esc(f(p)):'—'}</div></div>`).join('')}</div>`;
+  return h;
 }
 // kolumny tabeli: klucz, nagłówek, wartość do sortowania, co pokazać, -1 gdy mniej znaczy lepiej
 const COLS=[

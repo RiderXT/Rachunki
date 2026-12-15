@@ -209,10 +209,14 @@ def build(path, clan_tag, player_tag, error):
         live = [w for w in wars if w["state"] == "inWar"]
         if live:
             w = live[-1]
-            left = [[m["name"], w["attacksPerMember"] - len(m.get("attacks", []))]
-                    for m in w["clan"]["members"]]
+            per = w["attacksPerMember"]
+            left = [[m["name"], per - len(m.get("attacks", []))] for m in w["clan"]["members"]]
+            used = sum(len(m.get("attacks", [])) for m in w["clan"]["members"])
             current = dict(opponent=w["opponent"]["name"], stars=w["clan"]["stars"],
                            theirs=w["opponent"]["stars"], end=when(w.get("endTime")),
-                           left=[x for x in left if x[1] > 0])
+                           used=used, total=per * len(w["clan"]["members"]),
+                           destr=w["clan"].get("destructionPercentage"),
+                           theirDestr=w["opponent"].get("destructionPercentage"),
+                           left=[x for x in left if x[1] > 0], done=[x[0] for x in left if x[1] <= 0])
         return dict(clan=clan.get("name"), clanTag=clan_tag, me=player_tag, war=current,
                     wars=len(wars), players=players, error=error)
