@@ -217,6 +217,11 @@ def build(path, clan_tag, player_tag, error):
                            used=used, total=per * len(w["clan"]["members"]),
                            destr=w["clan"].get("destructionPercentage"),
                            theirDestr=w["opponent"].get("destructionPercentage"),
-                           left=[x for x in left if x[1] > 0], done=[x[0] for x in left if x[1] <= 0])
+                           left=[x for x in left if x[1] > 0],
+                           badge=(w["clan"].get("badgeUrls") or {}).get("medium"),
+                           theirBadge=(w["opponent"].get("badgeUrls") or {}).get("medium"),
+                           members=[dict(name=m["name"], left=per - len(m.get("attacks", [])),
+                                         att=[[x["stars"], x["destructionPercentage"]] for x in m.get("attacks", [])])
+                                    for m in sorted(w["clan"]["members"], key=lambda m: m.get("mapPosition", 0))])
         return dict(clan=clan.get("name"), clanTag=clan_tag, me=player_tag, war=current,
                     wars=len(wars), players=players, error=error)

@@ -31,7 +31,7 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .stars{display:block;width:78px;height:46px}.stars text{font:800 17px system-ui;fill:#fff;stroke:#000;stroke-width:4px;paint-order:stroke;text-anchor:middle}
 .chip{display:inline-block;border:1px solid #1f2c47;color:#c3cde0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800}.ttl{font-size:30px;font-weight:800;margin:12px 0 0;color:#3fb6f0}.sub{color:#c3cde0;margin-top:6px}
 .alert{display:flex;flex-wrap:wrap;align-items:center}.alert b{font-size:17px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.vs{display:flex;align-items:center;gap:12px}.vs img{width:48px;height:48px;object-fit:contain}.vs img.opp{opacity:.85}.vs b{font-size:20px}.hits{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.pill.mid{border-color:#3a4a6b;color:#c3cde0}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .live{background:#0b1a33}.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.kick{font-size:12px;font-weight:800;letter-spacing:2px;color:#9fd8ff}
 .pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;white-space:nowrap}.pill.good{border-color:#1c4e42;color:#4fe0b0}.pill.bad{border-color:#6b2a37;color:#ff7b80}
 .score{font-size:52px;font-weight:800;line-height:1.1}.score .gold{color:#ffc531}.colon{color:#8e9ab3;font-size:28px}
@@ -49,24 +49,22 @@ const bar=p=>`<div class="bar"><i style="width:${Number(p)||0}%"></i></div>`;
 const pill=(t,c)=>`<span class="pill ${c}">${t}</span>`;
 function home(){
   const w=D.war,ps=D.players.filter(p=>p.inClan);
-  const left=w?w.left.reduce((a,x)=>a+x[1],0):0;
+  const left=w?w.members.reduce((a,x)=>a+x.left,0):0;
   const sec=w?Math.max(0,w.end-Date.now()/1000):0;
   const clock=`${Math.floor(sec/3600)}:${String(Math.floor(sec%3600/60)).padStart(2,'0')}`;
   const top=(f,k)=>ps.filter(p=>f(p)!=null).sort((a,b)=>f(b)-f(a))[0];
   const tops=[['Najwięcej gwiazdek w wojnach',top(p=>p.war?.stars),p=>p.war.stars],['Najwyższe zniszczenie',top(p=>p.war?.destruction),p=>p.war.destruction+'%'],['Najbardziej niezawodny',top(p=>p.war?.reliability),p=>p.war.reliability]];
-  let h=`<div><span class="chip">● PULS SEZONU</span><h1 class="ttl">${esc(D.clan||D.clanTag)}</h1><div class="sub">Sprawdź stan wojny i zaległe ataki, zanim okno się zamknie.</div></div>`;
+  let h='';
   if(w){
     const lead=w.stars-w.theirs,pc=w.total?Math.round(100*w.used/w.total):0;
-    h+=left?`<section class="card red alert"><div><b>Zaległe ataki: ${left}</b><div class="m">Wojna kończy się za ${clock} h</div></div></section>`:'';
-    h+=`<div class="two"><section class="card live"><div class="top"><span class="kick">● NA ŻYWO</span>${pill(lead>0?`+${lead}★ prowadzimy`:lead<0?`${lead}★ przegrywamy`:'remis',lead<0?'bad':'good')}</div>
-     <div class="m" style="margin-top:12px">vs ${esc(w.opponent)}</div>
+    const hit=([st,d])=>pill(`${st}★ ${d}%`,st==3?'good':st==0?'bad':'mid');
+    h+=`<section class="card live"><div class="top"><div class="vs">${w.badge?`<img src="${esc(w.badge)}" alt="">`:''}<div><b>${esc(D.clan||D.clanTag)}</b><div class="m">vs ${esc(w.opponent)}</div></div>${w.theirBadge?`<img class="opp" src="${esc(w.theirBadge)}" alt="">`:''}</div>${pill(lead>0?`+${lead}★ prowadzimy`:lead<0?`${lead}★ przegrywamy`:'remis',lead<0?'bad':'good')}</div>
      <div class="score"><span class="${lead>0?'gold':''}">${w.stars}</span> <span class="colon">:</span> <span class="${lead<0?'gold':''}">${w.theirs}</span></div>
      <div class="mini"><div><small>DO KOŃCA</small><b>${clock}</b></div><div><small>ATAKI</small><b>${w.used}/${w.total}</b></div><div class="${left?'warn':''}"><small>ZALEGŁE</small><b>${left}</b></div></div>
      ${bar(pc)}</section>
-     <section class="card"><h2>Ataki w tej wojnie</h2><div class="m" style="margin-bottom:10px">Kto jeszcze musi zaatakować</div>
-     ${w.left.map(x=>`<div class="rw"><span>${esc(x[0])}</span>${pill(x[1]+(x[1]==1?' atak':' ataki'),'bad')}</div>`).join('')}
-     ${w.done.map(n=>`<div class="rw"><span>${esc(n)}</span>${pill('Komplet','good')}</div>`).join('')}</section></div>`;
-  }else h+='<section class="card">Teraz nie ma trwającej wojny.</section>';
+     <section class="card"><h2>Ataki w tej wojnie</h2><div class="m" style="margin-bottom:10px">Kto jak zaatakował</div>
+     ${w.members.map(x=>`<div class="rw"><span>${esc(x.name)}</span><span class="hits">${x.att.map(hit).join('')}${x.left>0?pill(x.left+(x.left==1?' atak':' ataki')+' do wykonania','bad'):''}</span></div>`).join('')}</section>`;
+  }else h+=`<h1>${esc(D.clan||D.clanTag)}</h1><section class="card">Teraz nie ma trwającej wojny.</section>`;
   h+=`<h2>Najlepsi gracze</h2><div class="three">${tops.map(([t,p,f])=>`<div class="card"><div class="m">${t}</div><div class="nm">${p?esc(p.name):'—'}</div><div class="val">${p?esc(f(p)):'—'}</div></div>`).join('')}</div>`;
   return h;
 }
