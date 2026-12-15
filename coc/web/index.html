@@ -35,7 +35,7 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .live{background:#0b1a33}.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.kick{font-size:12px;font-weight:800;letter-spacing:2px;color:#9fd8ff}
 .pill{display:inline-flex;align-items:center;align-self:center;line-height:1.2;border:1px solid;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;white-space:nowrap}.pill.good{border-color:#1c4e42;color:#4fe0b0}.pill.bad{border-color:#6b2a37;color:#ff7b80}
 .score{font-size:52px;font-weight:800;line-height:1.1}.score .gold{color:#ffc531}.colon{color:#8e9ab3;font-size:28px}
-.mini{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}.mini div{flex:1 1 90px;border:1px solid #1f2c47;background:#0a101e;border-radius:12px;padding:10px 14px}.mini small{display:block;font-size:11px;font-weight:700;color:#8e9ab3}.mini b{font-size:22px}.mini .warn{border-color:#6b2a37;background:#1c111d}.mini .warn b{color:#ff7b80}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0 16px}.mini div{border:1px solid #1f2c47;background:#0a101e;border-radius:12px;padding:10px 14px}.mini small{display:block;font-size:11px;font-weight:700;color:#8e9ab3}.mini b{font-size:22px}.mini .warn{border-color:#6b2a37;background:#1c111d}.mini .warn b{color:#ff7b80}
 .rw{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #1f2c47}.rw span:first-child{flex:1;font-weight:700}
 .nm{font-weight:800;font-size:18px;margin:6px 0}.val{font-weight:800;font-size:28px;color:#ffc531}
 .lgs{display:block;width:40px;height:40px;object-fit:contain}.thi{display:block;width:34px;height:34px;object-fit:contain}
@@ -194,7 +194,19 @@ function tabRanked(p){
   const dd=days(p);
   const seasons=p.seasons.slice().sort((a,b)=>a.leagueSeasonId-b.leagueSeasonId);
   const starsOf=id=>{const g=p.groups[id];return g&&g.atk.length?mean(g.atk,'stars').toFixed(2)+'★':'—'};
-  return `<section class="card"><h2>Bieżący tydzień rankingowy</h2><div class="boxes">${box('Puchary',p.week.trophies)}${box('Miejsce w grupie',p.week.rank?p.week.rank+' / '+p.week.size:null)}${box('Ataki',p.groups[p.week.season]?.atk.length)}${box('Obrony',p.groups[p.week.season]?.def.length)}</div></section>
+  const today=new Date().toLocaleDateString('sv-SE'),cur=p.groups[p.week.season]||{atk:[],def:[]};
+  const td=k=>cur[k].filter(e=>new Date(e.creationTime).toLocaleDateString('sv-SE')===today);
+  const ta=td('atk'),tdf=td('def'),bal=sum(ta)+sum(tdf);
+  const prev=seasons.slice().reverse().find(x=>!p.week.season||x.leagueSeasonId<p.week.season);
+  const endOf=t=>new Date((t+7*86400)*1000).toLocaleDateString('pl-PL',{day:'numeric',month:'short',year:'numeric'});
+  const stars=(g,k)=>g?g[k].reduce((a,e)=>a+e.stars,0):0;
+  const snap=(kick,title,icon,sub,trophies,place,g)=>`<section class="card"><div class="top"><div class="vs">${icon?`<img src="${esc(icon)}" alt="">`:''}<div><div class="kick">${kick}</div><b>${title}</b><div class="m">${esc(sub)}</div></div></div>${pill('pełna grupa ligowa','mid')}</div>
+   <div class="mini" style="margin-top:14px"><div><small>PUCHARY</small><b>${esc(trophies)}</b></div><div><small>MIEJSCE</small><b>${esc(place)}</b></div><div><small>GWIAZDKI ATAKU</small><b>${g?stars(g,'atk'):'—'}</b></div><div><small>GWIAZDKI OBRONY</small><b>${g?stars(g,'def'):'—'}</b></div></div></section>`;
+  const pg=prev?p.groups[prev.leagueSeasonId]:null;
+  return `<section class="card live"><div class="top"><div><div class="kick">BITWY RANKINGOWE / LEGEND</div><h2 style="font-size:26px;margin-top:6px">${esc(p.name)}</h2><div class="m">${esc(p.tag)}</div></div><div class="hits">${pill('Klan: '+esc(p.card.clan),'mid')}${pill('Liga: '+esc(p.card.league),'mid')}${pill(new Date().toLocaleString('pl-PL',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}),'mid')}</div></div>
+   <div class="mini" style="margin-top:14px"><div><small>AKTUALNE PUCHARY</small><b>${esc(p.trophies)}</b></div><div><small>BILANS DNIA</small><b class="${bal>=0?'gold':''}" style="color:${bal>=0?'#4fe0b0':'#ff7b80'}">${bal>0?'+':''}${bal}</b></div><div><small>DZISIEJSZE ATAKI</small><b>${ta.length}</b></div><div><small>DZISIEJSZE OBRONY</small><b>${tdf.length}</b></div></div></section>
+  <div class="two">${snap('BIEŻĄCA MIGAWKA RANKED',p.week.season>1e9?'Tydzień do '+endOf(p.week.season):'Bieżący tydzień',p.card.leagueIcon,p.card.league,p.week.trophies,p.week.rank?p.week.rank+' / '+p.week.size:'—',cur)}
+  ${prev?snap('POPRZEDNIA MIGAWKA RANKED','Tydzień do '+endOf(prev.leagueSeasonId),prev.icon,prev.tier,prev.leagueTrophies,prev.placement,pg):''}</div>
   <section class="card"><h2>Trend wydajności</h2>
    ${chart('Średnie gwiazdki w ataku (dzień)',dd.map(([k,v])=>[dm(k),mean(v.atk,'stars')]),3)}
    ${chart('Średnie zniszczenia % w ataku (dzień)',dd.map(([k,v])=>[dm(k),mean(v.atk,'destructionPercentage')]),100)}

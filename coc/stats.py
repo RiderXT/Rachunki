@@ -171,8 +171,10 @@ def build(path, clan_tag, player_tag, error):
             every = [json.loads(r[0]) for r in c.execute("SELECT body FROM battles WHERE tag=?", (tag,))]
             history = [[day, json.loads(body).get("trophies")] for day, body in c.execute(
                 "SELECT day, body FROM snapshots WHERE tag=? ORDER BY day DESC LIMIT 30", (tag,))][::-1]
-            tiers = {t["id"]: t.get("name") for t in (get(c, "tiers") or {}).get("items", [])}
-            seasons = [dict(s, tier=tiers.get(s.get("leagueTierId")))
+            tiers = {t["id"]: t for t in (get(c, "tiers") or {}).get("items", [])}
+            icon = lambda t: (t.get("iconUrls") or {}).get("large") or (t.get("iconUrls") or {}).get("small")
+            seasons = [dict(s, tier=tiers.get(s.get("leagueTierId"), {}).get("name"),
+                            icon=icon(tiers.get(s.get("leagueTierId"), {})))
                        for s in (get(c, "lh:" + tag) or {}).get("items", [])]
             groups = {k.rsplit(":", 1)[1]: json.loads(body) for k, body in c.execute(
                 "SELECT key, body FROM docs WHERE key LIKE ?", (f"lg:{tag}:%",))}
