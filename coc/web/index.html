@@ -32,13 +32,13 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .chip{display:inline-block;border:1px solid #1f2c47;color:#c3cde0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800}.ttl{font-size:30px;font-weight:800;margin:12px 0 0;color:#3fb6f0}.sub{color:#c3cde0;margin-top:6px}
 .alert{display:flex;flex-wrap:wrap;align-items:center}.alert b{font-size:17px}
 .vs{display:flex;align-items:center;gap:12px}.vs img{width:48px;height:48px;object-fit:contain}.vs img.opp{opacity:.85}.vs b{font-size:20px}.hits{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.pill.mid{border-color:#3a4a6b;color:#c3cde0}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.live{background:#0b1a33}.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.kick{font-size:12px;font-weight:800;letter-spacing:2px;color:#9fd8ff}
-.pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;white-space:nowrap}.pill.good{border-color:#1c4e42;color:#4fe0b0}.pill.bad{border-color:#6b2a37;color:#ff7b80}
+.live{background:#0b1a33}.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.kick{font-size:12px;font-weight:800;letter-spacing:2px;color:#9fd8ff}
+.pill{display:inline-flex;align-items:center;align-self:center;line-height:1.2;border:1px solid;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;white-space:nowrap}.pill.good{border-color:#1c4e42;color:#4fe0b0}.pill.bad{border-color:#6b2a37;color:#ff7b80}
 .score{font-size:52px;font-weight:800;line-height:1.1}.score .gold{color:#ffc531}.colon{color:#8e9ab3;font-size:28px}
 .mini{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}.mini div{flex:1 1 90px;border:1px solid #1f2c47;background:#0a101e;border-radius:12px;padding:10px 14px}.mini small{display:block;font-size:11px;font-weight:700;color:#8e9ab3}.mini b{font-size:22px}.mini .warn{border-color:#6b2a37;background:#1c111d}.mini .warn b{color:#ff7b80}
 .rw{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #1f2c47}.rw span:first-child{flex:1;font-weight:700}
 .nm{font-weight:800;font-size:18px;margin:6px 0}.val{font-weight:800;font-size:28px;color:#ffc531}
-.thi{display:block;width:34px;height:34px;object-fit:contain}
+.lgs{display:block;width:40px;height:40px;object-fit:contain}.thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil'};
@@ -85,6 +85,7 @@ const COLS=[
  ['rec','Otrzymane',p=>p.received],
  ['stars','Gwiazdki woj.',p=>p.warStars]];
 // mała ikona ratusza; gdy pliku brak, zostaje liczba
+const lgIcon=p=>p.card.leagueIcon?`<img class="lgs" src="${esc(p.card.leagueIcon)}" alt="${esc(p.card.league)}" title="${esc(p.card.league)}" onerror="this.replaceWith(this.alt)">`:esc(p.card.league);
 const thIcon=t=>`<img class="thi" src="api/icon/townhall${Number(t)}" alt="${esc(t)}" title="TH${esc(t)}" onerror="this.replaceWith(this.alt)">`;
 // trzy gwiazdki jak w grze; złote wypełnienie odpowiada średniej, liczba na środku
 const STAR='M12 1l3.2 6.9 7.5.9-5.5 5.2 1.4 7.5L12 17.8l-6.6 3.7 1.4-7.5L1.3 8.8l7.5-.9z';
@@ -105,7 +106,7 @@ function players(){
   const arrow=dir>0?' ▼':' ▲';
   return `<div><span class="chip">● RANKING KLANU</span><h1 style="margin-top:12px">Gracze</h1><div class="sub">Dotknij nagłówka, aby posortować od najlepszego. Drugie dotknięcie odwraca kolejność.</div></div>
   <section class="card wrap" style="padding:0"><table class="board"><tr><th>#</th><th>Gracz</th>${COLS.map(c=>`<th data-sort="${c[0]}" class="${c[0]===col[0]?'by':''}">${c[1]}${c[0]===col[0]?arrow:''}</th>`).join('')}</tr>
-  ${list.map((p,i)=>`<tr data-tag="${esc(p.tag)}" class="${p.tag===D.me?'me':''}"><td>${i+1}</td><td><b>${esc(p.name)}</b></td>${COLS.map(c=>`<td class="${c[0]===col[0]?'by':''}">${c[0]==='th'?thIcon(p.th):c[0]==='atk'?stars(p.stats.atk.all.avg):esc((c[3]||c[2])(p))}</td>`).join('')}</tr>`).join('')}</table></section>`;
+  ${list.map((p,i)=>`<tr data-tag="${esc(p.tag)}" class="${p.tag===D.me?'me':''}"><td>${i+1}</td><td><b>${esc(p.name)}</b></td>${COLS.map(c=>`<td class="${c[0]===col[0]?'by':''}">${c[0]==='th'?thIcon(p.th):c[0]==='league'?lgIcon(p):c[0]==='atk'?stars(p.stats.atk.all.avg):esc((c[3]||c[2])(p))}</td>`).join('')}</tr>`).join('')}</table></section>`;
 }
 // ikona z /share/coc-icons; gdy pliku brak, zostaje nazwa
 const ico=n=>`<img src="api/icon/${n.toLowerCase().replace(/[^a-z0-9]/g,'')}" alt="${esc(n)}" loading="lazy" onerror="this.replaceWith(this.alt)">`;
