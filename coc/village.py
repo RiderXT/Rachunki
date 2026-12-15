@@ -1,0 +1,115 @@
+"""Statystyki wioski z eksportu JSON z gry (budynki, pułapki, wojska itd.) względem maksimum dla ratusza."""
+import json
+import time
+from pathlib import Path
+
+G = json.loads((Path(__file__).parent / "gamedata.json").read_text())
+HOME = {"Defense": "Obrona", "Army": "Armia", "Resource": "Zasoby", "Wall": "Mury"}
+RES = {"Gold": "Złoto", "Elixir": "Eliksir", "Dark Elixir": "Mroczny eliksir", "Gems": "Klejnoty",
+       "Builder Gold": "Złoto BB", "Builder Elixir": "Eliksir BB"}
+ORDER = ["Obrona", "Armia", "Zasoby", "Mury", "Pozostałe budynki", "Pułapki", "Bohaterowie", "Wojska",
+         "Maszyny oblężnicze", "Zaklęcia", "Zwierzaki", "Strażnicy", "Pomocnicy", "Ekwipunek", "Baza budowniczego"]
+
+
+def cap(req, th):
+    """Najwyższy poziom dostępny na danym ratuszu (0 = pozycja jeszcze niedostępna)."""
+    return sum(1 for r in req if r <= th)
+
+
+def tail(spec, cur, mx, timer):
+    """Koszt i czas, które zostały do poziomu mx; trwające ulepszenie liczone od pozostałego czasu."""
+    _, _, _, res, req, cost, tm = spec
+    c = sum(cost[cur - 1:mx - 1])
+    t = sum(tm[cur - 1:mx - 1])
+    if timer and cur - 1 < len(tm):
+        t = t - tm[cur - 1] + timer
+    return res, c, t
+
+
+def analyze(raw, now=None):
+    now = now or time.time()
+    ts = raw.get("timestamp") or now
+    items = {k: [] for k in ORDER}
+    th = max((b.get("lvl", 0) for b in raw.get("buildings", []) if b.get("data") == 1000001), default=0)
+    bh = max((b.get("lvl", 0) for b in raw.get("buildings2", []) if b.get("data") == 1000034), default=0)
+    busy = []
+
+    def add(cat, group, rows, limit, label=None):
+        for r in rows:
+            spec = G[group].get(str(r.get("data")))
+            if not spec or "lvl" not in r:
+                continue
+            mx = cap(spec[4], limit)
+            if not mx:
+                continue
+            cur, cnt, timer = r["lvl"], r.get("cnt", 1), r.get("timer") or 0
+            name = spec[0]
+            res, c, t = tail(spec, min(cur, mx), mx, timer)
+            items[cat].append(dict(name=name, lvl=cur, max=mx, cnt=cnt, res=res, cost=c * cnt, time=t * cnt,
+                                   timer=timer, bb=spec[1] != "home"))
+            if timer:
+                busy.append([name, cur + 1, max(0, int(timer - (now - ts))), cat])
+
+    for r in raw.get("buildings", []):
+        spec = G["b"].get(str(r.get("data")))
+        if not spec or spec[1] != "home":
+            continue
+        add(HOME.get(spec[2], "Pozostałe budynki"), "b", [r], th)
+    add("Pułapki", "t", raw.get("traps", []), th)
+    add("Bohaterowie", "h", raw.get("heroes", []), th)
+    add("Maszyny oblężnicze", "u", raw.get("siege_machines", []), th)
+    units = [u for u in raw.get("units", []) if G["u"].get(str(u["data"]), ["", "", ""])[2] != "Workshop"]
+    add("Wojska", "u", units, th)
+    add("Zaklęcia", "s", raw.get("spells", []), th)
+    add("Zwierzaki", "p", raw.get("pets", []), th)
+    add("Strażnicy", "g", raw.get("guardians", []), th)
+    add("Pomocnicy", "hp", raw.get("helpers", []), th)
+    add("Baza budowniczego", "b", raw.get("buildings2", []), bh)
+    add("Baza budowniczego", "t", raw.get("traps2", []), bh)
+    add("Baza budowniczego", "h", raw.get("heroes2", []), bh)
+    add("Baza budowniczego", "u", raw.get("units2", []), bh)
+    # ekwipunek: bez limitu ratusza (zgodnie z ustaleniem), tylko postęp do najwyższego poziomu
+    for r in raw.get("equipment", []):
+        spec = G["e"].get(str(r.get("data")))
+        if spec:
+            items["Ekwipunek"].append(dict(name=spec[0], lvl=r["lvl"], max=max(spec[2], r["lvl"]), cnt=1,
+                                           res="", cost=0, time=0, timer=0, bb=False))
+    cats = []
+    for name in ORDER:
+        rows = items[name]
+        if not rows:
+            continue
+        # jedna pozycja na nazwę: poziomy z liczbą sztuk
+        byname = {}
+        for r in rows:
+            e = byname.setdefault(r["name"], dict(name=r["name"], max=r["max"], lv=[], timer=0))
+            e["lv"].append([r["lvl"], r["cnt"]])
+            e["timer"] = max(e["timer"], r["timer"])
+        for e in byname.values():
+            e["lv"].sort(reverse=True)
+            e["done"] = all(l >= e["max"] for l, _ in e["lv"])
+        cur = sum(min(r["lvl"], r["max"]) * r["cnt"] for r in rows)
+        top = sum(r["max"] * r["cnt"] for r in rows)
+        cost = {}
+        for r in rows:
+            if r["cost"]:
+                k = RES.get(r["res"], r["res"])
+                cost[k] = cost.get(k, 0) + r["cost"]
+        cats.append(dict(name=name, pct=round(100 * cur / top, 1) if top else 100, cost=cost,
+                         days=round(sum(r["time"] for r in rows) / 86400, 1),
+                         items=sorted(byname.values(), key=lambda e: (e["done"], e["name"]))))
+    home = [c for c in cats if c["name"] not in ("Baza budowniczego", "Ekwipunek", "Pomocnicy")]
+    total = {}
+    for c in home:
+        for k, v in c["cost"].items():
+            total[k] = total.get(k, 0) + v
+    hrows = [r for n in ORDER if n not in ("Baza budowniczego", "Ekwipunek", "Pomocnicy") for r in items[n]]
+    cur = sum(min(r["lvl"], r["max"]) * r["cnt"] for r in hrows)
+    top = sum(r["max"] * r["cnt"] for r in hrows)
+    coll = {k: [len(raw.get(r, [])), G["tot"][t]] for k, r, t in
+            (("Dekoracje", "decos", "decorations"), ("Scenerie", "sceneries", "sceneries"),
+             ("Skórki", "skins", "skins"), ("Elementy domu stolicy", "house_parts", "capital_house_parts"),
+             ("Emotki", "emotes", "emotes"))}
+    return dict(th=th, bh=bh, ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
+                days=round(sum(c["days"] for c in home), 1), cats=cats, collection=coll,
+                busy=sorted(busy, key=lambda b: b[2]), boosts=raw.get("boosts", {}))

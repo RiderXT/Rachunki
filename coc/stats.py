@@ -1,4 +1,5 @@
 """Liczy statystyki z zapisanych danych."""
+import village
 import json
 from contextlib import closing
 from datetime import datetime, timezone
@@ -236,5 +237,7 @@ def build(path, clan_tag, player_tag, error):
                                 badge=(o.get("badgeUrls") or {}).get("small"), stars=k.get("stars"),
                                 theirs=o.get("stars"), destr=k.get("destructionPercentage"),
                                 theirDestr=o.get("destructionPercentage"), size=w.get("teamSize")))
-        return dict(clan=clan.get("name"), clanTag=clan_tag, me=player_tag, war=current, history=history[:20],
+        raw_village = get(c, "village:" + player_tag.lstrip("#").upper())
+        village_data = village.analyze(raw_village) if raw_village else None
+        return dict(clan=clan.get("name"), clanTag=clan_tag, me=player_tag, war=current, history=history[:20], village=village_data,
                     wars=len(wars), players=players, error=error)

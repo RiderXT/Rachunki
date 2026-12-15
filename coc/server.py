@@ -3,11 +3,14 @@ import json
 import os
 import re
 import threading
+import time
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import icons
 import stats
+import village
 from collector import Collector
 
 DB = os.environ.get("DB_PATH", "/data/coc.sqlite")
@@ -51,6 +54,27 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        """Wgranie eksportu wioski z gry: POST /api/village z plikiem JSON (limit 3 MB)."""
+        if self.client_address[0] != ALLOW or not self.path.split("?")[0].endswith("/api/village"):
+            return self.send_error(403)
+        try:
+            raw = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 3_000_000)))
+            tag = str(raw["tag"]).lstrip("#").upper()
+            assert isinstance(raw["buildings"], list)
+            village.analyze(raw)                      # sprawdzenie, że plik da się przeliczyć
+            with closing(stats.db(DB)) as c:
+                c.execute("REPLACE INTO docs VALUES (?,?,?)", ("village:" + tag, int(time.time()), json.dumps(raw)))
+                c.commit()
+            body, code = b'{"ok":true}', 200
+        except Exception:
+            body, code = b'{"ok":false,"error":"To nie wygląda na eksport wioski z gry."}', 400
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 

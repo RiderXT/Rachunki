@@ -40,6 +40,7 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .nm{font-weight:800;font-size:18px;margin:6px 0}.val{font-weight:800;font-size:28px;color:#ffc531}
 .lgs{display:block;width:40px;height:40px;object-fit:contain}.tiles2{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}.tl{min-height:64px;border-radius:12px;padding:8px 4px;text-align:center;border:1px solid #1f2c47;background:#0a101e}.tl b{display:block;font-size:13px}.tl.gold{background:#3a2c0c;border-color:#c8921a}.tl.gold b{color:#ffc531}.tl.lost{background:#2a1218;border-color:#a33a4d}.tl.lost b{color:#ff7b80}.tl.empty{background:#0a101e;border-style:dashed;opacity:.5}
 .ts{display:block;margin-top:6px}.ts i{font-style:normal;color:#2a3652;font-size:15px}.ts i.on{color:#ffc531}
+.up{display:inline-block;min-height:44px;line-height:44px;padding:0 20px;border-radius:12px;background:#08689b;color:#fff;font-weight:800;cursor:pointer}.vc summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}.vs2{text-align:right}.vs2 .m{display:block;font-size:12px}.vc .rw{flex-wrap:wrap}
 .thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
@@ -249,10 +250,26 @@ function tabWars(p){
    ${w&&w.attacks?`<div class="boxes" style="margin-top:10px">${box('Ataki',w.attacks)}${box('Śr. ★',w.avg)}${box('3★ %',w.tripleRate)}${box('Pominięte',w.missed)}</div><h2 style="margin-top:14px">Rozkład gwiazdek</h2>${w.buckets.map((v,i)=>`<div class="row" style="border:0;padding:2px 0"><span>${i}★</span><span class="m">${v}</span></div>${bar(100*v/w.attacks)}`).join('')}`:''}</section>
   <section class="card"><h2>Historia wojen</h2>${p.warlog.map(r=>`<div class="row"><span>${date(r.end)} · ${esc(r.opponent)}</span><span>${r.attacks.map(a=>a[0]+'★ '+a[1]+'%').join(' · ')||'<span class="m">bez ataku</span>'}${r.missed?` <b style="color:#ff7a8c">pominięte ${r.missed}</b>`:''}</span></div>`).join('')||'<div class="m">Brak zapisanych wojen.</div>'}</section>`;
 }
-const TABS={profile:['Profil',tabProfile],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars]};
+const money=n=>n>=1e9?(n/1e9).toFixed(2)+' mld':n>=1e6?(n/1e6).toFixed(1)+' mln':n>=1e3?Math.round(n/1e3)+' tys.':String(n);
+const left=sec=>{sec=Math.max(0,sec);const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?`${d} d ${h} h`:h?`${h} h ${m} min`:`${m} min`};
+function tabVillage(p){
+  const v=D.village;
+  const up=`<section class="card"><h2>${v?'Wgraj nowy eksport':'Wgraj eksport wioski'}</h2><div class="m" style="margin-bottom:10px">W grze: Ustawienia → Więcej ustawień → Dane wioski (eksport JSON). Wybierz zapisany plik, a strona przeliczy poziomy względem maksimum dla ratusza ${esc(p.th)}.</div><label class="up">Wybierz plik JSON<input type="file" accept=".json,.txt,application/json,text/plain" id="vfile" hidden></label><div id="vmsg" class="m" style="margin-top:8px"></div></section>`;
+  if(!v)return up;
+  const hit=e=>e.lv.map(([l,c])=>pill((c>1?c+'× ':'')+l+'/'+e.max,l>=e.max?'good':l>=e.max-1?'mid':'bad')).join('');
+  const cat=c=>`<details class="card vc"><summary><span><b>${esc(c.name)}</b></span><span class="vs2"><b>${c.pct}%</b>${Object.keys(c.cost).length?`<span class="m">${Object.entries(c.cost).map(([k,x])=>k+' '+money(x)).join(' · ')}${c.days?' · '+c.days+' dni':''}</span>`:''}</span></summary>${bar(c.pct)}
+    ${c.items.map(e=>`<div class="rw"><span>${esc(e.name)}${e.timer?' <span class="m">⏳</span>':''}</span><span class="hits">${hit(e)}</span></div>`).join('')}</details>`;
+  return `<section class="card live"><div class="top"><div><div class="kick">STATYSTYKI WIOSKI</div><h2 style="font-size:26px;margin-top:6px">Rozbudowa na ratuszu ${v.th}</h2><div class="m">Dane z eksportu: ${new Date(v.ts*1000).toLocaleString('pl-PL')}</div></div><div class="gold" style="font-size:40px;font-weight:800">${v.pct}%</div></div>${bar(v.pct)}
+   <div class="mini" style="margin-top:14px">${Object.entries(v.cost).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}<div><small>CZAS PRACY</small><b>${v.days} dni</b></div></div>
+   <div class="m" style="margin-top:8px">Zostało do maksimum na tym ratuszu. Czas to suma czasu ulepszeń, budowniczowie i laboratorium pracują równolegle. Liczone dla budynków, które już masz.</div></section>
+  ${v.busy.length?`<section class="card"><h2>Teraz w ulepszaniu</h2>${v.busy.map(b=>`<div class="rw"><span>${esc(b[0])} <span class="m">→ ${b[1]}</span></span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>`).join('')}</section>`:''}
+  ${v.cats.map(cat).join('')}
+  <section class="card"><h2>Kolekcja</h2>${Object.entries(v.collection).map(([k,[a,b]])=>`<div class="rw"><span>${k}</span><span class="m">${a} / ${b}</span></div>${bar(100*a/b)}`).join('')}</section>${up}`;
+}
+const TABS={profile:['Profil',tabProfile],village:['Wioska',tabVillage],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars]};
 function profile(){
   const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza. Poczekaj na pierwsze pobranie.</section>';
-  return `<div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div><div class="tabs">${Object.entries(TABS).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
+  return `<div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div><div class="tabs">${Object.entries(TABS).filter(([k])=>k!=='village'||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function draw(){
@@ -263,6 +280,11 @@ function draw(){
   document.querySelectorAll('details summary span:first-child').forEach(e=>{if(open.includes(e.textContent))e.closest('details').open=true});
   const w=document.querySelector('.wrap');if(w&&side)w.scrollLeft=side;
 }
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='vfile'||!e.target.files[0])return;
+  const m=document.getElementById('vmsg');m.textContent='Wysyłanie…';
+  try{const r=await fetch('api/village',{method:'POST',body:await e.target.files[0].text()});const j=await r.json();
+    if(j.ok){m.textContent='Zapisano.';load()}else m.textContent=j.error||'Błąd.'}catch(x){m.textContent='Błąd: '+x.message}});
 document.addEventListener('click',e=>{const u=e.target.closest('[data-info]');document.getElementById('info').textContent=u?u.dataset.info:'';
   const t=e.target.closest('[data-page],[data-sort],[data-tag],[data-sub]');if(!t)return;const d=t.dataset;
   if(d.page){page=d.page;sel=null;tab='profile'}else if(d.sub)tab=d.sub;else if(d.sort){flip=sort===d.sort&&!flip;sort=d.sort}else{sel=d.tag;page='profile';tab='profile'}draw();if(!d.sub&&!d.sort)scrollTo(0,0)});
