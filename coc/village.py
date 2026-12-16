@@ -76,7 +76,10 @@ def analyze(raw, now=None, builder=0, research=0):
     # Supercharge: poziom zapisany przy wpisie budynku (brak klucza = 0), dotyczy wszystkich sztuk we wpisie
     for r in raw.get("buildings", []):
         spec = SC["sc"].get(str(r.get("data")))
-        if not spec or spec["req"] > th:
+        if not spec or spec.get("off") or spec["req"] > th:
+            continue
+        bspec = G["b"].get(str(r.get("data")))
+        if bspec and r.get("lvl", 0) < cap(bspec[4], th):    # Supercharge tylko dla budynku na maksymalnym poziomie
             continue
         lv, cnt, n = r.get("supercharge", 0), r.get("cnt", 1), len(spec["lv"])
         rest = spec["lv"][lv:]
