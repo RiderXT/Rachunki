@@ -40,7 +40,7 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .nm{font-weight:800;font-size:18px;margin:6px 0}.val{font-weight:800;font-size:28px;color:#ffc531}
 .lgs{display:block;width:40px;height:40px;object-fit:contain}.tiles2{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}.tl{min-height:64px;border-radius:12px;padding:8px 4px;text-align:center;border:1px solid #1f2c47;background:#0a101e}.tl b{display:block;font-size:13px}.tl.gold{background:#3a2c0c;border-color:#c8921a}.tl.gold b{color:#ffc531}.tl.lost{background:#2a1218;border-color:#a33a4d}.tl.lost b{color:#ff7b80}.tl.empty{background:#0a101e;border-style:dashed;opacity:.5}
 .ts{display:block;margin-top:6px}.ts i{font-style:normal;color:#2a3652;font-size:15px}.ts i.on{color:#ffc531}
-.up{display:inline-block;min-height:44px;line-height:44px;padding:0 20px;border-radius:12px;background:#08689b;color:#fff;font-weight:800;cursor:pointer}.vc summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}.vs2{text-align:right}.vs2 .m{display:block;font-size:12px}.vc .rw{flex-wrap:wrap}
+textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;border:1px solid #1f2c47;border-radius:12px;padding:10px;font:13px system-ui}.up{display:inline-block;min-height:44px;line-height:44px;padding:0 20px;border-radius:12px;background:#08689b;color:#fff;font-weight:800;cursor:pointer}.vc summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}.vs2{text-align:right}.vs2 .m{display:block;font-size:12px}.vc .rw{flex-wrap:wrap}
 .thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
@@ -254,7 +254,7 @@ const money=n=>n>=1e9?(n/1e9).toFixed(2)+' mld':n>=1e6?(n/1e6).toFixed(1)+' mln'
 const left=sec=>{sec=Math.max(0,sec);const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?`${d} d ${h} h`:h?`${h} h ${m} min`:`${m} min`};
 function tabVillage(p){
   const v=D.village;
-  const up=`<section class="card"><h2>${v?'Wgraj nowy eksport':'Wgraj eksport wioski'}</h2><div class="m" style="margin-bottom:10px">W grze: Ustawienia → Więcej ustawień → Dane wioski (eksport JSON). Wybierz zapisany plik, a strona przeliczy poziomy względem maksimum dla ratusza ${esc(p.th)}.</div><label class="up">Wybierz plik JSON<input type="file" accept=".json,.txt,application/json,text/plain" id="vfile" hidden></label><div id="vmsg" class="m" style="margin-top:8px"></div></section>`;
+  const up=`<section class="card"><h2>${v?'Wgraj nowy eksport':'Wgraj eksport wioski'}</h2><div class="m" style="margin-bottom:10px">Skopiuj dane wioski w grze (trafiają do schowka) i wklej je poniżej. Strona sama je zapisze i przeliczy poziomy względem maksimum dla ratusza ${esc(p.th)}.</div><textarea id="vtext" rows="4" placeholder="Wklej tutaj skopiowane dane wioski…"></textarea><div style="margin-top:8px"><label class="up">Albo wybierz plik<input type="file" accept=".json,.txt,application/json,text/plain" id="vfile" hidden></label></div><div id="vmsg" class="m" style="margin-top:8px"></div></section>`;
   if(!v)return up;
   const hit=e=>e.lv.map(([l,c])=>pill((c>1?c+'× ':'')+l+'/'+e.max,l>=e.max?'good':l>=e.max-1?'mid':'bad')).join('');
   const cat=c=>`<details class="card vc"><summary><span><b>${esc(c.name)}</b></span><span class="vs2"><b>${c.pct}%</b>${Object.keys(c.cost).length?`<span class="m">${Object.entries(c.cost).map(([k,x])=>k+' '+money(x)).join(' · ')}${c.days?' · '+c.days+' dni':''}</span>`:''}</span></summary>${bar(c.pct)}
@@ -280,14 +280,16 @@ function draw(){
   document.querySelectorAll('details summary span:first-child').forEach(e=>{if(open.includes(e.textContent))e.closest('details').open=true});
   const w=document.querySelector('.wrap');if(w&&side)w.scrollLeft=side;
 }
-document.addEventListener('change',async e=>{
-  if(e.target.id!=='vfile'||!e.target.files[0])return;
+async function sendVillage(text){
   const m=document.getElementById('vmsg');m.textContent='Wysyłanie…';
-  try{const r=await fetch('api/village',{method:'POST',body:await e.target.files[0].text()});const j=await r.json();
-    if(j.ok){m.textContent='Zapisano.';load()}else m.textContent=j.error||'Błąd.'}catch(x){m.textContent='Błąd: '+x.message}});
+  try{const r=await fetch('api/village',{method:'POST',body:text});const j=await r.json();
+    if(j.ok){m.textContent='Zapisano.';load()}else m.textContent=j.error||'Błąd.'}catch(x){m.textContent='Błąd: '+x.message}}
+document.addEventListener('change',async e=>{if(e.target.id==='vfile'&&e.target.files[0])sendVillage(await e.target.files[0].text())});
+let vt;document.addEventListener('input',e=>{if(e.target.id!=='vtext')return;clearTimeout(vt);const v=e.target.value.trim();
+  if(v)vt=setTimeout(()=>sendVillage(v),400)});
 document.addEventListener('click',e=>{const u=e.target.closest('[data-info]');document.getElementById('info').textContent=u?u.dataset.info:'';
   const t=e.target.closest('[data-page],[data-sort],[data-tag],[data-sub]');if(!t)return;const d=t.dataset;
   if(d.page){page=d.page;sel=null;tab='profile'}else if(d.sub)tab=d.sub;else if(d.sort){flip=sort===d.sort&&!flip;sort=d.sort}else{sel=d.tag;page='profile';tab='profile'}draw();if(!d.sub&&!d.sort)scrollTo(0,0)});
-async function load(){try{D=await (await fetch('api/data')).json();draw()}catch(e){document.getElementById('app').textContent='Błąd: '+e.message}}
+async function load(){if(document.activeElement?.id==='vtext'&&document.activeElement.value)return;try{D=await (await fetch('api/data')).json();draw()}catch(e){document.getElementById('app').textContent='Błąd: '+e.message}}
 draw();load();setInterval(load,60000);
 </script></body></html>
