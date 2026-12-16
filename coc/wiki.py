@@ -152,10 +152,13 @@ def diff(over, spec, sc_old):
 
 
 def fetch(name):
-    url = BASE + urllib.parse.quote(name.replace(" ", "_"), safe="_-'()")
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html"})
+    """Oficjalne API MediaWiki (HTML strony po przetworzeniu), z nagłówkiem identyfikującym dodatek."""
+    q = urllib.parse.quote(name.replace(" ", "_"), safe="_-'()")
+    url = ("https://clashofclans.fandom.com/api.php?action=parse&format=json&formatversion=2&prop=text&redirects=1&page="
+           + q)
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=25) as r:
-        return r.read().decode("utf-8", "replace")
+        return json.loads(r.read().decode("utf-8", "replace"))["parse"]["text"]
 
 
 def refresh(c, G, SC, put, get, delay=1.5):
@@ -175,7 +178,7 @@ def refresh(c, G, SC, put, get, delay=1.5):
             if d:
                 status["diffs"][name] = d
         except Exception as e:
-            status["fail"][name] = str(e)[:120]
+            status["fail"][name] = "API: " + str(e)[:100]
         time.sleep(delay)
     put(c, "wikistatus", status)
     return status
