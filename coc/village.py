@@ -61,7 +61,7 @@ def analyze(raw, now=None, builder=0, research=0):
 
     for r in raw.get("buildings", []):
         spec = G["b"].get(str(r.get("data")))
-        if not spec or spec[1] != "home":
+        if not spec or spec[1] != "home" or r.get("data") == 1000001:   # sam Ratusz nie jest "do dokończenia"
             continue
         add(HOME.get(spec[2], "Pozostałe budynki"), "b", [r], th)
     add("Pułapki", "t", raw.get("traps", []), th)
@@ -159,7 +159,14 @@ def analyze(raw, now=None, builder=0, research=0):
                 cost[k] = cost.get(k, 0) + v
         cur, top = sum(c["cur"] for c in part), sum(c["top"] for c in part)
         secs = sum(c["secs"] for c in part)
-        zones.append(dict(name=zname, kind=kind, pct=round(100 * cur / top, 1) if top else 100, cost=cost, secs=secs))
+        par = huts
+        if zname == "Strażnicy":
+            par = min(huts, len(by["Strażnicy"]["items"]))
+        elif zname == "Crafted Def.":
+            par = min(huts, len({m["data"] // 1 for b in raw.get("buildings", []) for ty in b.get("types", []) for m in ty.get("modules", [])} and
+                                [ty["data"] for b in raw.get("buildings", []) for ty in b.get("types", [])]))
+        zones.append(dict(name=zname, kind=kind, pct=round(100 * cur / top, 1) if top else 100, cost=cost, secs=secs,
+                          par=max(par, 1)))
     builder_secs = sum(z["secs"] for z in zones if z["kind"] == "builder")
     return dict(th=th, bh=bh, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
                 labSecs=sum(z["secs"] for z in zones if z["name"] == "Laboratorium"),
