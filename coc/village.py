@@ -4,16 +4,18 @@ import time
 from pathlib import Path
 
 G = json.loads((Path(__file__).parent / "gamedata.json").read_text())
+SC = json.loads((Path(__file__).parent / "supercharge.json").read_text())
 HOME = {"Defense": "Obrona", "Army": "Armia", "Resource": "Zasoby", "Wall": "Mury"}
 RES = {"Gold": "Złoto", "Elixir": "Eliksir", "Dark Elixir": "Mroczny eliksir", "Gems": "Klejnoty",
        "Builder Gold": "Złoto BB", "Builder Elixir": "Eliksir BB"}
 RESEARCH = {"Wojska", "Maszyny oblężnicze", "Zaklęcia", "Zwierzaki"}
 ZONES = [("Struktury", ["Obrona", "Armia", "Zasoby", "Pozostałe budynki", "Pułapki"], "builder"),
+         ("Supercharge", ["Supercharge"], "builder"), ("Crafted Def.", ["Crafted Defense"], "builder"),
          ("Strażnicy", ["Strażnicy"], "builder"), ("Mury", ["Mury"], "builder"),
          ("Laboratorium", ["Wojska", "Maszyny oblężnicze", "Zaklęcia"], "research"),
          ("Bohaterowie", ["Bohaterowie"], "hero"), ("Ekwipunek", ["Ekwipunek"], "none"),
          ("Zwierzaki", ["Zwierzaki"], "research")]
-ORDER = ["Obrona", "Armia", "Zasoby", "Mury", "Pozostałe budynki", "Pułapki", "Bohaterowie", "Wojska",
+ORDER = ["Obrona", "Armia", "Zasoby", "Mury", "Pozostałe budynki", "Pułapki", "Supercharge", "Crafted Defense", "Bohaterowie", "Wojska",
          "Maszyny oblężnicze", "Zaklęcia", "Zwierzaki", "Strażnicy", "Pomocnicy", "Ekwipunek", "Baza budowniczego"]
 
 
@@ -63,6 +65,30 @@ def analyze(raw, now=None, builder=0, research=0):
             continue
         add(HOME.get(spec[2], "Pozostałe budynki"), "b", [r], th)
     add("Pułapki", "t", raw.get("traps", []), th)
+    # Supercharge: poziom zapisany przy wpisie budynku (brak klucza = 0), dotyczy wszystkich sztuk we wpisie
+    for r in raw.get("buildings", []):
+        spec = SC["sc"].get(str(r.get("data")))
+        if not spec or spec["req"] > th:
+            continue
+        lv, cnt, n = r.get("supercharge", 0), r.get("cnt", 1), len(spec["lv"])
+        rest = spec["lv"][lv:]
+        items["Supercharge"].append(dict(name=spec["name"], lvl=lv, max=n, cnt=cnt, res=spec["res"],
+                                         cost=sum(c for c, _ in rest) * cnt, time=sum(t for _, t in rest) * cnt,
+                                         timer=0, bb=False))
+    # Crafted Defense: moduły obrony ze Stacji Rzemieślniczej
+    mods = {m["id"]: m for m in SC["cr"]}
+    for b in raw.get("buildings", []):
+        for ty in b.get("types", []):
+            for mo in ty.get("modules", []):
+                m = mods.get(mo.get("data"))
+                if not m:
+                    continue
+                mx, lv = cap(m["req"], th), mo.get("lvl", 1)
+                if not mx:
+                    continue
+                items["Crafted Defense"].append(dict(
+                    name=m["name"], lvl=lv, max=mx, cnt=1, res=m["res"], cost=sum(m["cost"][lv:mx]),
+                    time=sum(m["time"][lv:mx]), timer=0, bb=False))
     add("Bohaterowie", "h", raw.get("heroes", []), th)
     add("Maszyny oblężnicze", "u", raw.get("siege_machines", []), th)
     units = [u for u in raw.get("units", []) if G["u"].get(str(u["data"]), ["", "", ""])[2] != "Workshop"]
