@@ -378,6 +378,32 @@ class Engine:
                                 "text": f"Powinno być '{p['expected']}', a jest '{s['state']}' od {dur(m)}.", "entities": [e]})
         return out
 
+    ERR_PL = {"Adaptation issue": "problem z adaptacją zaworu głowicy", "Paired TRV adaptation issue": "sparowana głowica ma problem z adaptacją zaworu"}
+
+    def rule_problem(self, r, p, c):
+        """Czujniki problemu z listą błędów w atrybucie 'errors' (Salus). Błąd miga, więc alert jest podtrzymywany."""
+        seen, out = self.st.setdefault("problem_seen", {}), []
+        for e, s in c["states"].items():
+            errs = s["attr"].get("errors")
+            if not e.startswith("binary_sensor.") or s["attr"].get("device_class") != "problem" or not isinstance(errs, list) or match(e, p["ignore"]):
+                continue
+            if s["state"] == "on" and errs:
+                m = self.mins_since(c, e)
+                if m is not None and m >= p["minutes"]:
+                    seen[e] = {"t": c["now"].isoformat(), "errors": [str(x) for x in errs]}
+            last = seen.get(e)
+            if not last:
+                continue
+            age = (c["now"] - datetime.fromisoformat(last["t"])).total_seconds() / 60
+            if age <= p["hold_minutes"]:
+                txt = "; ".join(self.ERR_PL.get(x, x) for x in last["errors"])
+                now_on = s["state"] == "on"
+                out.append({"key": f"problem:{e}", "title": f"Błąd: {self.nm(c, e).removesuffix(' Problem')}",
+                            "text": f"{txt[:1].upper() + txt[1:]}. " + ("Trwa teraz." if now_on else f"Ostatnio {dur(age)} temu (błąd miga)."), "entities": [e]})
+            else:
+                seen.pop(e, None)
+        return out
+
     def rule_phases(self, r, p, c):
         out = []
         for ph in p["phases"]:

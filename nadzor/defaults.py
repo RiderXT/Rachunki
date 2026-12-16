@@ -41,6 +41,8 @@ TYPES = {
     "expected": {"label": "Oczekiwany stan", "desc": "Pilnuje, żeby wskazane encje miały określony stan (np. powiadomienia Frigate włączone, UPS nie na baterii).",
                  "fields": [lst("entities", "Encje lub wzorce (np. switch.*_notifications)"), {"k": "expected", "label": "Oczekiwany stan", "kind": "text"},
                             n("minutes", "Inny stan dłużej niż (min)", 0, 10080), IGNORE]},
+    "problem": {"label": "Błędy głowic i termostatów", "desc": "Czujniki problemu (np. Salus: 'Adaptation issue' głowicy grzejnika), które zgłaszają błąd. Alert trzyma się przez czas podtrzymania, bo błąd potrafi migać (kilkanaście minut co godzinę).",
+                "fields": [n("minutes", "Błąd trwa dłużej niż (min)", 1, 1440), n("hold_minutes", "Podtrzymaj alert po zniknięciu błędu (min)", 0, 1440, "Błąd głowicy bywa przerywany - dzięki temu alert nie miga."), IGNORE]},
     "phases": {"label": "Zanik prądu na fazie", "desc": "Faza bez napięcia albo z poborem spadającym do zera, choć zwykle coś pobiera (np. po zadziałaniu różnicówki lub bezpiecznika).",
                "fields": [{"k": "phases", "label": "Fazy", "kind": "objects", "sub": [
                    {"k": "name", "label": "Nazwa", "kind": "text"}, {"k": "power", "label": "Moc czynna (W)", "kind": "entity"},
@@ -78,6 +80,8 @@ DEFAULT = {
         {"id": "stale", "type": "stale", "name": "Termostaty nie raportują", "enabled": True, "severity": "warn",
          "params": {"entities": [r["entity"] for r in rooms()], "hours": 6, "ignore": [],
                     "sources": [{"entity": f"sensor.temperatura_{k}", "source": f"climate.{c}"} for k, c in (("salon", "salon"), ("lazienka", "regulator_lazienka"), ("kasi", "pokoj_kasi"), ("sypialnia", "regulator_sypialnia"), ("pokoj_tomka", "pokoj_tomka"))]}},
+        {"id": "trv_problem", "type": "problem", "name": "Błędy głowic i termostatów", "enabled": True, "severity": "warn",
+         "params": {"minutes": 5, "hold_minutes": 180, "ignore": []}},
         {"id": "cold", "type": "cold_room", "name": "Zimno w pokojach", "enabled": True, "severity": "warn",
          "params": {"rooms": rooms(), "min_temp": 21.5, "floor_minutes": 90, "mult": 1.5, "from_hour": 0, "to_hour": 24, "ignore": []}},
         {"id": "light_day", "type": "light_day", "name": "Światła w dzień", "enabled": True, "severity": "warn",
@@ -190,5 +194,7 @@ def clean(cfg):
                           "enabled": bool(r.get("enabled")), "severity": r.get("severity") if r.get("severity") in SEVERITIES else "warn", "params": params})
         except (KeyError, ValueError, TypeError, AttributeError):
             continue
+    if not any(r["type"] == "problem" for r in rules):           # reguła dodana w 1.6.0 - starsze konfiguracje dostają ją raz (można wyłączyć)
+        rules.append(copy.deepcopy(next(d for d in DEFAULT["rules"] if d["type"] == "problem")))
     out["rules"] = rules
     return out
