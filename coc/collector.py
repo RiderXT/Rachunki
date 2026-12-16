@@ -1,5 +1,6 @@
 """Pobiera dane z API Clash of Clans i zapisuje je w SQLite. Tylko biblioteka standardowa."""
 import json
+import village
 import sqlite3
 import calendar
 import os
@@ -69,10 +70,32 @@ class Collector:
         domain, _, name = service.partition(".")
         self.ha("POST", f"/services/{domain}/{name}", {"title": title, "message": message})
 
+    def notify_helpers(self, c, n):
+        """Pomocnik jest wolny: ulepszenie, do którego był przypisany, już się skończyło i minął cooldown."""
+        raw = get(c, "village:" + self.player.lstrip("#").upper())
+        if not raw:
+            return
+        info = village.analyze(raw).get("helpers", {})
+        names = {"builder": "Pomocnik budowniczego", "lab": "Pomocnik laboratorium"}
+        for kind, h in info.items():
+            if h["target"] or h["cooldown"] > 0:
+                continue
+            key = f"notified:helper:{kind}:{raw.get('timestamp')}"
+            if get(c, key):
+                continue
+            self.send(n["service"], "Clash of Clans",
+                      f"{names[kind]} jest nieprzypisany i gotowy do pracy. Przypisz go do kolejnego ulepszenia.")
+            c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
+            c.commit()
+
     def notify_check(self, c, settings):
         """Powiadomienie, gdy wojna kończy się wkrótce, a gracz ma niewykorzystane ataki (raz na wojnę)."""
         n = settings.get("notify") or {}
-        if not n.get("on") or not n.get("service"):
+        if not n.get("service"):
+            return
+        if n.get("helpers"):
+            self.notify_helpers(c, n)
+        if not n.get("on"):
             return
         w = get(c, "war") or {}
         if w.get("state") != "inWar":

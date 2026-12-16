@@ -114,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
                         cur[k] = int(data[k]) if int(data[k]) in (0, 10, 15, 20) else 0
                 if "notify" in data:
                     n = data["notify"]
-                    cur["notify"] = dict(on=bool(n.get("on")), service=str(n.get("service", ""))[:80],
+                    cur["notify"] = dict(on=bool(n.get("on")), helpers=bool(n.get("helpers")), service=str(n.get("service", ""))[:80],
                                          hours=min(max(float(n.get("hours", 2)), 0.5), 23))
                 c.execute("REPLACE INTO docs VALUES (?,?,?)", ("settings", int(time.time()), json.dumps(cur)))
                 c.commit()

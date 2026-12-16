@@ -308,6 +308,7 @@ function settingsCard(){
   <label class="fl">Tag gracza</label><input id="spl" value="${esc(S.player_tag)}">
   <h2 style="font-size:16px;margin-top:16px">Powiadomienia</h2>
   <label class="fl"><input type="checkbox" id="snon" style="width:auto" ${n.on?'checked':''}> Ostrzegaj, gdy wojna kończy się, a nie oddałem ataków</label>
+  <label class="fl"><input type="checkbox" id="snhp" style="width:auto" ${n.helpers?'checked':''}> Powiadom, gdy pomocnik jest nieprzypisany i skończył się jego cooldown</label>
   <label class="fl">Ile godzin przed końcem wojny</label><input id="shrs" type="number" min="0.5" max="23" step="0.5" value="${n.hours||2}">
   <label class="fl">Usługa powiadomień Home Assistanta</label><input id="ssvc" list="svcs" placeholder="np. notify.mobile_app_telefon" value="${esc(n.service||'')}"><datalist id="svcs"></datalist>
   <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="up" style="border:0" data-act="save">Zapisz</button><button class="bst" data-act="test">Wyślij test</button></div><div id="smsg" class="m" style="margin-top:8px"></div></section>`;
@@ -319,7 +320,7 @@ async function act(d){
   else if(d.act==='boost'){await post('api/settings',{[d.k]:+d.v});load()}
   else if(d.act==='test'){const j=await post('api/notifytest',{service:document.getElementById('ssvc').value});m().textContent=j.ok?'Wysłano test.':(j.error||'Nie udało się wysłać (sprawdź nazwę usługi).')}
   else if(d.act==='save'){const j=await post('api/settings',{clan_tag:document.getElementById('sclan').value,player_tag:document.getElementById('spl').value,
-      notify:{on:document.getElementById('snon').checked,service:document.getElementById('ssvc').value,hours:document.getElementById('shrs').value}});
+      notify:{on:document.getElementById('snon').checked,helpers:document.getElementById('snhp').checked,service:document.getElementById('ssvc').value,hours:document.getElementById('shrs').value}});
     m().textContent=j.ok?'Zapisano. Dane nowego klanu lub gracza pojawią się po chwili.':(j.error||'Błąd.');if(j.ok)setTimeout(load,3000)}
 }
 function profile(){
