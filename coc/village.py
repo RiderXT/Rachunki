@@ -30,7 +30,7 @@ def tail(spec, cur, mx, timer):
     c = sum(cost[cur - 1:mx - 1])
     t = sum(tm[cur - 1:mx - 1])
     if timer and cur - 1 < len(tm):
-        t = t - tm[cur - 1] + timer
+        t -= tm[cur - 1]                         # trwające ulepszenie: czas liczony osobno (pozostały)
         c -= cost[cur - 1]                       # trwające ulepszenie jest już opłacone
     return res, c, t
 
@@ -53,11 +53,15 @@ def analyze(raw, now=None, builder=0, research=0):
                 continue
             cur, cnt, timer = r["lvl"], r.get("cnt", 1), r.get("timer") or 0
             name = spec[0]
+            if timer:                                  # czas płynie od chwili eksportu
+                timer = int(timer - (now - ts))
+                if timer <= 0:                         # ulepszenie już się skończyło
+                    cur, timer = cur + 1, 0
             res, c, t = tail(spec, min(cur, mx), mx, timer)
             items[cat].append(dict(name=name, lvl=cur, max=mx, cnt=cnt, res=res, cost=c * cnt, time=t * cnt,
-                                   timer=timer, bb=spec[1] != "home"))
+                                   timer=timer, rem=timer * cnt, chain=t, bb=spec[1] != "home"))
             if timer:
-                busy.append([name, cur + 1, max(0, int(timer - (now - ts))), cat])
+                busy.append([name, cur + 1, timer, cat])
 
     for r in raw.get("buildings", []):
         spec = G["b"].get(str(r.get("data")))
@@ -74,7 +78,7 @@ def analyze(raw, now=None, builder=0, research=0):
         rest = spec["lv"][lv:]
         items["Supercharge"].append(dict(name=spec["name"], lvl=lv, max=n, cnt=cnt, res=spec["res"],
                                          cost=sum(c for c, _ in rest) * cnt, time=sum(t for _, t in rest) * cnt,
-                                         timer=0, bb=False))
+                                         timer=0, chain=sum(t for _, t in rest), bb=False))
     # Crafted Defense: moduły obrony ze Stacji Rzemieślniczej
     mods = {m["id"]: m for m in SC["cr"]}
     for b in raw.get("buildings", []):
@@ -88,7 +92,7 @@ def analyze(raw, now=None, builder=0, research=0):
                     continue
                 items["Crafted Defense"].append(dict(
                     name=m["name"], lvl=lv, max=mx, cnt=1, res=m["res"], cost=sum(m["cost"][lv:mx]),
-                    time=sum(m["time"][lv:mx]), timer=0, bb=False))
+                    time=sum(m["time"][lv:mx]), timer=0, chain=sum(m["time"][lv:mx]), bb=False))
     add("Bohaterowie", "h", raw.get("heroes", []), th)
     add("Maszyny oblężnicze", "u", raw.get("siege_machines", []), th)
     units = [u for u in raw.get("units", []) if G["u"].get(str(u["data"]), ["", "", ""])[2] != "Workshop"]
@@ -130,8 +134,10 @@ def analyze(raw, now=None, builder=0, research=0):
                 cost[k] = cost.get(k, 0) + r["cost"]
         boost = research if name in RESEARCH else builder
         cost = {k: int(v * (1 - boost / 100)) for k, v in cost.items()}
-        secs = int(sum(r["time"] for r in rows) * (1 - boost / 100))
-        cats.append(dict(name=name, pct=round(100 * cur / top, 1) if top else 100, cost=cost, cur=cur, top=top,
+        secs = int(sum(r["time"] for r in rows) * (1 - boost / 100) + sum(r.get("rem", 0) for r in rows))
+        chain = int(max((r.get("chain", 0) * (1 - boost / 100) + r.get("rem", 0) / max(r["cnt"], 1) for r in rows),
+                        default=0))
+        cats.append(dict(name=name, pct=round(100 * cur / top, 1) if top else 100, cost=cost, cur=cur, top=top, chain=chain,
                          secs=secs, days=round(secs / 86400, 1),
                          items=sorted(byname.values(), key=lambda e: (e["done"], e["name"]))))
     home = [c for c in cats if c["name"] not in ("Baza budowniczego", "Ekwipunek", "Pomocnicy")]
@@ -165,10 +171,18 @@ def analyze(raw, now=None, builder=0, research=0):
         elif zname == "Crafted Def.":
             par = min(huts, len({m["data"] // 1 for b in raw.get("buildings", []) for ty in b.get("types", []) for m in ty.get("modules", [])} and
                                 [ty["data"] for b in raw.get("buildings", []) for ty in b.get("types", [])]))
-        zones.append(dict(name=zname, kind=kind, pct=round(100 * cur / top, 1) if top else 100, cost=cost, secs=secs,
+        chain = max(c["chain"] for c in part)
+        zones.append(dict(name=zname, kind=kind, chain=chain, pct=round(100 * cur / top, 1) if top else 100, cost=cost, secs=secs,
                           par=max(par, 1)))
     builder_secs = sum(z["secs"] for z in zones if z["kind"] == "builder")
-    return dict(th=th, bh=bh, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
+    nth = None
+    spec = G["b"].get("1000001")
+    if spec and th - 1 < len(spec[5]):
+        trow = next((b for b in raw.get("buildings", []) if b.get("data") == 1000001), {})
+        trem = max(0, int((trow.get("timer") or 0) - (now - ts)))
+        nth = dict(lvl=th + 1, res=RES.get(spec[3], spec[3]), cost=int(spec[5][th - 1] * (1 - builder / 100)),
+                   secs=int(spec[6][th - 1] * (1 - builder / 100)), rem=trem)
+    return dict(th=th, bh=bh, nextTh=nth, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
                 labSecs=sum(z["secs"] for z in zones if z["name"] == "Laboratorium"),
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
                 boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
