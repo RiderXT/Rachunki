@@ -209,7 +209,14 @@ def build(path, clan_tag, player_tag, error):
                 capital=p.get("clanCapitalContributions"), dev=total,
                 behind=sum(x[2] > x[1] and x[3] > x[1] for v in cats.values() for x in v["items"]), cats=cats, war=ws.get(tag), battles=[{k: b.get(k) for k in SHOWN} for b in battles if b.get("battleType") == "ranked"][:30]))
         current = None
+        wdoc = get(c, "war") or {}
         live = [w for w in wars if w["state"] == "inWar"]
+        if not live and wdoc.get("state") == "preparation" and (wdoc.get("clan") or {}).get("tag") == clan_tag:
+            current = dict(state="prep", opponent=wdoc["opponent"]["name"], start=when(wdoc.get("startTime")),
+                           prep=when(wdoc.get("preparationStartTime")), end=when(wdoc.get("endTime")),
+                           size=wdoc.get("teamSize"),
+                           badge=(wdoc["clan"].get("badgeUrls") or {}).get("medium"),
+                           theirBadge=(wdoc["opponent"].get("badgeUrls") or {}).get("medium"))
         if live:
             w = live[-1]
             per = w["attacksPerMember"]
@@ -228,16 +235,33 @@ def build(path, clan_tag, player_tag, error):
                                          att=[[x["stars"], x["destructionPercentage"]] for x in m.get("attacks", [])])
                                     for m in sorted(w["clan"]["members"], key=lambda m: m.get("mapPosition", 0))])
         history = []
+        for w in wars:                       # własne zapisy są świeższe niż dziennik z API
+            if w["state"] != "warEnded" or w.get("attacksPerMember") != 2 or (w.get("clan") or {}).get("tag") != clan_tag:
+                continue
+            a, b = w["clan"], w["opponent"]
+            res = "win" if (a["stars"], a.get("destructionPercentage", 0)) > (b["stars"], b.get("destructionPercentage", 0)) \
+                else "lose" if (a["stars"], a.get("destructionPercentage", 0)) < (b["stars"], b.get("destructionPercentage", 0)) else "tie"
+            history.append(dict(end=when(w.get("endTime")), result=res, opponent=b.get("name"),
+                                badge=(b.get("badgeUrls") or {}).get("small"), stars=a["stars"], theirs=b["stars"],
+                                destr=a.get("destructionPercentage"), theirDestr=b.get("destructionPercentage"),
+                                size=w.get("teamSize")))
         for w in (get(c, "warlog") or {}).get("items", []):
             o = w.get("opponent") or {}
             if not o.get("name"):
                 continue                      # wpisy ligi wojennej nie mają przeciwnika
             k = w.get("clan") or {}
+            if any(abs((when(w.get("endTime")) or 0) - (h["end"] or 0)) < 3600 for h in history):
+                continue
             history.append(dict(end=when(w.get("endTime")), result=w.get("result"), opponent=o.get("name"),
                                 badge=(o.get("badgeUrls") or {}).get("small"), stars=k.get("stars"),
                                 theirs=o.get("stars"), destr=k.get("destructionPercentage"),
                                 theirDestr=o.get("destructionPercentage"), size=w.get("teamSize")))
         raw_village = get(c, "village:" + player_tag.lstrip("#").upper())
-        village_data = village.analyze(raw_village) if raw_village else None
+        settings = get(c, "settings") or {}
+        village_data = village.analyze(raw_village, builder=settings.get("builder_boost", 0),
+                                       research=settings.get("research_boost", 0)) if raw_village else None
+        history.sort(key=lambda h: -(h["end"] or 0))
         return dict(clan=clan.get("name"), clanTag=clan_tag, me=player_tag, war=current, history=history[:20], village=village_data,
+                    settings=dict(clan_tag=clan_tag, player_tag=player_tag, builder_boost=settings.get("builder_boost", 0),
+                                  research_boost=settings.get("research_boost", 0), notify=settings.get("notify") or {}),
                     wars=len(wars), players=players, error=error)

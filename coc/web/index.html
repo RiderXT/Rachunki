@@ -40,7 +40,9 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .nm{font-weight:800;font-size:18px;margin:6px 0}.val{font-weight:800;font-size:28px;color:#ffc531}
 .lgs{display:block;width:40px;height:40px;object-fit:contain}.tiles2{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}.tl{min-height:64px;border-radius:12px;padding:8px 4px;text-align:center;border:1px solid #1f2c47;background:#0a101e}.tl b{display:block;font-size:13px}.tl.gold{background:#3a2c0c;border-color:#c8921a}.tl.gold b{color:#ffc531}.tl.lost{background:#2a1218;border-color:#a33a4d}.tl.lost b{color:#ff7b80}.tl.empty{background:#0a101e;border-style:dashed;opacity:.5}
 .ts{display:block;margin-top:6px}.ts i{font-style:normal;color:#2a3652;font-size:15px}.ts i.on{color:#ffc531}
-textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;border:1px solid #1f2c47;border-radius:12px;padding:10px;font:13px system-ui}.up{display:inline-block;min-height:44px;line-height:44px;padding:0 20px;border-radius:12px;background:#08689b;color:#fff;font-weight:800;cursor:pointer}.vc summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}.vs2{text-align:right}.vs2 .m{display:block;font-size:12px}.vc .rw{flex-wrap:wrap}
+textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;border:1px solid #1f2c47;border-radius:12px;padding:10px;font:13px system-ui}.zb{display:grid;grid-template-columns:110px 1fr 54px;gap:10px;align-items:center;padding:6px 0}.zb b{text-align:right}.bst{background:#0a101e;border:1px solid #1f2c47;color:#c3cde0;border-radius:8px;padding:6px 10px;margin-left:6px;font-weight:700}.bst.on{background:#08689b;color:#fff}.gear{background:none;border:1px solid #1f2c47;color:#c3cde0;border-radius:10px;width:40px;height:40px;font-size:20px}.hd{display:flex;justify-content:space-between;align-items:flex-start}
+input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid #1f2c47;border-radius:10px;padding:10px;font:14px system-ui;width:100%;box-sizing:border-box}.fl{display:block;margin:10px 0 4px;font-size:13px;color:#8e9ab3}
+.up{display:inline-block;min-height:44px;line-height:44px;padding:0 20px;border-radius:12px;background:#08689b;color:#fff;font-weight:800;cursor:pointer}.vc summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}.vs2{text-align:right}.vs2 .m{display:block;font-size:12px}.vc .rw{flex-wrap:wrap}
 .thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
@@ -53,13 +55,19 @@ const hm=t=>t?new Date(t*1000).toLocaleString('pl-PL',{day:'numeric',month:'nume
 const pill=(t,c)=>`<span class="pill ${c}">${t}</span>`;
 function home(){
   const w=D.war,ps=D.players.filter(p=>p.inClan);
-  const left=w?w.members.reduce((a,x)=>a+x.left,0):0;
-  const sec=w?Math.max(0,w.end-Date.now()/1000):0;
+  const prep=w&&w.state==='prep',live=w&&!prep;
+  const left=live?w.members.reduce((a,x)=>a+x.left,0):0;
+  const sec=live?Math.max(0,w.end-Date.now()/1000):0;
   const clock=`${Math.floor(sec/3600)}:${String(Math.floor(sec%3600/60)).padStart(2,'0')}`;
   const top=(f,k)=>ps.filter(p=>f(p)!=null).sort((a,b)=>f(b)-f(a))[0];
   const tops=[['Najwięcej gwiazdek w wojnach',top(p=>p.war?.stars),p=>p.war.stars],['Najwyższe zniszczenie',top(p=>p.war?.destruction),p=>p.war.destruction+'%'],['Najbardziej niezawodny',top(p=>p.war?.reliability),p=>p.war.reliability]];
   let h='';
-  if(w){
+  if(prep){
+    const to=Math.max(0,w.start-Date.now()/1000);
+    h+=`<section class="card live"><div class="top"><div class="vs">${w.badge?`<img src="${esc(w.badge)}" alt="">`:''}<div><b>${esc(D.clan||D.clanTag)}</b><div class="m">vs ${esc(w.opponent)}</div></div>${w.theirBadge?`<img class="opp" src="${esc(w.theirBadge)}" alt="">`:''}</div>${pill('● PRZYGOTOWANIA','mid')}</div>
+     <div class="score" style="font-size:34px;margin-top:12px">Bitwa zaczyna się za ${Math.floor(to/3600)} h ${Math.floor(to%3600/60)} min</div>
+     <div class="m" style="margin-top:6px">Start bitwy: ${hm(w.start)} · Koniec: ${hm(w.end)}${w.size?' · '+w.size+' vs '+w.size:''}</div></section>`;
+  }else if(live){
     const lead=w.stars-w.theirs,pc=w.total?Math.round(100*w.used/w.total):0;
     const hit=([st,d])=>pill(`${st}★ ${d}%`,st==3?'good':st==0?'bad':'mid');
     h+=`<section class="card live"><div class="top"><div class="vs">${w.badge?`<img src="${esc(w.badge)}" alt="">`:''}<div><b>${esc(D.clan||D.clanTag)}</b><div class="m">vs ${esc(w.opponent)}</div></div>${w.theirBadge?`<img class="opp" src="${esc(w.theirBadge)}" alt="">`:''}</div>${pill(lead>0?`+${lead}★ prowadzimy`:lead<0?`${lead}★ przegrywamy`:'remis',lead<0?'bad':'good')}</div>
@@ -69,7 +77,7 @@ function home(){
      ${bar(pc)}</section>
      <section class="card"><h2>Ataki w tej wojnie</h2><div class="m" style="margin-bottom:10px">Kto jak zaatakował</div>
      ${w.members.map(x=>`<div class="rw"><span>${esc(x.name)}</span><span class="hits">${x.att.map(hit).join('')}${x.left>0?pill(x.left+(x.left==1?' atak':' ataki')+' do wykonania','bad'):''}</span></div>`).join('')}</section>`;
-  }else h+=`<h1>${esc(D.clan||D.clanTag)}</h1><section class="card">Teraz nie ma trwającej wojny.</section>`;
+  }else h+=`<h1>${esc(D.clan||D.clanTag)}</h1><section class="card">Teraz nie ma trwającej wojny ani przygotowań.</section>`;
   const RES={win:['Wygrana','good'],lose:['Przegrana','bad'],tie:['Remis','mid']};
   if(D.history?.length)h+=`<section class="card"><h2>Historia wojen</h2><div class="m" style="margin-bottom:10px">Ostatnie zakończone wojny klanu</div>${D.history.map(r=>{const [t,c]=RES[r.result]||['—','mid'];return `<div class="rw"><span class="vs">${r.badge?`<img style="width:32px;height:32px" src="${esc(r.badge)}" alt="">`:''}<span><b>vs ${esc(r.opponent)}</b><div class="m">${hm(r.end-86400)} – ${hm(r.end)}${r.size?' · '+r.size+' vs '+r.size:''}</div></span></span><span class="hits"><b>${r.stars} : ${r.theirs}</b><span class="m">${r.destr?.toFixed?r.destr.toFixed(1):r.destr}% : ${r.theirDestr?.toFixed?r.theirDestr.toFixed(1):r.theirDestr}%</span>${pill(t,c)}</span></div>`}).join('')}</section>`;
   h+=`<h2>Najlepsi gracze</h2><div class="three">${tops.map(([t,p,f])=>`<div class="card"><div class="m">${t}</div><div class="nm">${p?esc(p.name):'—'}</div><div class="val">${p?esc(f(p)):'—'}</div></div>`).join('')}</div>`;
@@ -259,17 +267,52 @@ function tabVillage(p){
   const hit=e=>e.lv.map(([l,c])=>pill((c>1?c+'× ':'')+l+'/'+e.max,l>=e.max?'good':l>=e.max-1?'mid':'bad')).join('');
   const cat=c=>`<details class="card vc"><summary><span><b>${esc(c.name)}</b></span><span class="vs2"><b>${c.pct}%</b>${Object.keys(c.cost).length?`<span class="m">${Object.entries(c.cost).map(([k,x])=>k+' '+money(x)).join(' · ')}${c.days?' · '+c.days+' dni':''}</span>`:''}</span></summary>${bar(c.pct)}
     ${c.items.map(e=>`<div class="rw"><span>${esc(e.name)}${e.timer?' <span class="m">⏳</span>':''}</span><span class="hits">${hit(e)}</span></div>`).join('')}</details>`;
+  const dur=sec=>{sec=Math.round(sec);const mo=Math.floor(sec/2592000),d=Math.floor(sec%2592000/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return [mo&&mo+' mies.',(d||mo)&&d+' d',h+' h',!mo&&!d&&m+' min'].filter(Boolean).join(' ')};
+  const bb=(k,val)=>[0,10,15,20].map(x=>`<button class="bst ${x===val?'on':''}" data-act="boost" data-k="${k}" data-v="${x}">${x}%</button>`).join('');
+  const NAMES={Struktury:'Struktury',Strażnicy:'Strażnicy',Mury:'Mury',Laboratorium:'Laboratorium',Bohaterowie:'Bohaterowie',Ekwipunek:'Ekwipunek',Zwierzaki:'Zwierzaki'};
+  const panel=`<section class="card"><h2>Rozbudowa wg stref</h2><div class="m" style="margin-bottom:10px">Ratusz ${v.th} · ${v.builders} budowniczych</div>
+   ${v.zones.map(z=>`<div class="zb"><span>${esc(NAMES[z.name]||z.name)}</span><div>${bar(z.pct)}</div><b>${z.pct}%</b></div>`).join('')}</section>
+  <section class="card"><h2>Pozostały koszt i czas</h2><div class="m" style="margin-bottom:6px">Do maksimum na ratuszu ${v.th}, z bonusem Gold Pass</div>
+   ${v.zones.filter(z=>z.secs||Object.keys(z.cost).length).map(z=>`<div class="rw" style="align-items:flex-start"><span style="flex:1"><b>${esc(z.name)}</b></span><span style="flex:1.3;text-align:right">${Object.entries(z.cost).map(([k,x])=>`<div class="m">${esc(k)}: <b style="color:#eef2fb">${money(x)}</b></div>`).join('')||'<div class="m">—</div>'}</span><span style="flex:1.1;text-align:right">${z.secs?`<div><b>${dur(z.secs)}</b></div>${z.kind==='builder'?`<div class="m">z ${v.builders} budowniczymi: ${dur(z.secs/v.builders)}</div>`:''}`:'<div class="m">—</div>'}</span></div>`).join('')}</section>
+  <section class="card"><h2>Czas łącznie</h2>
+   <div class="rw"><span>Budowniczowie (struktury, mury, strażnicy)</span><span style="text-align:right"><b>${dur(v.builderSecs)}</b><div class="m">z ${v.builders} budowniczymi: ${dur(v.builderSecs/v.builders)}</div></span></div>
+   <div class="rw"><span>Laboratorium</span><b>${dur(v.labSecs)}</b></div><div class="rw"><span>Zwierzaki</span><b>${dur(v.petSecs)}</b></div>
+   <h2 style="font-size:16px;margin-top:14px">Gold Pass</h2><div class="m">Skrócenie czasu ulepszeń (budowniczowie i bohaterowie / laboratorium i zwierzaki)</div>
+   <div class="rw" style="border:0"><span>Bonus budowniczych</span><span>${bb('builder_boost',v.boost.builder)}</span></div><div class="rw" style="border:0"><span>Bonus badań</span><span>${bb('research_boost',v.boost.research)}</span></div></section>`;
   return `<section class="card live"><div class="top"><div><div class="kick">STATYSTYKI WIOSKI</div><h2 style="font-size:26px;margin-top:6px">Rozbudowa na ratuszu ${v.th}</h2><div class="m">Dane z eksportu: ${new Date(v.ts*1000).toLocaleString('pl-PL')}</div></div><div class="gold" style="font-size:40px;font-weight:800">${v.pct}%</div></div>${bar(v.pct)}
    <div class="mini" style="margin-top:14px">${Object.entries(v.cost).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}<div><small>CZAS PRACY</small><b>${v.days} dni</b></div></div>
-   <div class="m" style="margin-top:8px">Zostało do maksimum na tym ratuszu. Czas to suma czasu ulepszeń, budowniczowie i laboratorium pracują równolegle. Liczone dla budynków, które już masz.</div></section>
+   <div class="m" style="margin-top:8px">Zostało do maksimum na tym ratuszu. Czas to suma ulepszeń (z bonusem Gold Pass), a poniżej jest też przeliczony na wielu budowniczych. Liczone dla budynków, które już masz.</div></section>
+  ${panel}
   ${v.busy.length?`<section class="card"><h2>Teraz w ulepszaniu</h2>${v.busy.map(b=>`<div class="rw"><span>${esc(b[0])} <span class="m">→ ${b[1]}</span></span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>`).join('')}</section>`:''}
   ${v.cats.map(cat).join('')}
   <section class="card"><h2>Kolekcja</h2>${Object.entries(v.collection).map(([k,[a,b]])=>`<div class="rw"><span>${k}</span><span class="m">${a} / ${b}</span></div>${bar(100*a/b)}`).join('')}</section>${up}`;
 }
 const TABS={profile:['Profil',tabProfile],village:['Wioska',tabVillage],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars]};
+let showSet=false;
+function settingsCard(){
+  const S=D.settings||{},n=S.notify||{};
+  return `<section class="card"><h2>Ustawienia</h2>
+  <label class="fl">Tag klanu</label><input id="sclan" value="${esc(S.clan_tag)}">
+  <label class="fl">Tag gracza</label><input id="spl" value="${esc(S.player_tag)}">
+  <h2 style="font-size:16px;margin-top:16px">Powiadomienia</h2>
+  <label class="fl"><input type="checkbox" id="snon" style="width:auto" ${n.on?'checked':''}> Ostrzegaj, gdy wojna kończy się, a nie oddałem ataków</label>
+  <label class="fl">Ile godzin przed końcem wojny</label><input id="shrs" type="number" min="0.5" max="23" step="0.5" value="${n.hours||2}">
+  <label class="fl">Usługa powiadomień Home Assistanta</label><input id="ssvc" list="svcs" placeholder="np. notify.mobile_app_telefon" value="${esc(n.service||'')}"><datalist id="svcs"></datalist>
+  <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="up" style="border:0" data-act="save">Zapisz</button><button class="bst" data-act="test">Wyślij test</button></div><div id="smsg" class="m" style="margin-top:8px"></div></section>`;
+}
+async function post(path,obj){const r=await fetch(path,{method:'POST',body:JSON.stringify(obj)});return r.json()}
+async function act(d){
+  const m=()=>document.getElementById('smsg');
+  if(d.act==='settings'){showSet=!showSet;draw();if(showSet)try{const l=await (await fetch('api/notifyservices')).json();document.getElementById('svcs').innerHTML=l.map(x=>`<option value="${esc(x)}">`).join('')}catch(e){}}
+  else if(d.act==='boost'){await post('api/settings',{[d.k]:+d.v});load()}
+  else if(d.act==='test'){const j=await post('api/notifytest',{service:document.getElementById('ssvc').value});m().textContent=j.ok?'Wysłano test.':(j.error||'Nie udało się wysłać (sprawdź nazwę usługi).')}
+  else if(d.act==='save'){const j=await post('api/settings',{clan_tag:document.getElementById('sclan').value,player_tag:document.getElementById('spl').value,
+      notify:{on:document.getElementById('snon').checked,service:document.getElementById('ssvc').value,hours:document.getElementById('shrs').value}});
+    m().textContent=j.ok?'Zapisano. Dane nowego klanu lub gracza pojawią się po chwili.':(j.error||'Błąd.');if(j.ok)setTimeout(load,3000)}
+}
 function profile(){
   const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza. Poczekaj na pierwsze pobranie.</section>';
-  return `<div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div><div class="tabs">${Object.entries(TABS).filter(([k])=>k!=='village'||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
+  return `<div class="hd"><div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div>${p.tag===D.me?'<button class="gear" data-act="settings" title="Ustawienia">⚙</button>':''}</div>${showSet&&p.tag===D.me?settingsCard():''}<div class="tabs">${Object.entries(TABS).filter(([k])=>k!=='village'||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function draw(){
@@ -287,9 +330,10 @@ async function sendVillage(text){
 document.addEventListener('change',async e=>{if(e.target.id==='vfile'&&e.target.files[0])sendVillage(await e.target.files[0].text())});
 let vt;document.addEventListener('input',e=>{if(e.target.id!=='vtext')return;clearTimeout(vt);const v=e.target.value.trim();
   if(v)vt=setTimeout(()=>sendVillage(v),400)});
-document.addEventListener('click',e=>{const u=e.target.closest('[data-info]');document.getElementById('info').textContent=u?u.dataset.info:'';
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a){act(a.dataset);return}
+  const u=e.target.closest('[data-info]');document.getElementById('info').textContent=u?u.dataset.info:'';
   const t=e.target.closest('[data-page],[data-sort],[data-tag],[data-sub]');if(!t)return;const d=t.dataset;
   if(d.page){page=d.page;sel=null;tab='profile'}else if(d.sub)tab=d.sub;else if(d.sort){flip=sort===d.sort&&!flip;sort=d.sort}else{sel=d.tag;page='profile';tab='profile'}draw();if(!d.sub&&!d.sort)scrollTo(0,0)});
-async function load(){if(document.activeElement?.id==='vtext'&&document.activeElement.value)return;try{D=await (await fetch('api/data')).json();draw()}catch(e){document.getElementById('app').textContent='Błąd: '+e.message}}
+async function load(){const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#app')&&/INPUT|TEXTAREA/.test(ae.tagName)&&ae.type!=='file'&&(ae.value||ae.type==='checkbox'))return;try{D=await (await fetch('api/data')).json();draw()}catch(e){document.getElementById('app').textContent='Błąd: '+e.message}}
 draw();load();setInterval(load,60000);
 </script></body></html>

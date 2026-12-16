@@ -7,6 +7,12 @@ G = json.loads((Path(__file__).parent / "gamedata.json").read_text())
 HOME = {"Defense": "Obrona", "Army": "Armia", "Resource": "Zasoby", "Wall": "Mury"}
 RES = {"Gold": "Złoto", "Elixir": "Eliksir", "Dark Elixir": "Mroczny eliksir", "Gems": "Klejnoty",
        "Builder Gold": "Złoto BB", "Builder Elixir": "Eliksir BB"}
+RESEARCH = {"Wojska", "Maszyny oblężnicze", "Zaklęcia", "Zwierzaki"}
+ZONES = [("Struktury", ["Obrona", "Armia", "Zasoby", "Pozostałe budynki", "Pułapki"], "builder"),
+         ("Strażnicy", ["Strażnicy"], "builder"), ("Mury", ["Mury"], "builder"),
+         ("Laboratorium", ["Wojska", "Maszyny oblężnicze", "Zaklęcia"], "research"),
+         ("Bohaterowie", ["Bohaterowie"], "hero"), ("Ekwipunek", ["Ekwipunek"], "none"),
+         ("Zwierzaki", ["Zwierzaki"], "research")]
 ORDER = ["Obrona", "Armia", "Zasoby", "Mury", "Pozostałe budynki", "Pułapki", "Bohaterowie", "Wojska",
          "Maszyny oblężnicze", "Zaklęcia", "Zwierzaki", "Strażnicy", "Pomocnicy", "Ekwipunek", "Baza budowniczego"]
 
@@ -23,10 +29,11 @@ def tail(spec, cur, mx, timer):
     t = sum(tm[cur - 1:mx - 1])
     if timer and cur - 1 < len(tm):
         t = t - tm[cur - 1] + timer
+        c -= cost[cur - 1]                       # trwające ulepszenie jest już opłacone
     return res, c, t
 
 
-def analyze(raw, now=None):
+def analyze(raw, now=None, builder=0, research=0):
     now = now or time.time()
     ts = raw.get("timestamp") or now
     items = {k: [] for k in ORDER}
@@ -95,8 +102,10 @@ def analyze(raw, now=None):
             if r["cost"]:
                 k = RES.get(r["res"], r["res"])
                 cost[k] = cost.get(k, 0) + r["cost"]
-        cats.append(dict(name=name, pct=round(100 * cur / top, 1) if top else 100, cost=cost,
-                         days=round(sum(r["time"] for r in rows) / 86400, 1),
+        boost = research if name in RESEARCH else builder
+        secs = int(sum(r["time"] for r in rows) * (1 - boost / 100))
+        cats.append(dict(name=name, pct=round(100 * cur / top, 1) if top else 100, cost=cost, cur=cur, top=top,
+                         secs=secs, days=round(secs / 86400, 1),
                          items=sorted(byname.values(), key=lambda e: (e["done"], e["name"]))))
     home = [c for c in cats if c["name"] not in ("Baza budowniczego", "Ekwipunek", "Pomocnicy")]
     total = {}
@@ -110,6 +119,24 @@ def analyze(raw, now=None):
             (("Dekoracje", "decos", "decorations"), ("Scenerie", "sceneries", "sceneries"),
              ("Skórki", "skins", "skins"), ("Elementy domu stolicy", "house_parts", "capital_house_parts"),
              ("Emotki", "emotes", "emotes"))}
-    return dict(th=th, bh=bh, ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
-                days=round(sum(c["days"] for c in home), 1), cats=cats, collection=coll,
+    huts = sum(b.get("cnt", 1) for b in raw.get("buildings", []) if b.get("data") in (1000015, 1000064))
+    by = {c["name"]: c for c in cats}
+    zones = []
+    for zname, members, kind in ZONES:
+        part = [by[m] for m in members if m in by]
+        if not part:
+            continue
+        cost = {}
+        for c in part:
+            for k, v in c["cost"].items():
+                cost[k] = cost.get(k, 0) + v
+        cur, top = sum(c["cur"] for c in part), sum(c["top"] for c in part)
+        secs = sum(c["secs"] for c in part)
+        zones.append(dict(name=zname, kind=kind, pct=round(100 * cur / top, 1) if top else 100, cost=cost, secs=secs))
+    builder_secs = sum(z["secs"] for z in zones if z["kind"] == "builder")
+    return dict(th=th, bh=bh, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
+                labSecs=sum(z["secs"] for z in zones if z["name"] == "Laboratorium"),
+                petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
+                boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
+                days=round(sum(c["secs"] for c in home) / 86400, 1), cats=cats, collection=coll,
                 busy=sorted(busy, key=lambda b: b[2]), boosts=raw.get("boosts", {}))

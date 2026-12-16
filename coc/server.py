@@ -45,6 +45,9 @@ class Handler(BaseHTTPRequestHandler):
             if not found:
                 return self.send_error(404)
             body, kind = found
+        elif path.endswith("/api/notifyservices"):
+            body = json.dumps(collector.notify_services()).encode()
+            kind = "application/json"
         elif path.endswith("/api/data"):
             body = json.dumps(stats.build(DB, collector.clan, collector.player, collector.error)).encode()
             kind = "application/json"
@@ -59,7 +62,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         """Wgranie eksportu wioski z gry: POST /api/village z plikiem JSON (limit 3 MB)."""
-        if self.client_address[0] != ALLOW or not self.path.split("?")[0].endswith("/api/village"):
+        if self.client_address[0] != ALLOW:
+            return self.send_error(403)
+        route = self.path.split("?")[0]
+        if route.endswith("/api/settings") or route.endswith("/api/notifytest"):
+            return self.settings(route)
+        if not route.endswith("/api/village"):
             return self.send_error(403)
         try:
             raw = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 3_000_000)))
@@ -77,6 +85,43 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def reply(self, code, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def settings(self, route):
+        """Ustawienia ze strony: tagi klanu i gracza, bonus Gold Pass, powiadomienia."""
+        try:
+            data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 20_000)))
+            with closing(stats.db(DB)) as c:
+                if route.endswith("/api/notifytest"):
+                    collector.send(data["service"], "Clash of Clans", "Test powiadomienia z dodatku Clash of Clans.")
+                    return self.reply(200, {"ok": True})
+                cur = collector.get_settings(c)
+                for k in ("clan_tag", "player_tag"):
+                    if k in data:
+                        t = "#" + str(data[k]).strip().lstrip("#").upper().replace("O", "0")
+                        if not re.fullmatch(r"#[0289PYLQGRJCUV]{3,12}", t):
+                            return self.reply(400, {"ok": False, "error": "Nieprawidłowy tag: " + str(data[k])})
+                        cur[k] = t
+                for k in ("builder_boost", "research_boost"):
+                    if k in data:
+                        cur[k] = int(data[k]) if int(data[k]) in (0, 10, 15, 20) else 0
+                if "notify" in data:
+                    n = data["notify"]
+                    cur["notify"] = dict(on=bool(n.get("on")), service=str(n.get("service", ""))[:80],
+                                         hours=min(max(float(n.get("hours", 2)), 0.5), 23))
+                c.execute("REPLACE INTO docs VALUES (?,?,?)", ("settings", int(time.time()), json.dumps(cur)))
+                c.commit()
+            collector.wake.set()
+            self.reply(200, {"ok": True})
+        except Exception as e:
+            self.reply(400, {"ok": False, "error": "Nie udało się zapisać: " + str(e)})
 
     def log_message(self, *args):
         pass

@@ -1,6 +1,9 @@
 """Pobiera dane z API Clash of Clans i zapisuje je w SQLite. Tylko biblioteka standardowa."""
 import json
 import sqlite3
+import calendar
+import os
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -30,10 +33,66 @@ class Collector:
     def __init__(self, options, path):
         self.url = options["api_url"].rstrip("/")
         self.token = options["api_token"].strip()
-        self.clan = options["clan_tag"].strip().upper()
-        self.player = options["player_tag"].strip().upper()
+        self.opt_clan = options["clan_tag"].strip().upper()
+        self.opt_player = options["player_tag"].strip().upper()
+        self.clan, self.player = self.opt_clan, self.opt_player
         self.path = path
         self.error = ""
+        self.wake = threading.Event()
+
+    def apply_settings(self, c):
+        """Tagi z ustawień na stronie mają pierwszeństwo przed tymi z konfiguracji dodatku."""
+        s = get(c, "settings") or {}
+        self.clan = (s.get("clan_tag") or self.opt_clan).strip().upper()
+        self.player = (s.get("player_tag") or self.opt_player).strip().upper()
+        return s
+
+    def get_settings(self, c):
+        return get(c, "settings") or {}
+
+    def ha(self, method, path, body=None):
+        req = urllib.request.Request("http://supervisor/core/api" + path, method=method,
+                                     data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Authorization": "Bearer " + os.environ.get("SUPERVISOR_TOKEN", ""),
+                                              "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r)
+
+    def notify_services(self):
+        try:
+            return sorted(f"notify.{n}" for d in self.ha("GET", "/services") if d["domain"] == "notify"
+                          for n in d["services"])
+        except Exception:
+            return []
+
+    def send(self, service, title, message):
+        domain, _, name = service.partition(".")
+        self.ha("POST", f"/services/{domain}/{name}", {"title": title, "message": message})
+
+    def notify_check(self, c, settings):
+        """Powiadomienie, gdy wojna kończy się wkrótce, a gracz ma niewykorzystane ataki (raz na wojnę)."""
+        n = settings.get("notify") or {}
+        if not n.get("on") or not n.get("service"):
+            return
+        w = get(c, "war") or {}
+        if w.get("state") != "inWar":
+            return
+        end = calendar.timegm(time.strptime(w["endTime"][:15], "%Y%m%dT%H%M%S"))
+        left = end - time.time()
+        if not 0 < left <= float(n.get("hours", 2)) * 3600:
+            return
+        key = "notified:" + w["endTime"]
+        if get(c, key):
+            return
+        me = next((m for m in w["clan"]["members"] if m["tag"] == self.player), None)
+        todo = w.get("attacksPerMember", 2) - len((me or {}).get("attacks", [])) if me else 0
+        if todo <= 0:
+            return
+        h, m = int(left // 3600), int(left % 3600 // 60)
+        self.send(n["service"], "Clash of Clans", f"Wojna z {w['opponent']['name']} kończy się za {h} h {m} min, "
+                  f"a masz do wykonania ataków: {todo}.")
+        c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
+        c.commit()
 
     def api(self, path):
         req = urllib.request.Request(self.url + path, headers={
@@ -77,11 +136,12 @@ class Collector:
         self.error = ""
         q = urllib.parse.quote
         with closing(db(self.path)) as c:
+            settings = self.apply_settings(c)
             base = "/clans/" + q(self.clan)
             clan = self.fetch(c, "clan", base, 1500)
             self.save_war(c, self.fetch(c, "war", base + "/currentwar", 500))
             self.cwl(c, base)
-            self.fetch(c, "warlog", base + "/warlog?limit=50", 86000)
+            self.fetch(c, "warlog", base + "/warlog?limit=50", 3500)
             self.fetch(c, "raids", base + "/capitalraidseasons?limit=10", 3500)
             tags = {m["tag"] for m in (clan or {}).get("memberList", [])} | {self.player}
             day = time.strftime("%Y-%m-%d")
@@ -98,6 +158,10 @@ class Collector:
                 c.commit()
                 self.ranked(c, tag, p)
             self.fetch(c, "tiers", "/leaguetiers", 86000)
+            try:
+                self.notify_check(c, settings)
+            except Exception as e:
+                self.error = "powiadomienie: " + repr(e)
 
     def ranked(self, c, tag, p):
         """Historia sezonów rankingowych oraz logi ataków i obron z bieżącej i poprzedniej grupy."""
@@ -135,4 +199,5 @@ class Collector:
                 self.error = repr(e)
             if self.error:
                 print("Błąd:", self.error)
-            time.sleep(300)
+            self.wake.wait(300)
+            self.wake.clear()
