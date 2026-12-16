@@ -71,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
                 c.commit()
             body, code = b'{"ok":true}', 200
         except Exception:
-            body, code = b'{"ok":false,"error":"To nie wygląda na eksport wioski z gry."}', 400
+            body, code = json.dumps({"ok": False, "error": "To nie wygląda na eksport wioski z gry."}).encode(), 400
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
