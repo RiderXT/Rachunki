@@ -126,11 +126,16 @@ def analyze(raw, now=None, builder=0, research=0):
         if not rows:
             continue
         # jedna pozycja na nazwę: poziomy z liczbą sztuk
+        boost = research if name in RESEARCH else builder
         byname = {}
         for r in rows:
-            e = byname.setdefault(r["name"], dict(name=r["name"], max=r["max"], lv=[], timer=0))
+            e = byname.setdefault(r["name"], dict(name=r["name"], max=r["max"], lv=[], timer=0, cost={}, secs=0))
             e["lv"].append([r["lvl"], r["cnt"]])
             e["timer"] = max(e["timer"], r["timer"])
+            if r["cost"]:
+                k = RES.get(r["res"], r["res"])
+                e["cost"][k] = e["cost"].get(k, 0) + int(r["cost"] * (1 - boost / 100))
+            e["secs"] += int(r["time"] * (1 - boost / 100)) + r.get("rem", 0)
         for e in byname.values():
             e["lv"].sort(reverse=True)
             e["done"] = all(l >= e["max"] for l, _ in e["lv"])
@@ -141,7 +146,6 @@ def analyze(raw, now=None, builder=0, research=0):
             if r["cost"]:
                 k = RES.get(r["res"], r["res"])
                 cost[k] = cost.get(k, 0) + r["cost"]
-        boost = research if name in RESEARCH else builder
         cost = {k: int(v * (1 - boost / 100)) for k, v in cost.items()}
         secs = int(sum(r["time"] for r in rows) * (1 - boost / 100) + sum(r.get("rem", 0) for r in rows))
         chain = int(max((r.get("chain", 0) * (1 - boost / 100) + r.get("rem", 0) / max(r["cnt"], 1) for r in rows),

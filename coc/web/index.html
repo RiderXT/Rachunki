@@ -40,7 +40,9 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .nm{font-weight:800;font-size:18px;margin:6px 0}.val{font-weight:800;font-size:28px;color:#ffc531}
 .lgs{display:block;width:40px;height:40px;object-fit:contain}.tiles2{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}.tl{min-height:64px;border-radius:12px;padding:8px 4px;text-align:center;border:1px solid #1f2c47;background:#0a101e}.tl b{display:block;font-size:13px}.tl.gold{background:#3a2c0c;border-color:#c8921a}.tl.gold b{color:#ffc531}.tl.lost{background:#2a1218;border-color:#a33a4d}.tl.lost b{color:#ff7b80}.tl.empty{background:#0a101e;border-style:dashed;opacity:.5}
 .ts{display:block;margin-top:6px}.ts i{font-style:normal;color:#2a3652;font-size:15px}.ts i.on{color:#ffc531}
-textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;border:1px solid #1f2c47;border-radius:12px;padding:10px;font:13px system-ui}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.pair>.card{margin:0}@media(max-width:760px){.pair{grid-template-columns:1fr}}
+textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;border:1px solid #1f2c47;border-radius:12px;padding:10px;font:13px system-ui}.vtabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}.vt{border:1px solid #1f2c47;border-radius:6px;padding:6px 10px;font:700 13px system-ui;cursor:pointer;color:#1a2233;background:#c3c8d0;min-width:64px;line-height:1.15}.vt small{display:block;font-size:12px}.vt.up{background:#f4c04e}.vt.ok{background:#7ed957}.vt.st{background:#eef0f4}.vt.sel{outline:2px solid #4aa3ff;outline-offset:1px}.vhd{display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:13px;color:#c3cde0}.vhd input[type=checkbox]{width:auto;padding:0;margin:0}.vhd{justify-content:flex-start}
+.vi{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #1f2c47}.vi.dn{opacity:.55}.vimg{width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#8e9ab3;text-align:center;overflow:hidden}.vimg img{max-width:44px;max-height:44px}.vr{text-align:right}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.pair>.card{margin:0}@media(max-width:760px){.pair{grid-template-columns:1fr}}
 .zb{display:grid;grid-template-columns:110px 1fr 54px;gap:10px;align-items:center;padding:6px 0}.zb b{text-align:right}.bst{background:#0a101e;border:1px solid #1f2c47;color:#c3cde0;border-radius:8px;padding:6px 10px;margin-left:6px;font-weight:700}.bst.on{background:#08689b;color:#fff}.gear{background:none;border:1px solid #1f2c47;color:#c3cde0;border-radius:10px;width:40px;height:40px;font-size:20px}.hd{display:flex;justify-content:space-between;align-items:flex-start}
 input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid #1f2c47;border-radius:10px;padding:10px;font:14px system-ui;width:100%;box-sizing:border-box}.fl{display:block;margin:10px 0 4px;font-size:13px;color:#8e9ab3}
 .up{display:inline-block;min-height:44px;line-height:44px;padding:0 20px;border-radius:12px;background:#08689b;color:#fff;font-weight:800;cursor:pointer}.vc summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}.vs2{text-align:right}.vs2 .m{display:block;font-size:12px}.vc .rw{flex-wrap:wrap}
@@ -265,10 +267,26 @@ function tabVillage(p){
   const v=D.village;
   const up=`<section class="card"><h2>${v?'Wgraj nowy eksport':'Wgraj eksport wioski'}</h2><div class="m" style="margin-bottom:10px">Skopiuj dane wioski w grze (trafiają do schowka) i wklej je poniżej. Strona sama je zapisze i przeliczy poziomy względem maksimum dla ratusza ${esc(p.th)}.</div><textarea id="vtext" rows="4" placeholder="Wklej tutaj skopiowane dane wioski…"></textarea><div style="margin-top:8px"><label class="up">Albo wybierz plik<input type="file" accept=".json,.txt,application/json,text/plain" id="vfile" hidden></label></div><div id="vmsg" class="m" style="margin-top:8px"></div></section>`;
   if(!v)return up;
+  const dur0=sec=>{sec=Math.round(sec);const mo=Math.floor(sec/2592000),d=Math.floor(sec%2592000/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return [mo&&mo+' mies.',(d||mo)&&d+' d',h+' h',!mo&&!d&&m+' min'].filter(Boolean).join(' ')};
   const hit=e=>e.lv.map(([l,c])=>pill((c>1?c+'× ':'')+l+'/'+e.max,l>=e.max?'good':l>=e.max-1?'mid':'bad')).join('');
-  const cat=c=>`<details class="card vc"><summary><span><b>${esc(c.name)}</b></span><span class="vs2"><b>${c.pct}%</b>${Object.keys(c.cost).length?`<span class="m">${Object.entries(c.cost).map(([k,x])=>k+' '+money(x)).join(' · ')}${c.days?' · '+c.days+' dni':''}</span>`:''}</span></summary>${bar(c.pct)}
+  const catOld=c=>`<details class="card vc"><summary><span><b>${esc(c.name)}</b></span><span class="vs2"><b>${c.pct}%</b>${Object.keys(c.cost).length?`<span class="m">${Object.entries(c.cost).map(([k,x])=>k+' '+money(x)).join(' · ')}${c.days?' · '+c.days+' dni':''}</span>`:''}</span></summary>${bar(c.pct)}
     ${c.items.map(e=>`<div class="rw"><span>${esc(e.name)}${e.timer?' <span class="m">⏳</span>':''}</span><span class="hits">${hit(e)}</span></div>`).join('')}</details>`;
   const dur=sec=>{sec=Math.round(sec);const mo=Math.floor(sec/2592000),d=Math.floor(sec%2592000/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return [mo&&mo+' mies.',(d||mo)&&d+' d',h+' h',!mo&&!d&&m+' min'].filter(Boolean).join(' ')};
+  const pend=c=>c.items.filter(e=>!e.done).length;
+  const tabs=[['stat','Statystyki',0,0],...v.cats.map(c=>[c.name,c.name,c.name==='Ekwipunek'?-1:pend(c),1])];
+  if(!tabs.some(t=>t[0]===vTab))vTab='stat';
+  const tabBar=`<div class="vtabs">${tabs.map(([k,n,cnt,isCat])=>`<button class="vt ${k===vTab?'sel':''} ${!isCat?'st':cnt<0?'na':cnt?'up':'ok'}" data-act="vtab" data-t="${esc(k)}">${esc(n)}${isCat?(cnt<0?'<small>&nbsp;</small>':cnt?`<small>↑ (${cnt})</small>`:'<small>✓</small>'):''}</button>`).join('')}</div>
+   <label class="vhd"><input type="checkbox" data-act="hd" ${hideDone?'checked':''}> Ukryj pozycje na 100% (ukończone)</label>`;
+  const section=c=>{
+    const par=c.name==='Strażnicy'?Math.min(v.builders,c.items.length):c.name==='Crafted Defense'?3:v.builders;
+    const rs=['Wojska','Maszyny oblężnicze','Zaklęcia','Zwierzaki'].includes(c.name);
+    const items=c.items.filter(e=>!(hideDone&&e.done));
+    const tm=c.secs?`<div><small>CZAS</small><b>${dur0(c.secs)}</b></div>${!rs&&c.name!=='Ekwipunek'?`<div><small>Z ${par} BUDOWNICZYMI</small><b>${dur0(Math.max(c.secs/par,c.chain||0))}</b></div>`:''}`:'';
+    const row=e=>`<div class="vi ${e.done?'dn':''}"><div class="vimg">${ico(e.name)}</div><div class="vn"><b>${esc(e.name)}${e.timer?' <span class="m">⏳ '+left(e.timer)+'</span>':''}</b><div class="hits">${hit(e)}</div></div><div class="vr">${e.done?'<span class="m">✓ max</span>':`${Object.entries(e.cost).map(([k,x])=>`<div class="m">${esc(k)}: <b style="color:#eef2fb">${money(x)}</b></div>`).join('')}${e.secs?`<div class="m">Czas: <b style="color:#eef2fb">${dur0(e.secs)}</b></div>`:''}`}</div></div>`;
+    return `<section class="card live"><div class="top"><div><div class="kick">${esc(c.name).toUpperCase()}</div><h2 style="font-size:24px;margin-top:6px">Rozbudowa ${c.pct}%</h2></div><div class="gold" style="font-size:36px;font-weight:800">${c.pct}%</div></div>${bar(c.pct)}
+     <div class="mini" style="margin-top:12px">${Object.entries(c.cost).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}${tm}</div></section>
+     <section class="card"><h2>Pozycje</h2>${items.length?items.map(row).join(''):'<div class="m">Wszystko w tej sekcji jest ukończone.</div>'}</section>`;
+  };
   const bb=(k,val)=>[0,10,15,20].map(x=>`<button class="bst ${x===val?'on':''}" data-act="boost" data-k="${k}" data-v="${x}">${x}%</button>`).join('');
   const NAMES={Struktury:'Struktury',Strażnicy:'Strażnicy',Mury:'Mury',Laboratorium:'Laboratorium',Bohaterowie:'Bohaterowie',Ekwipunek:'Ekwipunek',Zwierzaki:'Zwierzaki'};
   const panelA=`<section class="card"><h2>Rozbudowa wg stref</h2><div class="m" style="margin-bottom:10px">Ratusz ${v.th} · ${v.builders} budowniczych</div>
@@ -290,17 +308,17 @@ function tabVillage(p){
     <div class="m" style="margin-top:6px">Szacunek z pomocnikami (zawsze przypisanymi): budowniczowie razem ${dur(v.zones.filter(z=>['Struktury','Strażnicy','Bohaterowie','Supercharge','Crafted Def.'].includes(z.name)).reduce((a,z)=>a+z.secs,0)/eb)}, laboratorium ${dur(v.labSecs/fl)}</div>`})()}<div class="rw"><span>Zwierzaki</span><b>${dur(v.petSecs)}</b></div>
    <h2 style="font-size:16px;margin-top:14px">Gold Pass</h2><div class="m">Skrócenie czasu i kosztu ulepszeń (budowniczowie: budynki, mury, strażnicy, bohaterowie / badania: laboratorium, zwierzaki)</div>
    <div class="rw" style="border:0"><span>Bonus budowniczych</span><span>${bb('builder_boost',v.boost.builder)}</span></div><div class="rw" style="border:0"><span>Bonus badań</span><span>${bb('research_boost',v.boost.research)}</span></div></section>`;
-  return `<div class="pair"><section class="card live"><div class="top"><div><div class="kick">STATYSTYKI WIOSKI</div><h2 style="font-size:26px;margin-top:6px">Rozbudowa na ratuszu ${v.th}</h2><div class="m">Dane z eksportu: ${new Date(v.ts*1000).toLocaleString('pl-PL')}</div></div><div class="gold" style="font-size:40px;font-weight:800">${v.pct}%</div></div>${bar(v.pct)}
+  if(vTab!=='stat'){const c=v.cats.find(x=>x.name===vTab);return tabBar+(c?section(c):'')+up}
+  return tabBar+`<div class="pair"><section class="card live"><div class="top"><div><div class="kick">STATYSTYKI WIOSKI</div><h2 style="font-size:26px;margin-top:6px">Rozbudowa na ratuszu ${v.th}</h2><div class="m">Dane z eksportu: ${new Date(v.ts*1000).toLocaleString('pl-PL')}</div></div><div class="gold" style="font-size:40px;font-weight:800">${v.pct}%</div></div>${bar(v.pct)}
    <div class="mini" style="margin-top:14px">${Object.entries(v.cost).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}<div><small>CZAS PRACY</small><b>${v.days} dni</b></div></div>
    <div class="m" style="margin-top:8px">Zostało do maksimum na tym ratuszu. Czas to suma ulepszeń (z bonusem Gold Pass), a poniżej jest też przeliczony na wielu budowniczych. Liczone dla budynków, które już masz.</div></section>
   ${panelA}</div>
   ${panelB}
   ${v.busy.length?`<section class="card"><h2>Teraz w ulepszaniu</h2>${v.busy.map(b=>`<div class="rw"><span>${esc(b[0])} <span class="m">→ ${b[1]}</span>${b[4]?' '+pill('pomocnik','good'):''}</span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>`).join('')}</section>`:''}
-  ${v.cats.map(cat).join('')}
   <section class="card"><h2>Kolekcja</h2>${Object.entries(v.collection).map(([k,[a,b]])=>`<div class="rw"><span>${k}</span><span class="m">${a} / ${b}</span></div>${bar(100*a/b)}`).join('')}</section>${up}`;
 }
 const TABS={profile:['Profil',tabProfile],village:['Wioska',tabVillage],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars]};
-let showSet=false;
+let showSet=false,vTab='stat',hideDone=(()=>{try{return localStorage.getItem('hd')==='1'}catch(e){return false}})();
 function settingsCard(){
   const S=D.settings||{},n=S.notify||{};
   return `<section class="card"><h2>Ustawienia</h2>
@@ -316,6 +334,8 @@ function settingsCard(){
 async function post(path,obj){const r=await fetch(path,{method:'POST',body:JSON.stringify(obj)});return r.json()}
 async function act(d){
   const m=()=>document.getElementById('smsg');
+  if(d.act==='vtab'){vTab=d.t;draw();return}
+  if(d.act==='hd'){hideDone=!hideDone;try{localStorage.setItem('hd',hideDone?'1':'0')}catch(e){}draw();return}
   if(d.act==='settings'){showSet=!showSet;draw();if(showSet)try{const l=await (await fetch('api/notifyservices')).json();document.getElementById('svcs').innerHTML=l.map(x=>`<option value="${esc(x)}">`).join('')}catch(e){}}
   else if(d.act==='boost'){await post('api/settings',{[d.k]:+d.v});load()}
   else if(d.act==='test'){const j=await post('api/notifytest',{service:document.getElementById('ssvc').value});m().textContent=j.ok?'Wysłano test.':(j.error||'Nie udało się wysłać (sprawdź nazwę usługi).')}
