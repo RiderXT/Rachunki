@@ -103,6 +103,7 @@ def analyze(raw, now=None, builder=0, research=0):
                 k = RES.get(r["res"], r["res"])
                 cost[k] = cost.get(k, 0) + r["cost"]
         boost = research if name in RESEARCH else builder
+        cost = {k: int(v * (1 - boost / 100)) for k, v in cost.items()}
         secs = int(sum(r["time"] for r in rows) * (1 - boost / 100))
         cats.append(dict(name=name, pct=round(100 * cur / top, 1) if top else 100, cost=cost, cur=cur, top=top,
                          secs=secs, days=round(secs / 86400, 1),
