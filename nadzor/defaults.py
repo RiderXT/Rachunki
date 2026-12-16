@@ -184,6 +184,8 @@ def clean(cfg):
                 params[f["k"]] = _clean_field(f, (r.get("params") or {}).get(f["k"]))
             if "ignore" not in params:
                 params["ignore"] = []
+            if r["type"] == "stale" and "sources" not in (r.get("params") or {}):    # starsze konfiguracje nie mają mapowania czujnik -> termostat
+                params["sources"] = [dict(x) for x in next((d["params"].get("sources", []) for d in DEFAULT["rules"] if d["type"] == "stale"), [])]
             rules.append({"id": rid, "type": r["type"], "name": str(r.get("name", t["label"]))[:80] or t["label"],
                           "enabled": bool(r.get("enabled")), "severity": r.get("severity") if r.get("severity") in SEVERITIES else "warn", "params": params})
         except (KeyError, ValueError, TypeError, AttributeError):
