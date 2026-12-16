@@ -319,6 +319,13 @@ function tabVillage(p){
 }
 const TABS={profile:['Profil',tabProfile],village:['Wioska',tabVillage],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars]};
 let showSet=false,vTab='stat',hideDone=(()=>{try{return localStorage.getItem('hd')==='1'}catch(e){return false}})();
+function wikiInfo(){
+  const w=D.wiki;if(!w)return '<div class="m">Jeszcze nie pobrano. Pierwsze pobranie nastąpi po starcie dodatku albo po kliknięciu przycisku poniżej.</div>';
+  const f=Object.entries(w.fail||{}),df=Object.entries(w.diffs||{});
+  return `<div class="m">Ostatnie pobranie: ${new Date(w.ts*1000).toLocaleString('pl-PL')} · z wiki: <b style="color:#eef2fb">${(w.ok||[]).length}</b> obron${f.length?`, błędy: <b style="color:#ff8a8a">${f.length}</b>`:''}. Odświeżanie co 7 dni.</div>
+  ${df.length?`<div class="m" style="margin-top:4px">Różnice względem bazy ClashKing (liczba pozycji): ${df.map(([n,x])=>esc(n)+' '+x).join(', ')}</div>`:''}
+  ${f.length?`<details style="margin-top:4px"><summary class="m">Nie udało się pobrać</summary>${f.map(([n,e])=>`<div class="m">${esc(n)}: ${esc(e)}</div>`).join('')}</details>`:''}`;
+}
 function settingsCard(){
   const S=D.settings||{},n=S.notify||{};
   return `<section class="card"><h2>Ustawienia</h2>
@@ -329,7 +336,8 @@ function settingsCard(){
   <label class="fl"><input type="checkbox" id="snhp" style="width:auto" ${n.helpers?'checked':''}> Powiadom, gdy pomocnik jest nieprzypisany i skończył się jego cooldown</label>
   <label class="fl">Ile godzin przed końcem wojny</label><input id="shrs" type="number" min="0.5" max="23" step="0.5" value="${n.hours||2}">
   <label class="fl">Usługa powiadomień Home Assistanta</label><input id="ssvc" list="svcs" placeholder="np. notify.mobile_app_telefon" value="${esc(n.service||'')}"><datalist id="svcs"></datalist>
-  <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="up" style="border:0" data-act="save">Zapisz</button><button class="bst" data-act="test">Wyślij test</button></div><div id="smsg" class="m" style="margin-top:8px"></div></section>`;
+  <h2 style="font-size:16px;margin-top:16px">Dane gry (koszty i czasy)</h2>${wikiInfo()}
+  <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="up" style="border:0" data-act="save">Zapisz</button><button class="bst" data-act="wiki">Odśwież dane z wiki</button><button class="bst" data-act="test">Wyślij test</button></div><div id="smsg" class="m" style="margin-top:8px"></div></section>`;
 }
 async function post(path,obj){const r=await fetch(path,{method:'POST',body:JSON.stringify(obj)});return r.json()}
 async function act(d){
@@ -337,6 +345,7 @@ async function act(d){
   if(d.act==='vtab'){vTab=d.t;draw();return}
   if(d.act==='hd'){hideDone=!hideDone;try{localStorage.setItem('hd',hideDone?'1':'0')}catch(e){}draw();return}
   if(d.act==='settings'){showSet=!showSet;draw();if(showSet)try{const l=await (await fetch('api/notifyservices')).json();document.getElementById('svcs').innerHTML=l.map(x=>`<option value="${esc(x)}">`).join('')}catch(e){}}
+  else if(d.act==='wiki'){await post('api/wikirefresh',{});m().textContent='Odświeżanie rozpoczęte, wyniki pojawią się za ok. minutę (otwórz ustawienia ponownie).';setTimeout(load,70000)}
   else if(d.act==='boost'){await post('api/settings',{[d.k]:+d.v});load()}
   else if(d.act==='test'){const j=await post('api/notifytest',{service:document.getElementById('ssvc').value});m().textContent=j.ok?'Wysłano test.':(j.error||'Nie udało się wysłać (sprawdź nazwę usługi).')}
   else if(d.act==='save'){const j=await post('api/settings',{clan_tag:document.getElementById('sclan').value,player_tag:document.getElementById('spl').value,

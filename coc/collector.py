@@ -1,6 +1,7 @@
 """Pobiera dane z API Clash of Clans i zapisuje je w SQLite. Tylko biblioteka standardowa."""
 import json
 import village
+import wiki
 import sqlite3
 import calendar
 import os
@@ -25,6 +26,11 @@ def db(path):
     return c
 
 
+def put(c, key, obj):
+    c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), json.dumps(obj)))
+    c.commit()
+
+
 def get(c, key):
     row = c.execute("SELECT body FROM docs WHERE key=?", (key,)).fetchone()
     return json.loads(row[0]) if row else None
@@ -40,6 +46,7 @@ class Collector:
         self.path = path
         self.error = ""
         self.wake = threading.Event()
+        self.wiki_force = False
 
     def apply_settings(self, c):
         """Tagi z ustawień na stronie mają pierwszeństwo przed tymi z konfiguracji dodatku."""
@@ -211,6 +218,17 @@ class Collector:
                 war = self.fetch(c, "cw:" + tag, "/clanwarleagues/wars/" + urllib.parse.quote(tag), every)
                 self.save_war(c, json.loads(json.dumps(war)))
 
+    def wiki_check(self):
+        """Raz na tydzień (albo na żądanie) odświeża koszty i czasy obron ze stron wiki."""
+        with closing(db(self.path)) as c:
+            st = get(c, "wikistatus") or {}
+            if not self.wiki_force and time.time() < st.get("next", 0):
+                return
+            self.wiki_force = False
+            new = wiki.refresh(c, village.G, village.SC, put, get)
+            new["next"] = int(time.time()) + (wiki.INTERVAL if new["ok"] else 86400)   # po całkowitej porażce próba jutro
+            put(c, "wikistatus", new)
+
     def loop(self):
         while True:
             try:
@@ -220,6 +238,10 @@ class Collector:
                     self.error = "Brak klucza API w konfiguracji dodatku"
             except Exception as e:  # pętla nie może się zatrzymać
                 self.error = repr(e)
+            try:
+                self.wiki_check()
+            except Exception as e:
+                print("Wiki:", repr(e))
             if self.error:
                 print("Błąd:", self.error)
             self.wake.wait(300)

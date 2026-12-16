@@ -65,6 +65,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.client_address[0] != ALLOW:
             return self.send_error(403)
         route = self.path.split("?")[0]
+        if route.endswith("/api/wikirefresh"):
+            collector.wiki_force = True
+            collector.wake.set()
+            return self.reply(200, {"ok": True})
         if route.endswith("/api/settings") or route.endswith("/api/notifytest"):
             return self.settings(route)
         if not route.endswith("/api/village"):

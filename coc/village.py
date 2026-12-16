@@ -35,7 +35,17 @@ def tail(spec, cur, mx, timer):
     return res, c, t
 
 
-def analyze(raw, now=None, builder=0, research=0):
+def analyze(raw, now=None, builder=0, research=0, over=None):
+    """over: nadpisania z wiki {id budynku: {req, cost, time, sc}} - mają pierwszeństwo przed bazą ClashKing."""
+    over = over or {}
+
+    def spec_of(group, key):
+        spec = G[group].get(key)
+        if spec and group == "b" and key in over:
+            o = over[key]
+            spec = spec[:4] + [o["req"], o["cost"], o["time"]]
+        return spec
+
     now = now or time.time()
     ts = raw.get("timestamp") or now
     items = {k: [] for k in ORDER}
@@ -46,7 +56,7 @@ def analyze(raw, now=None, builder=0, research=0):
 
     def add(cat, group, rows, limit, label=None):
         for r in rows:
-            spec = G[group].get(str(r.get("data")))
+            spec = spec_of(group, str(r.get("data")))
             if not spec or "lvl" not in r:
                 continue
             mx = cap(spec[4], limit)
@@ -77,10 +87,14 @@ def analyze(raw, now=None, builder=0, research=0):
     add("Pułapki", "t", raw.get("traps", []), th)
     # Supercharge: poziom zapisany przy wpisie budynku (brak klucza = 0), dotyczy wszystkich sztuk we wpisie
     for r in raw.get("buildings", []):
-        spec = SC["sc"].get(str(r.get("data")))
+        key = str(r.get("data"))
+        spec = SC["sc"].get(key)
+        if key in over and over[key].get("sc"):             # Supercharge z wiki (wyłącza też ręczne "off")
+            spec = dict(spec or {}, name=G["b"][key][0], res=G["b"][key][3], **over[key]["sc"])
+            spec.pop("off", None)
         if not spec or spec.get("off") or spec["req"] > th:
             continue
-        bspec = G["b"].get(str(r.get("data")))
+        bspec = spec_of("b", key)
         if bspec and r.get("lvl", 0) < cap(bspec[4], th):    # Supercharge tylko dla budynku na maksymalnym poziomie
             continue
         lv, cnt, n = r.get("supercharge", 0), r.get("cnt", 1), len(spec["lv"])

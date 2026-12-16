@@ -258,10 +258,12 @@ def build(path, clan_tag, player_tag, error):
                                 theirDestr=o.get("destructionPercentage"), size=w.get("teamSize")))
         raw_village = get(c, "village:" + player_tag.lstrip("#").upper())
         settings = get(c, "settings") or {}
+        over = {k[5:]: json.loads(b) for k, b in c.execute("SELECT key, body FROM docs WHERE key LIKE 'wiki:%'")}
         village_data = village.analyze(raw_village, builder=settings.get("builder_boost", 0),
-                                       research=settings.get("research_boost", 0)) if raw_village else None
+                                       research=settings.get("research_boost", 0), over=over) if raw_village else None
         history.sort(key=lambda h: -(h["end"] or 0))
         return dict(clan=clan.get("name"), clanTag=clan_tag, me=player_tag, war=current, history=history[:20], village=village_data,
+                    wiki=get(c, "wikistatus"),
                     settings=dict(clan_tag=clan_tag, player_tag=player_tag, builder_boost=settings.get("builder_boost", 0),
                                   research_boost=settings.get("research_boost", 0), notify=settings.get("notify") or {}),
                     wars=len(wars), players=players, error=error)
