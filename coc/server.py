@@ -133,5 +133,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     threading.Thread(target=collector.loop, daemon=True).start()
-    threading.Thread(target=icons.fetch, args=(CACHE,), daemon=True).start()
+    threading.Thread(target=lambda: (icons.fetch(CACHE), icons.fetch_buildings(CACHE)), daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8099"))), Handler).serve_forever()

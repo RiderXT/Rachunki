@@ -1,5 +1,6 @@
 """Pobiera ikony z oficjalnego Supercell Fan Kit do /data/icons (tylko brakujące).
 Strona nieoficjalna: https://supercell.com/en/fan-content-policy/"""
+import json
 import time
 import urllib.request
 from pathlib import Path
@@ -65,3 +66,34 @@ def fetch(folder):
             print(f"Ikona {name}: {e}", flush=True)
         time.sleep(0.2)
     print(f"Ikony: {len(IDS) - failed}/{len(IDS)}", flush=True)
+
+
+CK = "https://raw.githubusercontent.com/ClashKingInc/ClashKingAssets/main/assets/{}"
+
+
+def fetch_buildings(folder):
+    """Grafiki budynków, pułapek, strażników i pomocników z ClashKingAssets (tylko brakujące)."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = json.loads((Path(__file__).parent / "icons_ck.json").read_text())
+    done = {}
+    failed = 0
+    for slug, rel in paths.items():
+        target = folder / (slug + ".webp")
+        if target.is_file():
+            continue
+        try:
+            if rel in done:
+                data = done[rel]
+            else:
+                req = urllib.request.Request(CK.format(rel.replace("'", "%27")), headers={"User-Agent": "ha-coc/0.1"})
+                data = urllib.request.urlopen(req, timeout=20).read()
+                if data[:4] != b"RIFF":
+                    raise ValueError("to nie WebP")
+                done[rel] = data
+                time.sleep(0.1)
+            target.write_bytes(data)
+        except Exception as e:
+            failed += 1
+            print(f"Grafika {slug}: {e}", flush=True)
+    print(f"Grafiki budynków: {len(paths) - failed}/{len(paths)}", flush=True)
