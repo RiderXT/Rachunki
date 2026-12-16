@@ -42,6 +42,7 @@ def analyze(raw, now=None, builder=0, research=0):
     th = max((b.get("lvl", 0) for b in raw.get("buildings", []) if b.get("data") == 1000001), default=0)
     bh = max((b.get("lvl", 0) for b in raw.get("buildings2", []) if b.get("data") == 1000034), default=0)
     busy = []
+    assign = []        # ulepszenia, do których przypisano pomocnika (helper_recurrent / helper_timer)
 
     def add(cat, group, rows, limit, label=None):
         for r in rows:
@@ -60,8 +61,11 @@ def analyze(raw, now=None, builder=0, research=0):
             res, c, t = tail(spec, min(cur, mx), mx, timer)
             items[cat].append(dict(name=name, lvl=cur, max=mx, cnt=cnt, res=res, cost=c * cnt, time=t * cnt,
                                    timer=timer, rem=timer * cnt, chain=t, bb=spec[1] != "home"))
+            assigned = bool(r.get("helper_recurrent")) or (r.get("helper_timer") or 0) > 0
+            if assigned and timer:
+                assign.append([cat, name])
             if timer:
-                busy.append([name, cur + 1, timer, cat])
+                busy.append([name, cur + 1, timer, cat, 1 if assigned else 0])
 
     for r in raw.get("buildings", []):
         spec = G["b"].get(str(r.get("data")))
@@ -175,6 +179,13 @@ def analyze(raw, now=None, builder=0, research=0):
         zones.append(dict(name=zname, kind=kind, chain=chain, pct=round(100 * cur / top, 1) if top else 100, cost=cost, secs=secs,
                           par=max(par, 1)))
     builder_secs = sum(z["secs"] for z in zones if z["kind"] == "builder")
+    helpers = {}
+    for h in raw.get("helpers", []):
+        key = {93000000: "builder", 93000001: "lab"}.get(h.get("data"))
+        if key:
+            cd = max(0, int((h.get("helper_cooldown") or 0) - (now - ts)))
+            target = next((n for c, n in assign if (c in RESEARCH) == (key == "lab")), None)
+            helpers[key] = dict(lvl=h.get("lvl", 0), cooldown=cd, target=target)
     nth = None
     spec = G["b"].get("1000001")
     if spec and th - 1 < len(spec[5]):
@@ -182,7 +193,7 @@ def analyze(raw, now=None, builder=0, research=0):
         trem = max(0, int((trow.get("timer") or 0) - (now - ts)))
         nth = dict(lvl=th + 1, res=RES.get(spec[3], spec[3]), cost=int(spec[5][th - 1] * (1 - builder / 100)),
                    secs=int(spec[6][th - 1] * (1 - builder / 100)), rem=trem)
-    return dict(th=th, bh=bh, nextTh=nth, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
+    return dict(th=th, bh=bh, nextTh=nth, helpers=helpers, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
                 labSecs=sum(z["secs"] for z in zones if z["name"] == "Laboratorium"),
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
                 boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,

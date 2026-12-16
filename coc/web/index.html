@@ -280,7 +280,14 @@ function tabVillage(p){
    ${(()=>{const Z=n=>v.zones.find(z=>z.name===n)||{secs:0,par:v.builders},std=['Struktury','Strażnicy','Bohaterowie'].reduce((a,n)=>a+Z(n).secs,0),sc=Z('Supercharge'),cr=Z('Crafted Def.'),all=std+sc.secs+cr.secs;
     const row=(t,x)=>`<div class="rw" style="border:0;padding:3px 0"><span class="m">${t}</span><b>${dur(x)}</b></div>`;
     return `<div class="m" style="margin-bottom:4px"><b style="color:#eef2fb">Czas budowniczych</b> · ${v.builders} budowniczych pracuje cały czas</div>${row('Standardowe ulepszenia (struktury, strażnicy, bohaterowie)',Math.max(std/v.builders,Z('Struktury').chain,Z('Bohaterowie').chain))}${sc.secs?row('Supercharge',Math.max(sc.secs/v.builders,sc.chain)):''}${cr.secs?row('Crafted Defense (z '+cr.par+' budowniczymi)',Math.max(cr.secs/cr.par,cr.chain)):''}${row('Razem ('+v.builders+' budowniczych)',Math.max(all/v.builders,cr.chain))}<div style="border-top:1px solid #1f2c47;margin:8px 0"></div>`})()}
-   <div class="rw"><span>Laboratorium</span><b>${dur(v.labSecs)}</b></div><div class="rw"><span>Zwierzaki</span><b>${dur(v.petSecs)}</b></div>
+   <div class="rw"><span>Laboratorium</span><b>${dur(v.labSecs)}</b></div>
+   ${(()=>{const H=v.helpers||{},b=H.builder,l=H.lab;if(!b&&!l)return '';
+    const st=h=>!h?'':h.target?`przypisany: <b style="color:#eef2fb">${esc(h.target)}</b>`:'<b style="color:#e8c15a">nieprzypisany</b>';
+    const eb=v.builders+(b?(b.lvl-1)/24:0),fl=l?(23+l.lvl)/24:1;
+    return `<div style="border-top:1px solid #1f2c47;margin:8px 0"></div><div class="m"><b style="color:#eef2fb">Pomocnicy</b> · każdy działa 1 h dziennie z mnożnikiem równym poziomowi</div>
+    ${b?`<div class="rw" style="border:0;padding:3px 0"><span class="m">Pomocnik budowniczego (x${b.lvl}): ${st(b)}</span><b>${b.cooldown?'za '+dur(b.cooldown):'gotowy'}</b></div>`:''}
+    ${l?`<div class="rw" style="border:0;padding:3px 0"><span class="m">Pomocnik laboratorium (x${l.lvl}): ${st(l)}</span><b>${l.cooldown?'za '+dur(l.cooldown):'gotowy'}</b></div>`:''}
+    <div class="m" style="margin-top:6px">Szacunek z pomocnikami (zawsze przypisanymi): budowniczowie razem ${dur(v.zones.filter(z=>['Struktury','Strażnicy','Bohaterowie','Supercharge','Crafted Def.'].includes(z.name)).reduce((a,z)=>a+z.secs,0)/eb)}, laboratorium ${dur(v.labSecs/fl)}</div>`})()}<div class="rw"><span>Zwierzaki</span><b>${dur(v.petSecs)}</b></div>
    <h2 style="font-size:16px;margin-top:14px">Gold Pass</h2><div class="m">Skrócenie czasu i kosztu ulepszeń (budowniczowie: budynki, mury, strażnicy, bohaterowie / badania: laboratorium, zwierzaki)</div>
    <div class="rw" style="border:0"><span>Bonus budowniczych</span><span>${bb('builder_boost',v.boost.builder)}</span></div><div class="rw" style="border:0"><span>Bonus badań</span><span>${bb('research_boost',v.boost.research)}</span></div></section>`;
   return `<div class="pair"><section class="card live"><div class="top"><div><div class="kick">STATYSTYKI WIOSKI</div><h2 style="font-size:26px;margin-top:6px">Rozbudowa na ratuszu ${v.th}</h2><div class="m">Dane z eksportu: ${new Date(v.ts*1000).toLocaleString('pl-PL')}</div></div><div class="gold" style="font-size:40px;font-weight:800">${v.pct}%</div></div>${bar(v.pct)}
@@ -288,7 +295,7 @@ function tabVillage(p){
    <div class="m" style="margin-top:8px">Zostało do maksimum na tym ratuszu. Czas to suma ulepszeń (z bonusem Gold Pass), a poniżej jest też przeliczony na wielu budowniczych. Liczone dla budynków, które już masz.</div></section>
   ${panelA}</div>
   ${panelB}
-  ${v.busy.length?`<section class="card"><h2>Teraz w ulepszaniu</h2>${v.busy.map(b=>`<div class="rw"><span>${esc(b[0])} <span class="m">→ ${b[1]}</span></span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>`).join('')}</section>`:''}
+  ${v.busy.length?`<section class="card"><h2>Teraz w ulepszaniu</h2>${v.busy.map(b=>`<div class="rw"><span>${esc(b[0])} <span class="m">→ ${b[1]}</span>${b[4]?' '+pill('pomocnik','good'):''}</span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>`).join('')}</section>`:''}
   ${v.cats.map(cat).join('')}
   <section class="card"><h2>Kolekcja</h2>${Object.entries(v.collection).map(([k,[a,b]])=>`<div class="rw"><span>${k}</span><span class="m">${a} / ${b}</span></div>${bar(100*a/b)}`).join('')}</section>${up}`;
 }
