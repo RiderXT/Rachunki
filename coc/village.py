@@ -61,7 +61,9 @@ def analyze(raw, now=None, builder=0, research=0):
             res, c, t = tail(spec, min(cur, mx), mx, timer)
             items[cat].append(dict(name=name, lvl=cur, max=mx, cnt=cnt, res=res, cost=c * cnt, time=t * cnt,
                                    timer=timer, rem=timer * cnt, chain=t, bb=spec[1] != "home"))
-            assigned = bool(r.get("helper_recurrent")) or (r.get("helper_timer") or 0) > 0
+            # Przypisany pomocnik: znacznik helper_recurrent bez pola helper_timer (Minion Prince, Sky Wagon) albo
+            # helper_timer > 0. Wpis z helper_timer = 0 (Longshot) nie jest przypisaniem - potwierdzone przez gracza.
+            assigned = (r.get("helper_timer") or 0) > 0 or (bool(r.get("helper_recurrent")) and "helper_timer" not in r)
             if assigned and timer:
                 assign.append([cat, name])
             if timer:
