@@ -21,7 +21,13 @@ SECTION = re.compile(r"[hiuds][0-9xmpe_-]*")
 SCOPES = {"atk_me": ("me", True), "def_me": ("me", False), "atk_clan": ("clan", True), "def_clan": ("clan", False)}
 
 
+# nazwy spoza gamedata.json (nowy sprzęt, którego nie ma jeszcze w bazie ClashKing)
+EXTRA = {90000063: "Blizzard Axe"}
+
+
 def nm(group, base, i):
+    if base + int(i) in EXTRA:
+        return EXTRA[base + int(i)]
     d = G[group].get(str(base + int(i)))
     if d:
         return d[0]
