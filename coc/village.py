@@ -36,6 +36,37 @@ def tail(spec, cur, mx, timer):
     return res, c, t
 
 
+HELP_BOOST = 3600     # jedno okno pracy pomocnika trwa 1 h
+HELP_PERIOD = 86400   # pomocnika przypisuje się raz na dobę
+
+
+def helped(t0, e, h0, c0, m, rec):
+    """Ile zostało do końca po e sekundach od eksportu, gdy pomocnik (poziom m) przyspiesza:
+    w oknie pracy czas płynie (1 + m) razy szybciej. h0 - ile sekund okna zostało w chwili eksportu,
+    c0 - za ile zaczyna się następne okno, rec - czy pomocnik przypisuje się sam."""
+    def prog(x):
+        p = x + m * min(x, max(h0, 0))
+        if rec:
+            k = 0
+            while c0 + k * HELP_PERIOD < x:
+                s = c0 + k * HELP_PERIOD
+                p += m * (min(x, s + HELP_BOOST) - s)
+                k += 1
+        return p
+    lo, hi = e, e + t0 + 1
+    now_left = max(0, t0 - prog(e))
+    for _ in range(50):                            # kiedy postęp dojdzie do t0
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if prog(mid) < t0 else (lo, mid)
+    nxt = None
+    if rec:
+        k = 0
+        while c0 + k * HELP_PERIOD < e:
+            k += 1
+        nxt = c0 + k * HELP_PERIOD - e
+    return int(now_left), int(hi - e), (int(nxt) if nxt is not None and nxt < now_left else None)
+
+
 def analyze(raw, now=None, builder=0, research=0, over=None):
     """over: nadpisania z wiki {id budynku: {req, cost, time, sc}} - mają pierwszeństwo przed bazą ClashKing."""
     over = over or {}
@@ -56,6 +87,9 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
     finished = []      # ulepszenia, które skończyły się od chwili eksportu: [nazwa, kategoria, czas zakończenia]
     assign = []        # ulepszenia, do których przypisano pomocnika (helper_recurrent / helper_timer)
 
+    hinfo = {k: (h.get("lvl", 0), h.get("helper_cooldown") or 0) for h in raw.get("helpers", [])
+             for k in [{93000000: "builder", 93000001: "lab"}.get(h.get("data"))] if k}
+
     def add(cat, group, rows, limit, label=None):
         for r in rows:
             spec = spec_of(group, str(r.get("data")))
@@ -67,8 +101,16 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             cur, cnt, timer = r["lvl"], r.get("cnt", 1), r.get("timer") or 0
             name = spec[0]
             ended = False
+            assigned = (r.get("helper_timer") or 0) > 0 or (bool(r.get("helper_recurrent")) and "helper_timer" not in r)
+            hx = None                                  # [do końca z pomocnikiem, za ile następne skrócenie]
             if timer:                                  # czas płynie od chwili eksportu
-                timer = int(timer - (now - ts))
+                hi = hinfo.get("lab" if cat in RESEARCH else "builder")
+                if assigned and hi and cat != "Zwierzaki":
+                    timer, fin, nxt = helped(timer, now - ts, r.get("helper_timer") or 0, hi[1], hi[0],
+                                             bool(r.get("helper_recurrent")))
+                    hx = [fin, nxt]
+                else:
+                    timer = int(timer - (now - ts))
                 if timer <= 0:                         # ulepszenie już się skończyło
                     cur, timer, ended = cur + 1, 0, True
                     finished.append([spec[0], cat, int(ts + (r.get("timer") or 0))])
@@ -82,14 +124,13 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                                    timer=timer, rem=timer * cnt, chain=t, bb=spec[1] != "home", steps=steps))
             # Przypisany pomocnik: znacznik helper_recurrent bez pola helper_timer (Minion Prince, Sky Wagon) albo
             # helper_timer > 0. Wpis z helper_timer = 0 (Longshot) nie jest przypisaniem - potwierdzone przez gracza.
-            assigned = (r.get("helper_timer") or 0) > 0 or (bool(r.get("helper_recurrent")) and "helper_timer" not in r)
             if assigned and timer:
                 assign.append([cat, name])
             if timer or ended:                         # skończone od eksportu zostaje na liście jako "gotowe"
                 bst = research if cat in RESEARCH else builder
                 lv0 = cur - 1 if ended else cur            # poziom sprzed tego ulepszenia
                 total = int(spec[6][lv0 - 1] * (1 - bst / 100)) if 0 < lv0 <= len(spec[6]) else 0
-                busy.append([name, lv0 + 1, timer, cat, 1 if assigned else 0, total])
+                busy.append([name, lv0 + 1, timer, cat, 1 if assigned else 0, total, hx])
 
     for r in raw.get("buildings", []):
         spec = G["b"].get(str(r.get("data")))
@@ -256,4 +297,4 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
                 boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
                 days=round(sum(c["secs"] for c in home) / 86400, 1), cats=cats, collection=coll,
-                busy=sorted(busy, key=lambda b: b[2]), finished=finished, dbg=dict(helpers=raw.get('helpers'), ts=ts, now=now, rows=[{k:x for k,x in r.items() if k.startswith('helper') or k in ('data','lvl','timer')} for key in ('units','siege_machines','pets','heroes','buildings','guardians') for r in raw.get(key,[]) if isinstance(r,dict) and (r.get('helper_timer') is not None or r.get('helper_recurrent') or r.get('helper_cooldown') is not None)]), boosts=raw.get("boosts", {}))
+                busy=sorted(busy, key=lambda b: b[2]), finished=finished, boosts=raw.get("boosts", {}))
