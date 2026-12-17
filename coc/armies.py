@@ -23,7 +23,9 @@ SCOPES = {"atk_me": ("me", True), "def_me": ("me", False), "atk_clan": ("clan", 
 
 def nm(group, base, i):
     d = G[group].get(str(base + int(i)))
-    return d[0] if d else f"#{base + int(i)}"
+    if d:
+        return d[0]
+    return f"Nowy ekwipunek {int(i)}" if group == "e" else f"Nowa jednostka {int(i)}"
 
 
 def pairs(text, group, base):

@@ -378,7 +378,7 @@ function tabArmies(p){
   const f=x=>x==null?'—':String(x).replace('.',','),sc=SC.find(x=>x[0]===arS)[1];
   const tile=(n,pct,info)=>`<button class="u" data-info="${esc(n)}: ${info}">${ico(n)}<i>${pct}%</i></button>`;
   const grid=(title,rows,inf)=>rows&&rows.length?`<div class="m" style="margin:14px 0 6px;font-weight:700">${title}</div><div class="units">${rows.map(r=>tile(r[0],r[2],r[1]+' z '+D1.n+' armii')).join('')}</div>`:'';
-  const mb=(pct,c)=>`<div class="mb"><i style="width:${Math.max(2,pct)}%;${c?'background:'+c:''}"></i></div>`;
+  const mb=(pct,c)=>`<div class="mb"><i style="width:${Math.min(100,Math.max(2,pct))}%;${c?'background:'+c:''}"></i></div>`;
   const cu=(n,q)=>`<span class="cu" title="${esc(n)}">${ico(n)}${q>1?`<i>${q}</i>`:''}</span>`;
   const sm=n=>`<span class="cu s" title="${esc(n)}">${ico(n)}</span>`;
   const army=a=>`<div class="cr">${a.heroes.map(x=>cu(x[0],1)+x[2].map(sm).join('')+(x[1]?sm(x[1]):'')).join('<span class="sp"></span>')}</div>
