@@ -50,7 +50,8 @@ def cached(key, ttl, load):
 def states():
     rows = cached("states", 4, lambda: ha("states")) or []
     return {r["entity_id"]: {"state": r["state"], "unit": r["attributes"].get("unit_of_measurement", ""),
-                             "name": r["attributes"].get("friendly_name", "")}
+                             "name": r["attributes"].get("friendly_name", ""),
+                             "errors": [str(x) for x in r["attributes"]["errors"]] if isinstance(r["attributes"].get("errors"), list) else []}
             for r in rows if r["entity_id"] in READ}
 
 

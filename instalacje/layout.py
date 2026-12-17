@@ -15,6 +15,15 @@ TEMP = {"salon": "sensor.temperatura_salon", "lazienka": "sensor.temperatura_laz
 HEAT = {"salon": "sensor.ogrzewanie_dzisiaj_salon", "lazienka": "sensor.ogrzewanie_dzisiaj_lazienka",
         "pokoj_kasi": "sensor.ogrzewanie_dzisiaj_pokoj_kasi", "sypialnia": "sensor.ogrzewanie_dzisiaj_sypialnia",
         "pokoj_tomka": "sensor.ogrzewanie_dzisiaj_pokoj_tomka"}
+HEADS = [("Salon", [("Termostat", "binary_sensor.salon_salon_problem")]),
+         ("Łazienka", [("Regulator", "binary_sensor.lazienka_regulator_lazienka_problem")]),
+         ("Pokój Kasi", [("Termostat", "binary_sensor.pokoj_kasi_pokoj_kasi_problem"), ("Głowica grzejnika", "binary_sensor.grzejnik_kasi_problem")]),
+         ("Sypialnia", [("Regulator", "binary_sensor.sypialnia_regulator_sypialnia_problem"), ("Głowica pod oknem", "binary_sensor.grzejnik_sypialnia_pod_oknem_problem"),
+                        ("Głowica przy drzwiach", "binary_sensor.grzejnik_sypialnia_przy_drzwia_problem")]),
+         ("Pokój Tomka", [("Termostat", "binary_sensor.pokoj_tomka_pokoj_tomka_problem"), ("Głowica pod oknem", "binary_sensor.pokoj_tomka_pod_oknem_problem"),
+                          ("Głowica przy drzwiach", "binary_sensor.pokoj_tomka_przy_drzwiach_problem")]),
+         ("Listwa", [("Listwa KL08RF", "binary_sensor.listwa_kl08rf_problem")])]
+
 ZONES = [("linia_kropkujaca", "Linia kropkująca"), ("ogrod_lewo", "Ogród - lewo"), ("ogrod_prawo", "Ogród - prawo"),
          ("wzdluz_domu", "Wzdłuż domu"), ("wzdluz_plotu", "Wzdłuż płotu")]
 LIGHTS = [("sensor.swiatlo_taras_moc_power", "Taras"), ("sensor.swiatlo_klatka_moc_power", "Klatka"),
@@ -38,6 +47,7 @@ DEVICES = [
      "summary": [(TEMP[k], n, "", "", 21.5) for k, n, i in ROOMS],
      "tiles": [],
      "sections": [
+         {"type": "heads", "title": "Głowice i termostaty", "groups": HEADS},
          {"type": "mini", "title": "Gaz", "cells": [
              ("Dziś", "sensor.rachunki_gaz_dzisiaj_kwh", "sensor.rachunki_gaz_dzisiaj_zl"),
              ("Ten miesiąc", "sensor.rachunki_gaz_miesiac_kwh", "sensor.rachunki_gaz_miesiac_zl"),
@@ -98,6 +108,7 @@ def entities():
         for s in d.get("sections", []):
             out.update(x["entity"] for x in s.get("tiles", []))
             out.update(x[0] for x in s.get("rows", []) + s.get("items", []))
+            out.update(e for _, g in s.get("groups", []) for _, e in g)
             out.update(e for e, *_ in s.get("week", {}).get("series", []))
             for c in s.get("cells", []):
                 out.update(e for e in c[1:] if e)

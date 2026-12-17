@@ -61,10 +61,14 @@ function fmt(e,tile){const s=D.states[e];if(!s)return'—';
  const n=parseFloat(s.state);
  if(!isNaN(n)&&/^-?[\d.]+$/.test(s.state)){const v=Math.abs(n)>=100?Math.round(n):Math.round(n*10)/10;return esc(v.toLocaleString('pl-PL')+(s.unit?' '+s.unit:''))}
  return esc(s.state)}
+const ERR_PL={'Adaptation issue':'problem z adaptacją zaworu','Paired TRV adaptation issue':'sparowana głowica: problem z adaptacją zaworu'};
+const headSt=e=>{const s=D.states[e];if(!s||['unavailable','unknown'].includes(s.state))return{c:'warn',t:'brak danych'};
+ return s.state==='on'?{c:'bad',t:'Błąd: '+((s.errors||[]).map(x=>ERR_PL[x]||x).join('; ')||'zgłoszono problem')}:{c:'',t:'OK'}};
+const headsAll=d=>(d.sections||[]).filter(s=>s.type==='heads').flatMap(s=>s.groups.flatMap(g=>g[1].map(x=>x[1])));
 const healthy=d=>{const s=D.states[d.health.entity];return !!s&&!d.health.bad.includes(s.state)};
 const mins=d=>d.summary.filter(s=>s[4]!=null);
 const below=(s)=>{const v=D.states[s[0]];const n=v?parseFloat(v.state):NaN;return !isNaN(n)&&n<s[4]};
-const dotCls=d=>healthy(d)?(mins(d).some(below)?'warn':''):'bad';
+const dotCls=d=>healthy(d)?((mins(d).some(below)||headsAll(d).some(e=>headSt(e).c==='bad'))?'warn':''):'bad';
 const label=d=>{if(!healthy(d))return d.health.fail;const m=mins(d);if(m.length)return `${m.length-m.filter(below).length} z ${m.length} pokoi w normie`;return d.health.ok||fmt(d.health.entity)};
 const sval=(s)=>{const v=fmt(s[0],{on:s[2],off:s[3]});if(s[4]==null)return `<b>${v}</b>`;return `<b style="color:var(${below(s)?'--warn':'--good'})">${v}</b>`};
 function tile(t){return `<div class="card tile" style="--c:${t.color}"><div class="ico">${ic(t.icon)}</div><div style="min-width:0"><small>${esc(t.label)}</small><div class="val">${fmt(t.entity,t)}</div></div></div>`}
@@ -99,6 +103,9 @@ function detail(d){
  if(d.tiles.length)h+=`<div class="grid">${d.tiles.map(tile).join('')}</div>`;
  (d.sections||[]).forEach((s,si)=>{
   if(s.type==='rows')h+=`<h2>${esc(s.title)}</h2><div class="card">${s.rows.map(([e,l])=>`<div class="r"><small>${esc(l)}</small><b>${fmt(e)}</b></div>`).join('')}</div>`;
+  else if(s.type==='heads'){const all=s.groups.flatMap(g=>g[1]),bad=all.filter(x=>headSt(x[1]).c==='bad').length,nd=all.filter(x=>headSt(x[1]).c==='warn').length;
+   h+=`<h2>${esc(s.title)}</h2><div class="card hero${bad?' alert':''}" style="--c:${bad?'var(--bad)':nd?'var(--warn)':'var(--good)'}"><div class="big">${bad?bad+' z błędem':nd?'Brak danych: '+nd:'Wszystko OK'}</div><small>${all.length-bad-nd}/${all.length} urządzeń działa poprawnie</small></div>`+
+   `<div class="card">${s.groups.map(([room,items])=>`<div class="r"><b>${esc(room)}</b><span></span></div>`+items.map(([l,e])=>{const x=headSt(e);return `<div class="r"><small><span class="dot ${x.c}"></span> ${esc(l)}</small><b style="font-size:13px;${x.c==='bad'?'color:var(--bad)':x.c==='warn'?'color:var(--warn)':'color:var(--good)'}">${esc(x.t)}</b></div>`}).join('')).join('')}</div>`}
   else if(s.type==='bars')h+=barsSec(s,d.id+'s'+si);
   else if(s.type==='mini')h+=`<h2>${esc(s.title)}</h2><div class="card mini">${s.cells.map(([l,a,b])=>`<div><small>${esc(l)}</small><b>${fmt(a)}</b>${b?`<small>${fmt(b)}</small>`:''}</div>`).join('')}</div>`;
   else h+=`<h2>${esc(s.title)}</h2><div class="grid">${s.tiles.map(tile).join('')}</div>`});
