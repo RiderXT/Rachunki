@@ -238,7 +238,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         key = {93000000: "builder", 93000001: "lab"}.get(h.get("data"))
         if key:
             cd = max(0, int((h.get("helper_cooldown") or 0) - (now - ts)))
-            target = next((n for c, n in assign if (c in RESEARCH) == (key == "lab")), None)
+            target = next((n for c, n in assign if c != "Zwierzaki" and (c in RESEARCH) == (key == "lab")), None)
             helpers[key] = dict(lvl=h.get("lvl", 0), cooldown=cd, target=target)
     nth = None
     spec = G["b"].get("1000001")
