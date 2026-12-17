@@ -297,4 +297,4 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
                 boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
                 days=round(sum(c["secs"] for c in home) / 86400, 1), cats=cats, collection=coll,
-                busy=sorted(busy, key=lambda b: b[2]), finished=finished, boosts=raw.get("boosts", {}))
+                busy=sorted(busy, key=lambda b: b[2]), finished=finished, dbg=[r for key in ('units','siege_machines','pets','heroes','buildings','guardians','spells') for r in raw.get(key,[]) if isinstance(r,dict) and r.get('helper_timer') is not None], boosts=raw.get("boosts", {}))
