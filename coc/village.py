@@ -153,7 +153,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         boost = research if name in RESEARCH else builder
         byname = {}
         for r in rows:
-            e = byname.setdefault(r["name"], dict(name=r["name"], max=r["max"], lv=[], timer=0, cost={}, secs=0, n=0,
+            e = byname.setdefault(r["name"], dict(name=r["name"], max=r["max"], lv=[], timer=0, cost={}, secs=0, n=0, chain=0,
                                                   res=RES.get(r["res"], r["res"]), steps=[], low=10 ** 9))
             e["lv"].append([r["lvl"], r["cnt"]])
             if r["lvl"] < e["max"]:
@@ -163,6 +163,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 e["steps"] = [[a, int(b * (1 - boost / 100)), g if f else int(g * (1 - boost / 100)), f]
                               for a, b, g, f in r["steps"]]
             e["timer"] = max(e["timer"], r["timer"])
+            e["chain"] = max(e["chain"], int(r.get("chain", 0) * (1 - boost / 100) + r.get("rem", 0) / max(r["cnt"], 1)))
             if r["cost"]:
                 k = RES.get(r["res"], r["res"])
                 e["cost"][k] = e["cost"].get(k, 0) + int(r["cost"] * (1 - boost / 100))
@@ -227,8 +228,10 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         else:
             par = min(huts, sum(c["slots"] for c in part))
         chain = max(c["chain"] for c in part)
+        cand = [(e["chain"], e["name"]) for c in part for e in c["items"] if not e["done"] and e["chain"]]
+        crit = dict(zip(("chain", "name"), max(cand))) if cand else None
         zones.append(dict(name=zname, kind=kind, chain=chain, pct=round(100 * cur / top, 1) if top else 100, cost=cost, secs=secs,
-                          par=max(par, 1), tpar=int(max(secs / max(par, 1), chain))))
+                          par=max(par, 1), crit=crit, tpar=int(max(secs / max(par, 1), chain))))
     builder_secs = sum(z["secs"] for z in zones if z["kind"] == "builder")
     helpers = {}
     for h in raw.get("helpers", []):
