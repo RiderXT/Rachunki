@@ -61,7 +61,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.dumps(collector.notify_services()).encode()
             kind = "application/json"
         elif path.endswith("/api/data"):
-            body = json.dumps(stats.build(DB, collector.clan, collector.player, collector.error)).encode()
+            body = json.dumps(stats.build(DB, collector.clan, collector.player, collector.error,
+                                              dict(lastRun=collector.last_run, every=300, busy=collector.pending, now=int(time.time())))).encode()
             kind = "application/json"
         else:
             body, kind = WEB.read_bytes(), "text/html; charset=utf-8"
@@ -77,6 +78,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.client_address[0] != ALLOW:
             return self.send_error(403)
         route = self.path.split("?")[0]
+        if route.endswith("/api/refresh"):
+            if time.time() - collector.last_force < 60:
+                return self.reply(429, {"ok": False, "error": "Odświeżenie było przed chwilą, spróbuj za minutę."})
+            collector.last_force = time.time()
+            collector.pending = True
+            collector.wake.set()
+            return self.reply(200, {"ok": True})
         if route.endswith("/api/wikirefresh"):
             collector.wiki_force = True
             collector.wake.set()

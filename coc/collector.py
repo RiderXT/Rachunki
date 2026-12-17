@@ -47,6 +47,10 @@ class Collector:
         self.error = ""
         self.wake = threading.Event()
         self.wiki_force = False
+        self.pending = False      # żądanie odświeżenia z przycisku
+        self.force = False        # odświeżenie na żądanie: ignoruje wiek zapisanych danych
+        self.last_run = 0
+        self.last_force = 0
 
     def apply_settings(self, c):
         """Tagi z ustawień na stronie mają pierwszeństwo przed tymi z konfiguracji dodatku."""
@@ -133,7 +137,7 @@ class Collector:
     def fetch(self, c, key, path, every):
         """Zwraca dokument; pobiera go tylko, gdy jest starszy niż `every` sekund."""
         row = c.execute("SELECT fetched FROM docs WHERE key=?", (key,)).fetchone()
-        if row and time.time() - row[0] < every:
+        if row and not self.force and time.time() - row[0] < every:
             return get(c, key)
         try:
             data = self.api(path)
@@ -231,6 +235,7 @@ class Collector:
 
     def loop(self):
         while True:
+            self.force, self.pending = self.pending, False
             try:
                 if self.token:
                     self.run_once()
@@ -244,5 +249,7 @@ class Collector:
                 print("Wiki:", repr(e))
             if self.error:
                 print("Błąd:", self.error)
+            self.last_run = int(time.time())
+            self.force = False
             self.wake.wait(300)
             self.wake.clear()

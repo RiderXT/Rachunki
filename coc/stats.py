@@ -155,7 +155,7 @@ SHOWN = ("attack", "battleType", "stars", "destructionPercentage", "battleTimest
          "opponentName", "opponentTownHallLevel")
 
 
-def build(path, clan_tag, player_tag, error):
+def build(path, clan_tag, player_tag, error, status=None):
     with closing(db(path)) as c:
         clan = get(c, "clan") or {}
         wars = [json.loads(r[0]) for r in c.execute("SELECT body FROM wars ORDER BY id")]
@@ -262,7 +262,12 @@ def build(path, clan_tag, player_tag, error):
         village_data = village.analyze(raw_village, builder=settings.get("builder_boost", 0),
                                        research=settings.get("research_boost", 0), over=over) if raw_village else None
         history.sort(key=lambda h: -(h["end"] or 0))
-        return dict(clan=clan.get("name"), clanTag=clan_tag, me=player_tag, war=current, history=history[:20], village=village_data,
+        ts = lambda k: (c.execute("SELECT fetched FROM docs WHERE key=?", (k,)).fetchone() or [None])[0]
+        me = player_tag
+        fresh = dict(clan=ts("clan"), war=ts("war"), warlog=ts("warlog"), raids=ts("raids"), player=ts("p:" + me),
+                     battles=ts("b:" + me), ranking=ts("lh:" + me), village=ts("village:" + me.lstrip("#").upper()),
+                     )
+        return dict(clan=clan.get("name"), clanTag=clan_tag, fresh=fresh, status=status or {}, me=player_tag, war=current, history=history[:20], village=village_data,
                     wiki=get(c, "wikistatus"),
                     settings=dict(clan_tag=clan_tag, player_tag=player_tag, builder_boost=settings.get("builder_boost", 0),
                                   research_boost=settings.get("research_boost", 0), notify=settings.get("notify") or {}),

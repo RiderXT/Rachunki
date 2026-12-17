@@ -29,7 +29,7 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .wrap{overflow-x:auto}.board th[data-sort]{cursor:pointer}.board tr[data-tag]{cursor:pointer}.board .by{color:#25d6a0}.board tr.me td{background:#14304a}
 .board th:nth-child(-n+2),.board td:nth-child(-n+2){position:sticky;left:0;background:#0d1424;z-index:1}.board th:nth-child(1),.board td:nth-child(1){width:22px;min-width:22px}.board th:nth-child(2),.board td:nth-child(2){left:38px;max-width:120px;overflow:hidden;text-overflow:ellipsis}
 .stars{display:block;width:78px;height:46px}.stars text{font:800 17px system-ui;fill:#fff;stroke:#000;stroke-width:4px;paint-order:stroke;text-anchor:middle}
-.chip{display:inline-block;border:1px solid #1f2c47;color:#c3cde0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800}.ttl{font-size:30px;font-weight:800;margin:12px 0 0;color:#3fb6f0}.sub{color:#c3cde0;margin-top:6px}
+.fresh{position:relative}.fb{background:#0a101e;border:1px solid #1f2c47;color:#c3cde0;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;white-space:nowrap}.fp{position:absolute;right:0;top:36px;z-index:20;width:min(340px,86vw);padding:12px;border-radius:14px;background:#0f1830;border:1px solid #2a3b5e;box-shadow:0 10px 30px #000a;font-size:13px}.fr{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #1f2c47;align-items:baseline}.fr small{display:block}.fr span:last-child{text-align:right}.chip{display:inline-block;border:1px solid #1f2c47;color:#c3cde0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800}.ttl{font-size:30px;font-weight:800;margin:12px 0 0;color:#3fb6f0}.sub{color:#c3cde0;margin-top:6px}
 .alert{display:flex;flex-wrap:wrap;align-items:center}.alert b{font-size:17px}
 .vs{display:flex;align-items:center;gap:12px}.vs img{width:48px;height:48px;object-fit:contain}.vs img.opp{opacity:.85}.vs b{font-size:20px}.hits{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.pill.mid{border-color:#3a4a6b;color:#c3cde0}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .live{background:#0b1a33}.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.kick{font-size:12px;font-weight:800;letter-spacing:2px;color:#9fd8ff}
@@ -57,6 +57,7 @@ input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid 
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil'};
+let rfMsg='',rfOpen=false;
 let D,page='home',tab='profile',sel,sort='league',flip=false;
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const box=(l,v)=>`<div class="box"><span class="m">${l}</span><b>${esc(v)}</b></div>`;
@@ -435,6 +436,8 @@ async function act(d){
   const m=()=>document.getElementById('smsg');
   if(d.act==='vtab'){const b0=document.querySelector('.vtabs'),sl=b0?b0.scrollLeft:0;vTab=d.t;draw();const b1=document.querySelector('.vtabs');if(b1)b1.scrollLeft=sl;return}
   if(d.act==='arhero'){arH=d.n;draw();return}
+  if(d.act==='frOpen'){rfOpen=!rfOpen;draw();return}
+  if(d.act==='refresh'){rfMsg='Odświeżanie…';draw();const j=await post('api/refresh',{});rfMsg=j.ok?'Zlecono, dane pojawią się za ok. 1–2 min.':(j.error||'Błąd.');draw();if(j.ok){setTimeout(load,25000);setTimeout(load,70000)}return}
   if(d.act==='aropen'){arOpen[d.n]=!arOpen[d.n];draw();return}
   if(d.act==='arset'){if(d.k==='s')arS=d.v;else if(d.k==='d')arD=+d.v;else arT=d.v;draw();return}
   if(d.act==='pb'){const o=pbo();o[d.k]=!o[d.k];try{localStorage.setItem('pb',JSON.stringify(o))}catch(e){}draw();return}
@@ -449,9 +452,18 @@ async function act(d){
       notify:{on:document.getElementById('snon').checked,helpers:document.getElementById('snhp').checked,service:document.getElementById('ssvc').value,hours:document.getElementById('shrs').value}});
     m().textContent=j.ok?'Zapisano. Dane nowego klanu lub gracza pojawią się po chwili.':(j.error||'Błąd.');if(j.ok)setTimeout(load,3000)}
 }
+function freshBox(){
+  const F=D.fresh||{},S=D.status||{},now=S.now||Math.floor(Date.now()/1000);
+  const ago=t=>{if(!t)return '<span class="m">brak</span>';const s=Math.max(0,now-t);return `<b>${s<90?'przed chwilą':left(s)+' temu'}</b> <span class="m">· ${new Date(t*1000).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span>`};
+  const rows=[['Profil gracza',F.player,'co ok. 6 h'],['Ataki i obrony',F.battles,'co ok. 1 h'],['Ranking',F.ranking,'co ok. 6 h'],['Wojna',F.war,'co ok. 10 min'],['Historia wojen',F.warlog,'co ok. 1 h'],['Klan i członkowie',F.clan,'co ok. 25 min'],['Wioska (eksport JSON)',F.village,'tylko po wgraniu pliku']];
+  const nx=S.lastRun?Math.max(0,S.lastRun+S.every-now):0;
+  const newest=Math.max(0,...Object.values(F).filter(x=>x&&x!==F.village));
+  return `<div class="fresh"><button class="fb" data-act="frOpen" title="Aktualność danych">⟳ Dane z API: ${newest?`<b>${now-newest<90?'przed chwilą':left(now-newest)+' temu'}</b>`:'brak'}</button>${rfOpen?`<div class="fp">${rows.map(r=>`<div class="fr"><span>${r[0]}<small class="m"> ${r[2]}</small></span><span>${ago(r[1])}</span></div>`).join('')}
+    <div class="m" style="margin:8px 0">Sprawdzanie nowych danych: co 5 min${S.lastRun?`, następne za ok. ${left(nx)}`:''}. Dana odświeża się dopiero, gdy jej wiek przekroczy podany okres.</div>
+    <button class="bst on" data-act="refresh">Odśwież teraz</button> <span class="m">${esc(rfMsg)}</span></div>`:''}</div>`}
 function profile(){
   const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza. Poczekaj na pierwsze pobranie.</section>';
-  return `<div class="hd"><div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div>${p.tag===D.me?'<button class="gear" data-act="settings" title="Ustawienia">⚙</button>':''}</div>${showSet&&p.tag===D.me?settingsCard(p):''}<div class="tabs">${Object.entries(TABS).filter(([k])=>(k!=='village'&&k!=='armies')||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
+  return `<div class="hd"><div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div><div style="display:flex;gap:8px;align-items:flex-start">${freshBox()}${p.tag===D.me?'<button class="gear" data-act="settings" title="Ustawienia">⚙</button>':''}</div></div>${showSet&&p.tag===D.me?settingsCard(p):''}<div class="tabs">${Object.entries(TABS).filter(([k])=>(k!=='village'&&k!=='armies')||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function draw(){
