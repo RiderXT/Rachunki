@@ -5,7 +5,8 @@ from pathlib import Path
 
 G = json.loads((Path(__file__).parent / "gamedata.json").read_text())
 SC = json.loads((Path(__file__).parent / "supercharge.json").read_text())
-HOME = {"Defense": "Obrona", "Army": "Armia", "Resource": "Zasoby", "Wall": "Mury"}
+HOME = {"Defense": "Obrona", "Army": "Armia", "Resource": "Zasoby", "Wall": "Mury", "Worker": "Obrona",
+        "Worker2": "Baza budowniczego", "Helper": "Pomocnicy"}
 RES = {"Gold": "Złoto", "Elixir": "Eliksir", "Dark Elixir": "Mroczny eliksir", "Gems": "Klejnoty",
        "Builder Gold": "Złoto BB", "Builder Elixir": "Eliksir BB"}
 RESEARCH = {"Wojska", "Maszyny oblężnicze", "Zaklęcia", "Zwierzaki"}
