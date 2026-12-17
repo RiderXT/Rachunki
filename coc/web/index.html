@@ -46,6 +46,7 @@ textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;borde
 .vt.ok small{background:#0f2a24;color:#4fe0b0}.vt.na{color:#6f7b94}.vt.na small{display:none}.vt.st{color:#eef2fb}
 .vt.sel{background:#08689b;border-color:#08689b;color:#fff}.vt.sel small{background:rgba(255,255,255,.2);color:#fff}
 .vmini b{font-size:17px}.vmini>div{padding:8px 10px}
+.vi.cl{cursor:pointer}.vw{border-top:1px solid #1f2c47}.vw .vi{border-top:0}.vx{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.vxg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 22px}.vst{display:flex;justify-content:space-between;gap:10px;font-size:13px;white-space:nowrap}.vst b{margin-left:auto}.vst span:last-child{color:#c3cde0}.vxs{margin-top:8px;padding-top:8px;border-top:1px solid #1f2c47;font-size:13px}
 .vhd{display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:13px;color:#c3cde0}.vhd input[type=checkbox]{width:auto;padding:0;margin:0}.vhd{justify-content:flex-start}
 .vi{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #1f2c47}.vi.dn{opacity:.55}.vimg{width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#8e9ab3;text-align:center;overflow:hidden}.vimg img{max-width:44px;max-height:44px}.vr{text-align:right}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.pair>.card{margin:0}@media(max-width:760px){.pair{grid-template-columns:1fr}}
@@ -271,24 +272,31 @@ const money=n=>n>=1e9?(n/1e9).toFixed(2)+' mld':n>=1e6?(n/1e6).toFixed(1)+' mln'
 const left=sec=>{sec=Math.max(0,sec);const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?`${d} d ${h} h`:h?`${h} h ${m} min`:`${m} min`};
 function tabVillage(p){
   const v=D.village;
-  const up=`<section class="card"><h2>${v?'Wgraj nowy eksport':'Wgraj eksport wioski'}</h2><div class="m" style="margin-bottom:10px">Skopiuj dane wioski w grze (trafiają do schowka) i wklej je poniżej. Strona sama je zapisze i przeliczy poziomy względem maksimum dla ratusza ${esc(p.th)}.</div><textarea id="vtext" rows="4" placeholder="Wklej tutaj skopiowane dane wioski…"></textarea><div style="margin-top:8px"><label class="up">Albo wybierz plik<input type="file" accept=".json,.txt,application/json,text/plain" id="vfile" hidden></label></div><div id="vmsg" class="m" style="margin-top:8px"></div></section>`;
-  if(!v)return up;
+  const noV=`<section class="card"><h2>Brak danych wioski</h2><div class="m">Otwórz ⚙ Ustawienia (u góry profilu) i wklej tam dane wioski skopiowane w grze.</div></section>`;
+  if(!v)return noV;
   const dur0=sec=>{sec=Math.round(sec);const mo=Math.floor(sec/2592000),d=Math.floor(sec%2592000/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return [mo&&mo+' mies.',(d||mo)&&d+' d',h+' h',!mo&&!d&&m+' min'].filter(Boolean).join(' ')};
   const hit=e=>e.lv.map(([l,c])=>pill((c>1?c+'× ':'')+l+'/'+e.max,l>=e.max?'good':l>=e.max-1?'mid':'bad')).join('');
   const catOld=c=>`<details class="card vc"><summary><span><b>${esc(c.name)}</b></span><span class="vs2"><b>${c.pct}%</b>${Object.keys(c.cost).length?`<span class="m">${Object.entries(c.cost).map(([k,x])=>k+' '+money(x)).join(' · ')}${c.days?' · '+c.days+' dni':''}</span>`:''}</span></summary>${bar(c.pct)}
     ${c.items.map(e=>`<div class="rw"><span>${esc(e.name)}${e.timer?' <span class="m">⏳</span>':''}</span><span class="hits">${hit(e)}</span></div>`).join('')}</details>`;
   const dur=sec=>{sec=Math.round(sec);const mo=Math.floor(sec/2592000),d=Math.floor(sec%2592000/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return [mo&&mo+' mies.',(d||mo)&&d+' d',h+' h',!mo&&!d&&m+' min'].filter(Boolean).join(' ')};
   const pend=c=>c.items.filter(e=>!e.done).length;
-  const tabs=[['stat','Statystyki',0,0],...v.cats.map(c=>[c.name,c.name,c.name==='Ekwipunek'?-1:pend(c),1])];
+  const hidT=vhid(),allDone=c=>c.items.every(e=>e.done);
+  const tabs=[['stat','Statystyki',0,0],...v.cats.filter(c=>!hidT.includes(c.name)&&!(hideDone&&allDone(c))).map(c=>[c.name,c.name,c.name==='Ekwipunek'?-1:pend(c),1])];
   if(!tabs.some(t=>t[0]===vTab))vTab='stat';
   const tabBar=`<div class="vtabs">${tabs.map(([k,n,cnt,isCat])=>`<button class="vt ${k===vTab?'sel':''} ${!isCat?'st':cnt<0?'na':cnt?'up':'ok'}" data-act="vtab" data-t="${esc(k)}">${esc(n)}${isCat?(cnt<0?'<small></small>':cnt?`<small>${cnt}</small>`:'<small>✓</small>'):''}</button>`).join('')}</div>
-   <label class="vhd"><input type="checkbox" data-act="hd" ${hideDone?'checked':''}> Ukryj pozycje na 100% (ukończone)</label>`;
+   <label class="vhd"><input type="checkbox" data-act="hd" ${hideDone?'checked':''}> Ukryj pozycje i zakładki na 100% (ukończone)</label>`;
+  const H=v.helpers||{},hb=H.builder?(H.builder.lvl-1)/24:0,hl=H.lab?(23+H.lab.lvl)/24:1;
+  const tH=(secs,par,chain,h)=>Math.max(secs/(par+h),chain/(1+h));
+  const RC={'Złoto':'#f4c04e','Eliksir':'#e070f0','Mroczny eliksir':'#a98bff'};
   const section=c=>{
-    const par=c.name==='Strażnicy'?Math.min(v.builders,c.items.length):c.name==='Crafted Defense'?3:v.builders;
+    const par=c.par||1;
     const rs=['Wojska','Maszyny oblężnicze','Zaklęcia','Zwierzaki'].includes(c.name);
     const items=c.items.filter(e=>!(hideDone&&e.done));
-    const tm=c.secs?`<div><small>CZAS</small><b>${dur0(c.secs)}</b></div>${!rs&&c.name!=='Ekwipunek'?`<div><small>Z ${par} BUDOWNICZYMI</small><b>${dur0(Math.max(c.secs/par,c.chain||0))}</b></div>`:''}`:'';
-    const row=e=>`<div class="vi ${e.done?'dn':''}"><div class="vimg">${ico(e.name)}</div><div class="vn"><b>${esc(e.name)}${e.timer?' <span class="m">⏳ '+left(e.timer)+'</span>':''}</b><div class="hits">${hit(e)}</div></div><div class="vr">${e.done?'<span class="m">✓ max</span>':`${Object.entries(e.cost).map(([k,x])=>`<div class="m">${esc(k)}: <b style="color:#eef2fb">${money(x)}</b></div>`).join('')}${e.secs?`<div class="m">Czas: <b style="color:#eef2fb">${dur0(e.secs)}</b></div>`:''}`}</div></div>`;
+    const tm=!c.secs||c.name==='Ekwipunek'?'':rs?`<div><small>CZAS</small><b>${dur0(c.secs)}</b></div>${H.lab?`<div><small>Z POMOCNIKIEM</small><b>${dur0(c.secs/hl)}</b></div>`:''}`:`<div><small>Z ${par} BUDOWNICZYMI</small><b>${dur0(c.tpar)}</b></div>${H.builder?`<div><small>Z POMOCNIKIEM</small><b>${dur0(tH(c.secs,par,c.chain||0,hb))}</b></div>`:''}`;
+    const row=e=>{const open=!e.done&&e.steps&&e.steps.length&&vOpen[vTab+'|'+e.name];
+      const sc=e.steps.reduce((a,x)=>a+x[1],0),ss=e.steps.reduce((a,x)=>a+x[2],0),col=RC[e.res]||'#eef2fb';
+      const ex=open?`<div class="vx"><div class="vxg">${e.steps.map(x=>`<div class="vst"><span class="m">Lvl ${x[0]}:</span>${x[3]?`<b class="m">trwa</b><span>${left(x[2])}</span>`:`<b style="color:${col}">${money(x[1])}</b><span>${dur0(x[2])}</span>`}</div>`).join('')}</div><div class="vxs">${e.steps.length} ${e.steps.length===1?'poziom':'poz.'} – <b style="color:${col}">${money(sc)}</b> – <b>${dur0(ss)}</b>${e.n>1?` <span class="m">(jedna sztuka; wszystkie ${e.n} sztuk: ${Object.entries(e.cost).map(([k,x])=>money(x)+' '+esc(k)).join(', ')}, ${dur0(e.secs)})</span>`:''}</div></div>`:'';
+      return `<div class="vw"><div class="vi ${e.done?'dn':''} ${!e.done&&e.steps.length?'cl':''}" ${!e.done&&e.steps.length?`data-act="vopen" data-n="${esc(e.name)}"`:''}><div class="vimg">${ico(e.name)}</div><div class="vn"><b>${esc(e.name)}${e.timer?' <span class="m">⏳ '+left(e.timer)+'</span>':''}</b><div class="hits">${hit(e)}</div></div><div class="vr">${e.done?'<span class="m">✓ max</span>':`${Object.entries(e.cost).map(([k,x])=>`<div class="m">${esc(k)}: <b style="color:#eef2fb">${money(x)}</b></div>`).join('')}${e.secs?`<div class="m">Czas: <b style="color:#eef2fb">${dur0(e.secs)}</b></div>`:''}${e.steps.length?`<div class="m">${open?'▴':'▾'} poziomy</div>`:''}`}</div></div>${ex}</div>`};
     return `<section class="card live"><div class="top"><div><div class="kick">ROZBUDOWA</div><h2 style="font-size:22px;margin-top:4px">${esc(c.name)}</h2></div><div class="gold" style="font-size:30px;font-weight:800">${c.pct}%</div></div>${bar(c.pct)}
      <div class="mini vmini" style="margin:12px 0 0">${Object.entries(c.cost).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}${tm}</div></section>
      <section class="card"><h2>Pozycje</h2>${items.length?items.map(row).join(''):'<div class="m">Wszystko w tej sekcji jest ukończone.</div>'}</section>`;
@@ -298,33 +306,34 @@ function tabVillage(p){
   const panelA=`<section class="card"><h2>Rozbudowa wg stref</h2><div class="m" style="margin-bottom:10px">Ratusz ${v.th} · ${v.builders} budowniczych</div>
    ${v.zones.map(z=>`<div class="zb"><span>${esc(NAMES[z.name]||z.name)}</span><div>${bar(z.pct)}</div><b>${z.pct}%</b></div>`).join('')}</section>`;
   const nt=v.nextTh,nextCard=nt?`<section class="card"><h2>Następny ratusz</h2><div class="rw" style="border:0"><span><b>Ratusz ${nt.lvl}</b>${nt.rem?`<div class="m">Trwa ulepszanie, zostało ${dur(nt.rem)}</div>`:''}</span><span style="text-align:right"><div class="m">Koszt: <b style="color:#eef2fb">${money(nt.cost)}</b> ${esc(nt.res)}</div><div class="m">Czas: <b style="color:#eef2fb">${dur(nt.secs)}</b></div></span></div><div class="m" style="margin-top:6px">Z bonusem Gold Pass. Ulepszenie ratusza nie jest wliczone do statystyk poniżej.</div></section>`:'';
-  const panelB=`${nextCard}<section class="card"><h2>Pozostały koszt i czas</h2><div class="m" style="margin-bottom:6px">Do maksimum na ratuszu ${v.th}, koszt i czas z bonusem Gold Pass</div>
-   ${v.zones.filter(z=>z.secs||Object.keys(z.cost).length).map(z=>`<div class="rw" style="align-items:flex-start"><span style="flex:1"><b>${esc(z.name)}</b></span><span style="flex:1.3;text-align:right">${Object.entries(z.cost).map(([k,x])=>`<div class="m">${esc(k)}: <b style="color:#eef2fb">${money(x)}</b></div>`).join('')||'<div class="m">—</div>'}</span><span style="flex:1.1;text-align:right">${z.secs?`<div><b>${dur(z.secs)}</b></div>${z.kind!=='research'&&z.kind!=='none'?`<div class="m">z ${z.par} budowniczymi: ${dur(Math.max(z.secs/z.par,z.chain))}</div>`:''}`:'<div class="m">—</div>'}</span></div>`).join('')}</section>
+  const bz=v.zones.filter(z=>z.kind==='builder'||z.kind==='hero'),bsum=bz.reduce((a,z)=>a+z.secs,0);
+  const pool=h=>Math.max(bsum/(v.builders+h),...bz.map(z=>z.tpar/(1+h)));
+  const timeCell=z=>{if(!z.secs)return '<div class="m">—</div>';const br=z.kind==='builder'||z.kind==='hero',hh=br?H.builder:H.lab;
+    return br?`<div><b>${dur(z.tpar)}</b></div><div class="m">z ${z.par} budowniczymi</div>${hh?`<div class="m">z pomocnikiem: ${dur(tH(z.secs,z.par,z.chain,hb))}</div>`:''}`:`<div><b>${dur(z.secs)}</b></div>${hh?`<div class="m">z pomocnikiem: ${dur(z.secs/hl)}</div>`:''}`};
+  const panelB=`${nextCard}<section class="card"><h2>Pozostały koszt i czas</h2><div class="m" style="margin-bottom:6px">Do maksimum na ratuszu ${v.th}, z bonusem Gold Pass. Budowniczowie pracują cały czas, ale tylu naraz, ile jest pozycji do ulepszenia w danej strefie.</div>
+   ${v.zones.filter(z=>z.secs||Object.keys(z.cost).length).map(z=>`<div class="rw" style="align-items:flex-start"><span style="flex:1"><b>${esc(z.name)}</b></span><span style="flex:1.3;text-align:right">${Object.entries(z.cost).map(([k,x])=>`<div class="m">${esc(k)}: <b style="color:#eef2fb">${money(x)}</b></div>`).join('')||'<div class="m">—</div>'}</span><span style="flex:1.2;text-align:right">${timeCell(z)}</span></div>`).join('')}</section>
   <section class="card"><h2>Czas łącznie</h2>
-   ${(()=>{const Z=n=>v.zones.find(z=>z.name===n)||{secs:0,par:v.builders},std=['Struktury','Strażnicy','Bohaterowie'].reduce((a,n)=>a+Z(n).secs,0),sc=Z('Supercharge'),cr=Z('Crafted Def.'),all=std+sc.secs+cr.secs;
-    const row=(t,x)=>`<div class="rw" style="border:0;padding:3px 0"><span class="m">${t}</span><b>${dur(x)}</b></div>`;
-    return `<div class="m" style="margin-bottom:4px"><b style="color:#eef2fb">Czas budowniczych</b> · ${v.builders} budowniczych pracuje cały czas</div>${row('Standardowe ulepszenia (struktury, strażnicy, bohaterowie)',Math.max(std/v.builders,Z('Struktury').chain,Z('Bohaterowie').chain))}${sc.secs?row('Supercharge',Math.max(sc.secs/v.builders,sc.chain)):''}${cr.secs?row('Crafted Defense (z '+cr.par+' budowniczymi)',Math.max(cr.secs/cr.par,cr.chain)):''}${row('Razem ('+v.builders+' budowniczych)',Math.max(all/v.builders,cr.chain))}<div style="border-top:1px solid #1f2c47;margin:8px 0"></div>`})()}
-   <div class="rw"><span>Laboratorium</span><b>${dur(v.labSecs)}</b></div>
-   ${(()=>{const H=v.helpers||{},b=H.builder,l=H.lab;if(!b&&!l)return '';
+   <div class="m" style="margin-bottom:4px">Wszystkie strefy budowniczych razem (${v.builders} budowniczych pracuje cały czas)</div>
+   <div class="rw" style="border:0;padding:3px 0"><span class="m">Budowniczowie</span><b>${dur(pool(0))}</b></div>
+   ${H.builder?`<div class="rw" style="border:0;padding:3px 0"><span class="m">z pomocnikiem budowniczego (zawsze przypisanym)</span><b>${dur(pool(hb))}</b></div>`:''}
+   ${(()=>{const b=H.builder,l=H.lab;if(!b&&!l)return '';
     const st=h=>!h?'':h.target?`przypisany: <b style="color:#eef2fb">${esc(h.target)}</b>`:'<b style="color:#e8c15a">nieprzypisany</b>';
-    const eb=v.builders+(b?(b.lvl-1)/24:0),fl=l?(23+l.lvl)/24:1;
     return `<div style="border-top:1px solid #1f2c47;margin:8px 0"></div><div class="m"><b style="color:#eef2fb">Pomocnicy</b> · każdy działa 1 h dziennie z mnożnikiem równym poziomowi</div>
     ${b?`<div class="rw" style="border:0;padding:3px 0"><span class="m">Pomocnik budowniczego (x${b.lvl}): ${st(b)}</span><b>${b.cooldown?'za '+dur(b.cooldown):'gotowy'}</b></div>`:''}
-    ${l?`<div class="rw" style="border:0;padding:3px 0"><span class="m">Pomocnik laboratorium (x${l.lvl}): ${st(l)}</span><b>${l.cooldown?'za '+dur(l.cooldown):'gotowy'}</b></div>`:''}
-    <div class="m" style="margin-top:6px">Szacunek z pomocnikami (zawsze przypisanymi): budowniczowie razem ${dur(v.zones.filter(z=>['Struktury','Strażnicy','Bohaterowie','Supercharge','Crafted Def.'].includes(z.name)).reduce((a,z)=>a+z.secs,0)/eb)}, laboratorium ${dur(v.labSecs/fl)}</div>`})()}<div class="rw"><span>Zwierzaki</span><b>${dur(v.petSecs)}</b></div>
+    ${l?`<div class="rw" style="border:0;padding:3px 0"><span class="m">Pomocnik laboratorium (x${l.lvl}): ${st(l)}</span><b>${l.cooldown?'za '+dur(l.cooldown):'gotowy'}</b></div>`:''}`})()}
    <h2 style="font-size:16px;margin-top:14px">Gold Pass</h2><div class="m">Skrócenie czasu i kosztu ulepszeń (budowniczowie: budynki, mury, strażnicy, bohaterowie / badania: laboratorium, zwierzaki)</div>
    <div class="rw" style="border:0"><span>Bonus budowniczych</span><span>${bb('builder_boost',v.boost.builder)}</span></div><div class="rw" style="border:0"><span>Bonus badań</span><span>${bb('research_boost',v.boost.research)}</span></div></section>`;
-  if(vTab!=='stat'){const c=v.cats.find(x=>x.name===vTab);return tabBar+(c?section(c):'')+up}
+  if(vTab!=='stat'){const c=v.cats.find(x=>x.name===vTab);return tabBar+(c?section(c):'')}
   return tabBar+`<div class="pair"><section class="card live"><div class="top"><div><div class="kick">STATYSTYKI WIOSKI</div><h2 style="font-size:26px;margin-top:6px">Rozbudowa na ratuszu ${v.th}</h2><div class="m">Dane z eksportu: ${new Date(v.ts*1000).toLocaleString('pl-PL')}</div></div><div class="gold" style="font-size:40px;font-weight:800">${v.pct}%</div></div>${bar(v.pct)}
-   <div class="mini" style="margin-top:14px">${Object.entries(v.cost).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}<div><small>CZAS PRACY</small><b>${v.days} dni</b></div></div>
-   <div class="m" style="margin-top:8px">Zostało do maksimum na tym ratuszu. Czas to suma ulepszeń (z bonusem Gold Pass), a poniżej jest też przeliczony na wielu budowniczych. Liczone dla budynków, które już masz.</div></section>
+   <div class="mini" style="margin-top:14px">${Object.entries(v.cost).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}<div><small>CZAS (${v.builders} BUDOWN.)</small><b>${dur(pool(0))}</b></div>${H.builder?`<div><small>Z POMOCNIKIEM</small><b>${dur(pool(hb))}</b></div>`:''}</div>
+   <div class="m" style="margin-top:8px">Zostało do maksimum na tym ratuszu. Czas to praca wszystkich budowniczych jednocześnie (z bonusem Gold Pass). Szczegóły i czasy laboratorium oraz zwierzaków są poniżej. Liczone dla budynków, które już masz.</div></section>
   ${panelA}</div>
   ${panelB}
   ${v.busy.length?`<section class="card"><h2>Teraz w ulepszaniu</h2>${v.busy.map(b=>`<div class="rw"><span>${esc(b[0])} <span class="m">→ ${b[1]}</span>${b[4]?' '+pill('pomocnik','good'):''}</span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>`).join('')}</section>`:''}
-  <section class="card"><h2>Kolekcja</h2>${Object.entries(v.collection).map(([k,[a,b]])=>`<div class="rw"><span>${k}</span><span class="m">${a} / ${b}</span></div>${bar(100*a/b)}`).join('')}</section>${up}`;
+  <section class="card"><h2>Kolekcja</h2>${Object.entries(v.collection).map(([k,[a,b]])=>`<div class="rw"><span>${k}</span><span class="m">${a} / ${b}</span></div>${bar(100*a/b)}`).join('')}</section>`;
 }
 const TABS={profile:['Profil',tabProfile],village:['Wioska',tabVillage],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars]};
-let showSet=false,vTab='stat',hideDone=(()=>{try{return localStorage.getItem('hd')==='1'}catch(e){return false}})();
+let showSet=false,vTab='stat',vOpen={},hideDone=(()=>{try{return localStorage.getItem('hd')==='1'}catch(e){return false}})();
 function wikiInfo(){
   const w=D.wiki;if(!w)return '<div class="m">Jeszcze nie pobrano. Pierwsze pobranie nastąpi po starcie dodatku albo po kliknięciu przycisku poniżej.</div>';
   const f=Object.entries(w.fail||{}),df=Object.entries(w.diffs||{});
@@ -332,7 +341,9 @@ function wikiInfo(){
   ${df.length?`<div class="m" style="margin-top:4px">Różnice względem bazy ClashKing (liczba pozycji): ${df.map(([n,x])=>esc(n)+' '+x).join(', ')}</div>`:''}
   ${f.length?`<details style="margin-top:4px"><summary class="m">Nie udało się pobrać</summary>${f.map(([n,e])=>`<div class="m">${esc(n)}: ${esc(e)}</div>`).join('')}</details>`:''}`;
 }
-function settingsCard(){
+function uploadBox(p){return `<h2 style="font-size:16px;margin-top:16px">Dane wioski (eksport JSON)</h2><div class="m" style="margin-bottom:10px">Skopiuj dane wioski w grze (trafiają do schowka) i wklej je poniżej. Strona sama je zapisze i przeliczy poziomy względem maksimum dla ratusza ${esc(p.th)}.</div><textarea id="vtext" rows="4" placeholder="Wklej tutaj skopiowane dane wioski…"></textarea><div style="margin-top:8px"><label class="up">Albo wybierz plik<input type="file" accept=".json,.txt,application/json,text/plain" id="vfile" hidden></label></div><div id="vmsg" class="m" style="margin-top:8px"></div>`}
+const vhid=()=>{try{return JSON.parse(localStorage.getItem('vhid')||'[]')}catch(e){return []}};
+function settingsCard(p){
   const S=D.settings||{},n=S.notify||{};
   return `<section class="card"><h2>Ustawienia</h2>
   <label class="fl">Tag klanu</label><input id="sclan" value="${esc(S.clan_tag)}">
@@ -342,6 +353,8 @@ function settingsCard(){
   <label class="fl"><input type="checkbox" id="snhp" style="width:auto" ${n.helpers?'checked':''}> Powiadom, gdy pomocnik jest nieprzypisany i skończył się jego cooldown</label>
   <label class="fl">Ile godzin przed końcem wojny</label><input id="shrs" type="number" min="0.5" max="23" step="0.5" value="${n.hours||2}">
   <label class="fl">Usługa powiadomień Home Assistanta</label><input id="ssvc" list="svcs" placeholder="np. notify.mobile_app_telefon" value="${esc(n.service||'')}"><datalist id="svcs"></datalist>
+  ${D.village?`<h2 style="font-size:16px;margin-top:16px">Menu wioski</h2><div class="m" style="margin-bottom:4px">Zaznacz zakładki, które mają się nie wyświetlać (Statystyki są zawsze widoczne)</div>${D.village.cats.map(c=>`<label class="fl"><input type="checkbox" style="width:auto" data-act="vhide" data-t="${esc(c.name)}" ${vhid().includes(c.name)?'checked':''}> ${esc(c.name)}</label>`).join('')}`:''}
+  ${uploadBox(p)}
   <h2 style="font-size:16px;margin-top:16px">Dane gry (koszty i czasy)</h2>${wikiInfo()}
   <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="up" style="border:0" data-act="save">Zapisz</button><button class="bst" data-act="wiki">Odśwież dane z wiki</button><button class="bst" data-act="test">Wyślij test</button></div><div id="smsg" class="m" style="margin-top:8px"></div></section>`;
 }
@@ -349,6 +362,8 @@ async function post(path,obj){const r=await fetch(path,{method:'POST',body:JSON.
 async function act(d){
   const m=()=>document.getElementById('smsg');
   if(d.act==='vtab'){const b0=document.querySelector('.vtabs'),sl=b0?b0.scrollLeft:0;vTab=d.t;draw();const b1=document.querySelector('.vtabs');if(b1)b1.scrollLeft=sl;return}
+  if(d.act==='vhide'){const a=vhid(),k=a.indexOf(d.t);k<0?a.push(d.t):a.splice(k,1);try{localStorage.setItem('vhid',JSON.stringify(a))}catch(e){}draw();return}
+  if(d.act==='vopen'){const k=vTab+'|'+d.n;vOpen[k]=!vOpen[k];draw();return}
   if(d.act==='hd'){hideDone=!hideDone;try{localStorage.setItem('hd',hideDone?'1':'0')}catch(e){}draw();return}
   if(d.act==='settings'){showSet=!showSet;draw();if(showSet)try{const l=await (await fetch('api/notifyservices')).json();document.getElementById('svcs').innerHTML=l.map(x=>`<option value="${esc(x)}">`).join('')}catch(e){}}
   else if(d.act==='wiki'){await post('api/wikirefresh',{});m().textContent='Odświeżanie rozpoczęte, wyniki pojawią się za ok. minutę (otwórz ustawienia ponownie).';setTimeout(load,70000)}
@@ -360,7 +375,7 @@ async function act(d){
 }
 function profile(){
   const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza. Poczekaj na pierwsze pobranie.</section>';
-  return `<div class="hd"><div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div>${p.tag===D.me?'<button class="gear" data-act="settings" title="Ustawienia">⚙</button>':''}</div>${showSet&&p.tag===D.me?settingsCard():''}<div class="tabs">${Object.entries(TABS).filter(([k])=>k!=='village'||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
+  return `<div class="hd"><div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div>${p.tag===D.me?'<button class="gear" data-act="settings" title="Ustawienia">⚙</button>':''}</div>${showSet&&p.tag===D.me?settingsCard(p):''}<div class="tabs">${Object.entries(TABS).filter(([k])=>k!=='village'||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function draw(){

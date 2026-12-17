@@ -69,8 +69,13 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 if timer <= 0:                         # ulepszenie już się skończyło
                     cur, timer = cur + 1, 0
             res, c, t = tail(spec, min(cur, mx), mx, timer)
+            steps = []                                 # kolejne poziomy jednej sztuki: [poziom docelowy, koszt, czas, trwa]
+            for lv in range(min(cur, mx), mx):
+                if lv - 1 < len(spec[6]):
+                    run = bool(timer) and lv == cur
+                    steps.append([lv + 1, 0 if run else spec[5][lv - 1], timer if run else spec[6][lv - 1], int(run)])
             items[cat].append(dict(name=name, lvl=cur, max=mx, cnt=cnt, res=res, cost=c * cnt, time=t * cnt,
-                                   timer=timer, rem=timer * cnt, chain=t, bb=spec[1] != "home"))
+                                   timer=timer, rem=timer * cnt, chain=t, bb=spec[1] != "home", steps=steps))
             # Przypisany pomocnik: znacznik helper_recurrent bez pola helper_timer (Minion Prince, Sky Wagon) albo
             # helper_timer > 0. Wpis z helper_timer = 0 (Longshot) nie jest przypisaniem - potwierdzone przez gracza.
             assigned = (r.get("helper_timer") or 0) > 0 or (bool(r.get("helper_recurrent")) and "helper_timer" not in r)
@@ -101,7 +106,8 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         rest = spec["lv"][lv:]
         items["Supercharge"].append(dict(name=spec["name"], lvl=lv, max=n, cnt=cnt, res=spec["res"],
                                          cost=sum(c for c, _ in rest) * cnt, time=sum(t for _, t in rest) * cnt,
-                                         timer=0, chain=sum(t for _, t in rest), bb=False))
+                                         timer=0, chain=sum(t for _, t in rest), bb=False,
+                                         steps=[[lv + i + 1, c, t, 0] for i, (c, t) in enumerate(rest)]))
     # Crafted Defense: moduły obrony ze Stacji Rzemieślniczej
     mods = {m["id"]: m for m in SC["cr"]}
     for b in raw.get("buildings", []):
@@ -115,7 +121,8 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                     continue
                 items["Crafted Defense"].append(dict(
                     name=m["name"], lvl=lv, max=mx, cnt=1, res=m["res"], cost=sum(m["cost"][lv:mx]),
-                    time=sum(m["time"][lv:mx]), timer=0, chain=sum(m["time"][lv:mx]), bb=False))
+                    time=sum(m["time"][lv:mx]), timer=0, chain=sum(m["time"][lv:mx]), bb=False,
+                    steps=[[i + 1, m["cost"][i], m["time"][i], 0] for i in range(lv, mx)]))
     add("Bohaterowie", "h", raw.get("heroes", []), th)
     add("Maszyny oblężnicze", "u", raw.get("siege_machines", []), th)
     units = [u for u in raw.get("units", []) if G["u"].get(str(u["data"]), ["", "", ""])[2] != "Workshop"]
@@ -143,8 +150,15 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         boost = research if name in RESEARCH else builder
         byname = {}
         for r in rows:
-            e = byname.setdefault(r["name"], dict(name=r["name"], max=r["max"], lv=[], timer=0, cost={}, secs=0))
+            e = byname.setdefault(r["name"], dict(name=r["name"], max=r["max"], lv=[], timer=0, cost={}, secs=0, n=0,
+                                                  res=RES.get(r["res"], r["res"]), steps=[], low=10 ** 9))
             e["lv"].append([r["lvl"], r["cnt"]])
+            if r["lvl"] < e["max"]:
+                e["n"] += r["cnt"]
+            if r.get("steps") and r["lvl"] < e["low"]:     # rozpiska poziomów dla najniższej sztuki
+                e["low"] = r["lvl"]
+                e["steps"] = [[a, int(b * (1 - boost / 100)), g if f else int(g * (1 - boost / 100)), f]
+                              for a, b, g, f in r["steps"]]
             e["timer"] = max(e["timer"], r["timer"])
             if r["cost"]:
                 k = RES.get(r["res"], r["res"])
@@ -153,6 +167,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         for e in byname.values():
             e["lv"].sort(reverse=True)
             e["done"] = all(l >= e["max"] for l, _ in e["lv"])
+            e.pop("low", None)
         cur = sum(min(r["lvl"], r["max"]) * r["cnt"] for r in rows)
         top = sum(r["max"] * r["cnt"] for r in rows)
         cost = {}
@@ -164,8 +179,9 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         secs = int(sum(r["time"] for r in rows) * (1 - boost / 100) + sum(r.get("rem", 0) for r in rows))
         chain = int(max((r.get("chain", 0) * (1 - boost / 100) + r.get("rem", 0) / max(r["cnt"], 1) for r in rows),
                         default=0))
+        slots = sum(r["cnt"] for r in rows if r["time"] > 0 or r.get("rem", 0) > 0)
         cats.append(dict(name=name, pct=round(100 * cur / top, 1) if top else 100, cost=cost, cur=cur, top=top, chain=chain,
-                         secs=secs, days=round(secs / 86400, 1),
+                         secs=secs, slots=slots, days=round(secs / 86400, 1),
                          items=sorted(byname.values(), key=lambda e: (e["done"], e["name"]))))
     home = [c for c in cats if c["name"] not in ("Baza budowniczego", "Ekwipunek", "Pomocnicy")]
     total = {}
@@ -180,6 +196,15 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
              ("Skórki", "skins", "skins"), ("Elementy domu stolicy", "house_parts", "capital_house_parts"),
              ("Emotki", "emotes", "emotes"))}
     huts = sum(b.get("cnt", 1) for b in raw.get("buildings", []) if b.get("data") in (1000015, 1000064))
+    ctypes = sum(len(b.get("types", [])) for b in raw.get("buildings", []))
+    for c in cats:        # ilu budowniczych może pracować naraz: tyle, ile jest pozycji do ulepszenia
+        if c["name"] in RESEARCH or c["name"] in ("Ekwipunek", "Pomocnicy"):
+            c["par"] = 1
+        elif c["name"] == "Crafted Defense":
+            c["par"] = max(1, min(huts, ctypes or 3))
+        else:
+            c["par"] = max(1, min(huts, c["slots"]))
+        c["tpar"] = int(max(c["secs"] / c["par"], c["chain"]))
     by = {c["name"]: c for c in cats}
     zones = []
     for zname, members, kind in ZONES:
@@ -192,15 +217,15 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 cost[k] = cost.get(k, 0) + v
         cur, top = sum(c["cur"] for c in part), sum(c["top"] for c in part)
         secs = sum(c["secs"] for c in part)
-        par = huts
-        if zname == "Strażnicy":
-            par = min(huts, len(by["Strażnicy"]["items"]))
+        if kind == "research" or kind == "none":
+            par = 1
         elif zname == "Crafted Def.":
-            par = min(huts, len({m["data"] // 1 for b in raw.get("buildings", []) for ty in b.get("types", []) for m in ty.get("modules", [])} and
-                                [ty["data"] for b in raw.get("buildings", []) for ty in b.get("types", [])]))
+            par = part[0]["par"]
+        else:
+            par = min(huts, sum(c["slots"] for c in part))
         chain = max(c["chain"] for c in part)
         zones.append(dict(name=zname, kind=kind, chain=chain, pct=round(100 * cur / top, 1) if top else 100, cost=cost, secs=secs,
-                          par=max(par, 1)))
+                          par=max(par, 1), tpar=int(max(secs / max(par, 1), chain))))
     builder_secs = sum(z["secs"] for z in zones if z["kind"] == "builder")
     helpers = {}
     for h in raw.get("helpers", []):
