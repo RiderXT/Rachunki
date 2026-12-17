@@ -4,10 +4,12 @@ import os
 import re
 import threading
 import time
+import urllib.parse
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import armies
 import icons
 import stats
 import village
@@ -45,6 +47,16 @@ class Handler(BaseHTTPRequestHandler):
             if not found:
                 return self.send_error(404)
             body, kind = found
+        elif path.endswith("/api/armies"):
+            qs = urllib.parse.parse_qs(self.path.partition("?")[2])
+            one = lambda k, d: (qs.get(k) or [d])[0]
+            try:
+                days = max(0, min(int(one("d", "30")), 3650))
+                data = armies.build(DB, collector.player, one("s", "atk_me"), days, one("t", "all"))
+            except Exception as e:
+                data = {"error": repr(e)}
+            body = json.dumps(data).encode()
+            kind = "application/json"
         elif path.endswith("/api/notifyservices"):
             body = json.dumps(collector.notify_services()).encode()
             kind = "application/json"

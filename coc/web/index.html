@@ -46,7 +46,7 @@ textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;borde
 .vt.ok small{background:#0f2a24;color:#4fe0b0}.vt.na{color:#6f7b94}.vt.na small{display:none}.vt.st{color:#eef2fb}
 .vt.sel{background:#08689b;border-color:#08689b;color:#fff}.vt.sel small{background:rgba(255,255,255,.2);color:#fff}
 .vmini b{font-size:17px}.vmini>div{padding:8px 10px}
-.pbx{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:11px;font-weight:700;color:#e8c15a;cursor:pointer}.pbx input{width:auto;margin:0}.tg{display:grid;grid-template-columns:1fr auto auto;gap:7px 16px;align-items:baseline}.th1{font-size:11px;font-weight:700;color:#8e9ab3;text-align:right}.ts{grid-column:1/-1;margin-top:10px;font-size:11px;font-weight:800;letter-spacing:1px;color:#5cb8e6;border-bottom:1px solid #1f2c47;padding-bottom:4px}.tn{font-weight:700}.tt1{text-align:right;font-weight:800;white-space:nowrap}.tt2{text-align:right;color:#4fe0b0;font-weight:700;white-space:nowrap}.tg{font-size:14px}.tb{border-top:1px solid #1f2c47;padding-top:7px;color:#ffc531}.pr{margin-top:8px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.bzy{padding:8px 0;border-top:1px solid #1f2c47}.bzy img{width:22px;height:22px;vertical-align:middle;border-radius:4px}.vi.cl{cursor:pointer}.vw{border-top:1px solid #1f2c47}.vw .vi{border-top:0}.vx{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.vxg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 22px}.vst{display:flex;justify-content:space-between;gap:10px;font-size:13px;white-space:nowrap}.vst b{margin-left:auto}.vst span:last-child{color:#c3cde0}.vxs{margin-top:8px;padding-top:8px;border-top:1px solid #1f2c47;font-size:13px}
+.cmp{padding:10px 0;border-top:1px solid #1f2c47}.cr{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px}.cu{position:relative;width:36px;height:36px;border-radius:7px;border:1px solid #2a3b5e;background:#0a101e;overflow:hidden;font-size:8px;display:inline-block}.cu.s{width:26px;height:26px}.cu img{width:100%;height:100%;object-fit:cover}.cu i{position:absolute;right:1px;bottom:1px;padding:0 3px;border-radius:4px;background:#000b;font:800 11px/14px system-ui;font-style:normal;color:#fff}.sp{width:10px}.pbx{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:11px;font-weight:700;color:#e8c15a;cursor:pointer}.pbx input{width:auto;margin:0}.tg{display:grid;grid-template-columns:1fr auto auto;gap:7px 16px;align-items:baseline}.th1{font-size:11px;font-weight:700;color:#8e9ab3;text-align:right}.ts{grid-column:1/-1;margin-top:10px;font-size:11px;font-weight:800;letter-spacing:1px;color:#5cb8e6;border-bottom:1px solid #1f2c47;padding-bottom:4px}.tn{font-weight:700}.tt1{text-align:right;font-weight:800;white-space:nowrap}.tt2{text-align:right;color:#4fe0b0;font-weight:700;white-space:nowrap}.tg{font-size:14px}.tb{border-top:1px solid #1f2c47;padding-top:7px;color:#ffc531}.pr{margin-top:8px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.bzy{padding:8px 0;border-top:1px solid #1f2c47}.bzy img{width:22px;height:22px;vertical-align:middle;border-radius:4px}.vi.cl{cursor:pointer}.vw{border-top:1px solid #1f2c47}.vw .vi{border-top:0}.vx{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.vxg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 22px}.vst{display:flex;justify-content:space-between;gap:10px;font-size:13px;white-space:nowrap}.vst b{margin-left:auto}.vst span:last-child{color:#c3cde0}.vxs{margin-top:8px;padding-top:8px;border-top:1px solid #1f2c47;font-size:13px}
 .vhd{display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:13px;color:#c3cde0}.vhd input[type=checkbox]{width:auto;padding:0;margin:0}.vhd{justify-content:flex-start}
 .vi{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #1f2c47}.vi.dn{opacity:.55}.vimg{width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#8e9ab3;text-align:center;overflow:hidden}.vimg img{max-width:44px;max-height:44px}.vr{text-align:right}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.pair>.card{margin:0}@media(max-width:760px){.pair{grid-template-columns:1fr}}
@@ -361,7 +361,36 @@ function tabVillage(p){
   ${panelB}
   <section class="card"><h2>Kolekcja</h2>${Object.entries(v.collection).map(([k,[a,b]])=>`<div class="rw"><span>${k}</span><span class="m">${a} / ${b}</span></div>${bar(100*a/b)}`).join('')}</section>`;
 }
-const TABS={profile:['Profil',tabProfile],village:['Wioska',tabVillage],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars]};
+let arS='atk_me',arD=30,arT='all',arData=null,arKey='',arBusy=false;
+async function loadArmies(){const key=arS+'|'+arD+'|'+arT;if(arBusy||arKey===key)return;arBusy=true;
+  try{arData=await (await fetch(`api/armies?s=${arS}&d=${arD}&t=${arT}`)).json();arKey=key}catch(e){arData={error:e.message};arKey=key}
+  arBusy=false;draw()}
+function tabArmies(p){
+  loadArmies();
+  const SC=[['atk_me','Moje ataki'],['def_me','Ataki na mnie'],['atk_clan','Ataki klanu'],['def_clan','Ataki na klan']],PD=[[7,'7 dni'],[30,'30 dni'],[90,'90 dni'],[0,'Całość']],TY=[['all','Wszystkie bitwy'],['ranked','Tylko ranking']];
+  const chips=(arr,cur,k)=>`<div class="tabs" style="border:0;padding:0 0 8px">${arr.map(([v,n])=>`<button class="${String(v)===String(cur)?'on':''}" data-act="arset" data-k="${k}" data-v="${v}" style="min-height:34px;font-size:13px">${n}</button>`).join('')}</div>`;
+  const head=`<section class="card"><h2>Składy armii</h2><div class="m" style="margin-bottom:8px">Co faktycznie wchodzi do ataków: z dziennika bitew (kody armii). Dla ataków na Ciebie i na klan jest to skład atakującego.</div>${chips(SC,arS,'s')}${chips(PD,arD,'d')}${chips(TY,arT,'t')}</section>`;
+  const D1=arData;
+  if(!D1||arKey!==arS+'|'+arD+'|'+arT)return head+'<section class="card"><div class="m">Ładowanie…</div></section>';
+  if(D1.error)return head+`<section class="card red">${esc(D1.error)}</section>`;
+  if(!D1.n)return head+`<section class="card"><div class="m">Brak bitew z zapisanym składem w tym zakresie.${D1.without?` Pominięto ${D1.without} bitew bez kodu armii.`:''} Dziennik bitew z API zawiera kody armii, a dane gromadzą się z czasem.</div></section>`;
+  const tile=(n,pct,x,sub)=>`<button class="u" data-info="${esc(n)}: ${x} (${pct}%)${sub?' · '+esc(sub):''}">${ico(n)}<i>${pct}%</i></button>`;
+  const grid=(title,rows,fn)=>rows&&rows.length?`<div class="m" style="margin:14px 0 6px;font-weight:700">${title}</div><div class="units">${rows.map(fn).join('')}</div>`:'';
+  const un=r=>tile(r[0],r[2],r[1]+' z '+D1.n,r[3]!=null?'śr. ilość '+String(r[3]).replace('.',','):'');
+  const cards=`<section class="card live"><div class="top"><div><div class="kick">${esc(SC.find(x=>x[0]===arS)[1].toUpperCase())}</div><h2 style="font-size:26px;margin-top:6px">${D1.n} armii</h2></div></div>
+   <div class="mini" style="margin-top:12px"><div><small>ARMIE</small><b>${D1.n}</b></div>${D1.stars!=null?`<div><small>ŚR. ★</small><b style="color:#ffc531">${String(D1.stars).replace('.',',')}</b></div><div><small>ŚR. ZNISZCZ.</small><b>${D1.destr}%</b></div>`:''}</div>
+   ${grid('BOHATEROWIE',D1.heroes,r=>tile(r[0],r[2],r[1]+' z '+D1.n,r[3].map(e=>e[0]).join(', ')))}
+   ${grid('EKWIPUNEK',D1.equip,r=>tile(r[0],r[2],r[1]+' z '+D1.n))}
+   ${grid('ZWIERZAKI',D1.pets,r=>tile(r[0],r[2],r[1]+' z '+D1.n))}
+   ${grid('WOJSKA I MASZYNY',D1.troops,un)}${grid('CZARY',D1.spells,un)}${grid('ZAMEK KLANU · WOJSKA',D1.cu,un)}${grid('ZAMEK KLANU · CZARY',D1.cs,un)}
+   <div class="m" style="margin-top:12px">Liczba na kafelku to udział armii, w których dana pozycja występuje.${D1.without?` Pominięto ${D1.without} bitew bez kodu armii.`:''}</div></section>`;
+  const strip=(arr,cnt)=>arr.map(x=>`<span class="cu">${ico(x[0])}${cnt&&x[1]>1?`<i>${x[1]}</i>`:''}</span>`).join('');
+  const comps=`<section class="card"><h2>Najczęstsze składy</h2><div class="m" style="margin-bottom:8px">Ten sam zestaw bohaterów, wojsk i czarów (ilości uśrednione)</div>${D1.combos.map((c,i)=>`<div class="cmp"><div class="rw" style="border:0;padding:0"><b>${i+1}. ${c.n}× <span class="m">(${c.pct}%)</span></b><span class="m">${c.stars!=null?`śr. <b style="color:#ffc531">${String(c.stars).replace('.',',')}★</b> · ${c.destr}%`:''}</span></div>
+    <div class="cr">${c.heroes.map(x=>`<span class="cu">${ico(x[0])}</span>${x[1].map(e=>`<span class="cu s">${ico(e)}</span>`).join('')}${x[2]?`<span class="cu s">${ico(x[2])}</span>`:''}`).join('<span class="sp"></span>')}</div>
+    <div class="cr">${strip(c.troops,1)}<span class="sp"></span>${strip(c.spells,1)}${c.cu.length||c.cs.length?'<span class="sp"></span>'+strip(c.cu,1)+strip(c.cs,1):''}</div></div>`).join('')}</section>`;
+  return head+cards+comps;
+}
+const TABS={profile:['Profil',tabProfile],village:['Wioska',tabVillage],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars],armies:['Armie',tabArmies]};
 let showSet=false,vTab='stat',vOpen={},hideDone=(()=>{try{return localStorage.getItem('hd')==='1'}catch(e){return false}})();
 function wikiInfo(){
   const w=D.wiki;if(!w)return '<div class="m">Jeszcze nie pobrano. Pierwsze pobranie nastąpi po starcie dodatku albo po kliknięciu przycisku poniżej.</div>';
@@ -392,6 +421,7 @@ async function post(path,obj){const r=await fetch(path,{method:'POST',body:JSON.
 async function act(d){
   const m=()=>document.getElementById('smsg');
   if(d.act==='vtab'){const b0=document.querySelector('.vtabs'),sl=b0?b0.scrollLeft:0;vTab=d.t;draw();const b1=document.querySelector('.vtabs');if(b1)b1.scrollLeft=sl;return}
+  if(d.act==='arset'){if(d.k==='s')arS=d.v;else if(d.k==='d')arD=+d.v;else arT=d.v;draw();return}
   if(d.act==='pb'){const o=pbo();o[d.k]=!o[d.k];try{localStorage.setItem('pb',JSON.stringify(o))}catch(e){}draw();return}
   if(d.act==='vhide'){const a=vhid(),k=a.indexOf(d.t);k<0?a.push(d.t):a.splice(k,1);try{localStorage.setItem('vhid',JSON.stringify(a))}catch(e){}draw();return}
   if(d.act==='vopen'){const k=vTab+'|'+d.n;vOpen[k]=!vOpen[k];draw();return}
@@ -406,7 +436,7 @@ async function act(d){
 }
 function profile(){
   const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza. Poczekaj na pierwsze pobranie.</section>';
-  return `<div class="hd"><div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div>${p.tag===D.me?'<button class="gear" data-act="settings" title="Ustawienia">⚙</button>':''}</div>${showSet&&p.tag===D.me?settingsCard(p):''}<div class="tabs">${Object.entries(TABS).filter(([k])=>k!=='village'||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
+  return `<div class="hd"><div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div>${p.tag===D.me?'<button class="gear" data-act="settings" title="Ustawienia">⚙</button>':''}</div>${showSet&&p.tag===D.me?settingsCard(p):''}<div class="tabs">${Object.entries(TABS).filter(([k])=>(k!=='village'&&k!=='armies')||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function draw(){
