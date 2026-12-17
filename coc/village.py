@@ -53,6 +53,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
     th = max((b.get("lvl", 0) for b in raw.get("buildings", []) if b.get("data") == 1000001), default=0)
     bh = max((b.get("lvl", 0) for b in raw.get("buildings2", []) if b.get("data") == 1000034), default=0)
     busy = []
+    finished = []      # ulepszenia, które skończyły się od chwili eksportu: [nazwa, kategoria, czas zakończenia]
     assign = []        # ulepszenia, do których przypisano pomocnika (helper_recurrent / helper_timer)
 
     def add(cat, group, rows, limit, label=None):
@@ -69,6 +70,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 timer = int(timer - (now - ts))
                 if timer <= 0:                         # ulepszenie już się skończyło
                     cur, timer = cur + 1, 0
+                    finished.append([spec[0], cat, int(ts + (r.get("timer") or 0))])
             res, c, t = tail(spec, min(cur, mx), mx, timer)
             steps = []                                 # kolejne poziomy jednej sztuki: [poziom docelowy, koszt, czas, trwa]
             for lv in range(min(cur, mx), mx):
@@ -252,4 +254,4 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
                 boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
                 days=round(sum(c["secs"] for c in home) / 86400, 1), cats=cats, collection=coll,
-                busy=sorted(busy, key=lambda b: b[2]), boosts=raw.get("boosts", {}))
+                busy=sorted(busy, key=lambda b: b[2]), finished=finished, boosts=raw.get("boosts", {}))
