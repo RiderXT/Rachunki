@@ -328,11 +328,17 @@ function tabVillage(p){
   const bzs=v.zones.filter(z=>(z.kind==='builder'||z.kind==='hero')&&z.secs);
   const prio=bzs.filter(z=>z.crit&&z.par>1&&z.crit.chain>(z.secs-z.crit.chain)/(z.par-1)*1.15).map(z=>{const rest=(z.secs-z.crit.chain)/(z.par-1),c=z.crit.chain;
     return `<div class="pr"><b>${esc(z.crit.name)}</b> <span class="m">· ${esc(z.name)}</span><div class="m">Jedna budowla, ulepszana po kolei: <b style="color:#eef2fb">${dur(c)}</b>${H.builder?`, z pomocnikiem <b style="color:#4fe0b0">${dur(c/(1+hb))}</b>`:''}. Pozostałe pozycje tej strefy ${z.par-1} budowniczych skończy w ${dur(rest)}, potem do ${dur(c-rest)} mają wolne ręce na inne strefy.</div><div class="m">→ Pilnuj, żeby ciągle się ulepszała${H.builder?' i przypisz do niej pomocnika budowniczego':''}.</div></div>`}).join('');
+  const Zn=n=>v.zones.find(z=>z.name===n),cz=Zn('Crafted Def.'),sz=Zn('Supercharge');
+  const stdZ=bzs.filter(z=>z!==cz&&z!==sz),stdSum=stdZ.reduce((a,z)=>a+z.secs,0);
+  const poolStd=hh=>Math.max(stdSum/(v.builders+hh),...stdZ.map(z=>z.tpar/(1+hh)),0);
+  const scenT=hh=>{const cp=cz?cz.par:0,sp=Math.max(v.builders-cp,1);return Math.max(cz?tH(cz.secs,cp,cz.chain,hh):0,sz?tH(sz.secs,sp,sz.chain,hh):0)};
+  const scen=cz&&sz&&cz.secs&&sz.secs?`<div class="ts">SCENARIUSZ: ZWYKŁE, POTEM CRAFT + SUPERCHARGE</div>${trow('Zwykłe ulepszenia',dur(poolStd(0)),dh(poolStd(hb)))}${trow(`Craft (${cz.par}) + Supercharge (${Math.max(v.builders-cz.par,1)}) naraz`,dur(scenT(0)),dh(scenT(hb)))}${trow('Razem',dur(poolStd(0)+scenT(0)),dh(poolStd(hb)+scenT(hb)),1)}`:'';
   const timeCard=`<section class="card"><h2>Czas rozbudowy</h2><div class="m" style="margin-bottom:8px">Do maksimum na ratuszu ${v.th}, z Gold Pass. Budowniczowie pracują cały czas, każdy przy innej budowli.</div>
    <div class="tg"><div></div><div class="th1">Czas</div><div class="th1">${H.builder||H.lab?'Z pomocnikiem':''}</div>
    <div class="ts">BUDOWNICZOWIE</div>
    ${bzs.map(z=>trow(esc(z.name),dur(z.tpar),dh(tH(z.secs,z.par,z.chain,hb)))).join('')}
    ${trow('Razem',dur(pool(0)),dh(pool(hb)),1)}
+   ${scen}
    ${v.zones.filter(z=>z.kind==='research'&&z.secs).map((z,i)=>(i?'':'<div class="ts">BADANIA</div>')+trow(esc(z.name),dur(z.secs),H.lab?dur(z.secs/hl):'')).join('')}</div>
    ${prio?`<div class="ts" style="margin-top:14px">PRIORYTETY</div>${prio}`:''}</section>`;
   const costCard=`<section class="card"><h2>Koszty do maksimum</h2><div class="m" style="margin-bottom:6px">Z bonusem Gold Pass</div>${v.zones.filter(z=>Object.keys(z.cost).length).map(z=>`<div class="rw" style="align-items:flex-start"><span style="flex:1"><b>${esc(z.name)}</b></span><span style="flex:2;text-align:right">${Object.entries(z.cost).map(([k,x])=>`<span class="m" style="margin-left:10px">${esc(k)}: <b style="color:#eef2fb">${money(x)}</b></span>`).join('')}</span></div>`).join('')}</section>`;
