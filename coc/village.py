@@ -64,7 +64,15 @@ def helped(t0, e, h0, c0, m, rec):
         while c0 + k * HELP_PERIOD < e:
             k += 1
         nxt = c0 + k * HELP_PERIOD - e
-    return int(now_left), int(hi - e), (int(nxt) if nxt is not None and nxt < now_left else None)
+    # oszczędzony czas: okno widoczne w eksporcie liczy się w całości (jak w grze), kolejne okna - zgodnie z upływem
+    saved = m * (HELP_BOOST - h0 + min(e, h0)) if h0 > 0 else 0
+    if rec:
+        k = 0
+        while c0 + k * HELP_PERIOD < e:
+            s = c0 + k * HELP_PERIOD
+            saved += m * (min(e, s + HELP_BOOST) - s)
+            k += 1
+    return int(now_left), int(hi - e), (int(nxt) if nxt is not None and nxt < now_left else None), int(saved)
 
 
 def analyze(raw, now=None, builder=0, research=0, over=None):
@@ -106,9 +114,9 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             if timer:                                  # czas płynie od chwili eksportu
                 hi = hinfo.get("lab" if cat in RESEARCH else "builder")
                 if assigned and hi and cat != "Zwierzaki":
-                    timer, fin, nxt = helped(timer, now - ts, r.get("helper_timer") or 0, hi[1], hi[0],
+                    timer, fin, nxt, sav = helped(timer, now - ts, r.get("helper_timer") or 0, hi[1], hi[0],
                                              bool(r.get("helper_recurrent")))
-                    hx = [fin, nxt]
+                    hx = [fin, nxt, sav, hi[0]]
                 else:
                     timer = int(timer - (now - ts))
                 if timer <= 0:                         # ulepszenie już się skończyło
@@ -297,4 +305,4 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
                 boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
                 days=round(sum(c["secs"] for c in home) / 86400, 1), cats=cats, collection=coll,
-                busy=sorted(busy, key=lambda b: b[2]), finished=finished, dbg=[r for key in ('units','siege_machines','pets','heroes','buildings','guardians','spells') for r in raw.get(key,[]) if isinstance(r,dict) and r.get('helper_timer') is not None], boosts=raw.get("boosts", {}))
+                busy=sorted(busy, key=lambda b: b[2]), finished=finished, boosts=raw.get("boosts", {}))

@@ -58,6 +58,7 @@ input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid 
 <script>
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil'};
 let rfMsg='',rfOpen=false;
+const hxo=()=>{try{return JSON.parse(localStorage.getItem('hx')||'{}')}catch(e){return{}}};
 let D,page='home',tab='profile',sel,sort='league',flip=false;
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const box=(l,v)=>`<div class="box"><span class="m">${l}</span><b>${esc(v)}</b></div>`;
@@ -335,7 +336,7 @@ function tabVillage(p){
     return br?`<div><b>${dur(z.tpar)}</b></div><div class="m">z ${z.par} budowniczymi</div>${hh?`<div class="m">z pomocnikiem: ${dur(tH(z.secs,z.par,z.chain,hb))}</div>`:''}`:`<div><b>${dur(z.secs)}</b></div>${hh?`<div class="m">z pomocnikiem: ${dur(z.secs/hl)}</div>`:''}`};
   const grp=b=>b[3]==='Zwierzaki'?2:['Wojska','Maszyny oblężnicze','Zaklęcia'].includes(b[3])?1:0;
   const busyCard=v.busy.length?`<section class="card"><h2>Teraz w ulepszaniu</h2>${[0,1,2].map(g=>{const L=v.busy.filter(b=>grp(b)===g).sort((x,y)=>x[2]-y[2]);return L.length?`<div class="ts">${['BUDOWNICZOWIE','LABORATORIUM','ZWIERZAKI'][g]}</div>`+L.map(b=>{const rs=['Wojska','Maszyny oblężnicze','Zaklęcia','Zwierzaki'].includes(b[3]),hh=b[3]==='Zwierzaki'?null:rs?H.lab:H.builder,f=rs?hl:1+hb,tot=b[5]||0,pc=tot&&b[2]?Math.max(0,Math.min(100,Math.round(100*(1-b[2]/tot)))):b[2]?0:100;
-    return `<div class="bzy"><div class="rw" style="border:0;padding:0"><span><img src="api/icon/${b[0].toLowerCase().replace(/[^a-z0-9]/g,'')}" alt="" onerror="this.remove()"> <b>${esc(b[0])}</b> <span class="m">→ ${b[1]}</span>${b[4]&&b[3]!=='Zwierzaki'?' '+pill('pomocnik','good'):''}</span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>${bar(pc)}<div class="m" style="display:flex;justify-content:space-between"><span>${b[2]?pc+'%':'<b style="color:#e8a23a">skończone, wgraj nowy eksport (⚙)</b>'}</span>${b[6]&&b[2]?`<span>${b[6][1]!=null?'następne skrócenie za <b style="color:#4fe0b0">'+left(b[6][1])+'</b> · ':''}koniec z pomocnikiem: <b style="color:#4fe0b0">${left(b[6][0])}</b></span>`:hh&&b[2]&&!b[4]?`<span>gdyby pomocnik: <b style="color:#eef2fb">${left(b[2]/f)}</b></span>`:''}</div></div>`}).join(''):''}).join('')}</section>`:'';
+    return `<div class="bzy"><div class="rw" style="border:0;padding:0"><span><img src="api/icon/${b[0].toLowerCase().replace(/[^a-z0-9]/g,'')}" alt="" onerror="this.remove()"> <b>${esc(b[0])}</b> <span class="m">→ ${b[1]}</span>${b[4]&&b[3]!=='Zwierzaki'?' '+pill('pomocnik','good'):''}</span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>${bar(pc)}<div class="m" style="display:flex;justify-content:space-between"><span>${b[2]?pc+'%':'<b style="color:#e8a23a">skończone, wgraj nowy eksport (⚙)</b>'}</span>${b[6]&&b[2]?`<span>${b[6][1]!=null?'następne skrócenie za <b style="color:#4fe0b0">'+left(b[6][1])+'</b> · ':''}koniec z pomocnikiem: <b style="color:#4fe0b0">${left(b[6][0])}</b></span>`:hh&&b[2]&&!b[4]?`<span>gdyby pomocnik: <b style="color:#eef2fb">${left(b[2]/f)}</b></span>`:''}</div>${b[6]?(()=>{const k=b[0]+'|'+b[1],pre=hxo()[k]||0,sv=b[6][2]+pre*b[6][3]*3600,n=Math.round(sv/(b[6][3]*3600));return `<div class="m" style="display:flex;justify-content:space-between;align-items:center"><span>oszczędzone przez pomocnika: <b style="color:#4fe0b0">${left(sv)}</b> <span style="opacity:.8">(${n}× aktywny)</span></span><span><button class="bst" data-act="hxs" data-k="${esc(k)}" data-d="-1" title="Odejmij wcześniejszą aktywację">−</button><button class="bst" data-act="hxs" data-k="${esc(k)}" data-d="1" title="Dolicz wcześniejszą aktywację (sprzed eksportu)">+1</button></span></div>`})():''}</div>`}).join(''):''}).join('')}</section>`:'';
   const PBF=168/(168+72);   // 3 mikstury tygodniowo po 24 h = 72 h skrócenia na każde 168 h
   const dh=x=>H.builder?dur(x):'';
   const trow=(n,t,th,b)=>`<div class="tn${b?' tb':''}">${n}</div><div class="tt1${b?' tb':''}">${t}</div><div class="tt2${b?' tb':''}">${th}</div>`;
@@ -447,6 +448,7 @@ async function act(d){
   const m=()=>document.getElementById('smsg');
   if(d.act==='vtab'){const b0=document.querySelector('.vtabs'),sl=b0?b0.scrollLeft:0;vTab=d.t;draw();const b1=document.querySelector('.vtabs');if(b1)b1.scrollLeft=sl;return}
   if(d.act==='arhero'){arH=d.n;draw();return}
+  if(d.act==='hxs'){const o=hxo();o[d.k]=Math.max(0,(o[d.k]||0)+(+d.d));try{localStorage.setItem('hx',JSON.stringify(o))}catch(e){}draw();return}
   if(d.act==='frOpen'){rfOpen=!rfOpen;draw();return}
   if(d.act==='refresh'){rfMsg='Odświeżanie…';draw();const j=await post('api/refresh',{});rfMsg=j.ok?'Zlecono, dane pojawią się za ok. 1–2 min.':(j.error||'Błąd.');draw();if(j.ok){setTimeout(load,25000);setTimeout(load,70000)}return}
   if(d.act==='aropen'){arOpen[d.n]=!arOpen[d.n];draw();return}
