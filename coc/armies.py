@@ -85,7 +85,8 @@ def archetype(a):
         return None, ()
     main = max(use, key=lambda k: (use[k], k))
     total = sum(use.values()) or 1
-    extra = tuple(sorted((k for k, v in use.items() if k != main and v >= 0.10 * total), key=lambda k: -use[k])[:2])
+    best = sorted((k for k, v in use.items() if k != main and v >= 0.10 * total), key=lambda k: (-use[k], k))[:2]
+    extra = tuple(sorted(best))          # kolejność nie ma znaczenia: ten sam zestaw to ten sam wariant
     return main, extra
 
 
