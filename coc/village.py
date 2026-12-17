@@ -83,7 +83,9 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             if assigned and timer:
                 assign.append([cat, name])
             if timer:
-                busy.append([name, cur + 1, timer, cat, 1 if assigned else 0])
+                bst = research if cat in RESEARCH else builder
+                total = int(spec[6][cur - 1] * (1 - bst / 100)) if 0 < cur <= len(spec[6]) else 0
+                busy.append([name, cur + 1, timer, cat, 1 if assigned else 0, total])
 
     for r in raw.get("buildings", []):
         spec = G["b"].get(str(r.get("data")))

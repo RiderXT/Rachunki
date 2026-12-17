@@ -46,7 +46,7 @@ textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;borde
 .vt.ok small{background:#0f2a24;color:#4fe0b0}.vt.na{color:#6f7b94}.vt.na small{display:none}.vt.st{color:#eef2fb}
 .vt.sel{background:#08689b;border-color:#08689b;color:#fff}.vt.sel small{background:rgba(255,255,255,.2);color:#fff}
 .vmini b{font-size:17px}.vmini>div{padding:8px 10px}
-.vi.cl{cursor:pointer}.vw{border-top:1px solid #1f2c47}.vw .vi{border-top:0}.vx{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.vxg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 22px}.vst{display:flex;justify-content:space-between;gap:10px;font-size:13px;white-space:nowrap}.vst b{margin-left:auto}.vst span:last-child{color:#c3cde0}.vxs{margin-top:8px;padding-top:8px;border-top:1px solid #1f2c47;font-size:13px}
+.bzy{padding:8px 0;border-top:1px solid #1f2c47}.bzy img{width:22px;height:22px;vertical-align:middle;border-radius:4px}.vi.cl{cursor:pointer}.vw{border-top:1px solid #1f2c47}.vw .vi{border-top:0}.vx{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.vxg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 22px}.vst{display:flex;justify-content:space-between;gap:10px;font-size:13px;white-space:nowrap}.vst b{margin-left:auto}.vst span:last-child{color:#c3cde0}.vxs{margin-top:8px;padding-top:8px;border-top:1px solid #1f2c47;font-size:13px}
 .vhd{display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:13px;color:#c3cde0}.vhd input[type=checkbox]{width:auto;padding:0;margin:0}.vhd{justify-content:flex-start}
 .vi{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #1f2c47}.vi.dn{opacity:.55}.vimg{width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#8e9ab3;text-align:center;overflow:hidden}.vimg img{max-width:44px;max-height:44px}.vr{text-align:right}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.pair>.card{margin:0}@media(max-width:760px){.pair{grid-template-columns:1fr}}
@@ -214,6 +214,21 @@ function days(p){
 const dm=k=>`${+k.slice(8,10)}.${k.slice(5,7)}`;
 const hit=e=>`<div class="row m"><span>${new Date(e.creationTime).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} · ${esc(e.opponentName)}</span><span>${e.stars}★ · ${e.destructionPercentage}% · <b>+${e.trophies}</b></span></div>`;
 const sum=a=>a.reduce((x,e)=>x+e.trophies,0);
+function warPerf(p){
+  const L=p.warlog||[],atk=L.flatMap(r=>r.attacks||[]),missed=L.reduce((a,r)=>a+(r.missed||0),0),n=atk.length;
+  if(!n)return `<section class="card"><h2>Wydajność w wojnach</h2><div class="m">Brak zapisanych ataków w wojnach.</div></section>`;
+  const avg=atk.reduce((a,x)=>a+x[0],0)/n,tri=100*atk.filter(x=>x[0]===3).length/n,ds=atk.reduce((a,x)=>a+x[1],0)/n,rel=Math.round(100*n/(n+missed));
+  const cnt=[3,2,1,0].map(k=>atk.filter(x=>x[0]===k).length),col=['#25d6a0','#10a7e8','#ffc531','#e0545f'],f1=x=>(Math.round(x*10)/10).toString().replace('.',',');
+  const mo={};L.forEach(r=>{const k=new Date(r.end*1000).toLocaleDateString('sv-SE').slice(0,7);(mo[k]??=[]).push(...(r.attacks||[]).map(a=>a[0]))});
+  const ms=Object.entries(mo).filter(([,a])=>a.length).sort((a,b)=>a[0]<b[0]?-1:1).slice(-6).map(([k,a])=>[new Date(k+'-15').toLocaleDateString('pl-PL',{month:'short'}),a.reduce((x,y)=>x+y,0)/a.length]);
+  const box=(t,v,c)=>`<div><small>${t}</small><b${c?` style="color:${c}"`:''}>${v}</b></div>`;
+  return `<section class="card"><h2>Wydajność w wojnach</h2><div class="m">Z ${L.length} zapisanych wojen · ${n} ataków${missed?` · pominięte ${missed}`:''}</div>
+   <div class="mini" style="margin:14px 0">${box('NIEZAWODNOŚĆ',rel,rel>=90?'#4fe0b0':rel>=70?'#e8c15a':'#ff7b80')}${box('ŚR. ★',f1(avg),'#ffc531')}${box('TRÓJKI',Math.round(tri)+'%')}${box('ŚR. ZNISZCZ.',Math.round(ds)+'%')}</div>
+   <div class="m" style="margin-bottom:6px">Rozkład 3★ / 2★ / 1★ / 0★</div>
+   <div role="img" style="display:flex;height:14px;border-radius:7px;overflow:hidden">${cnt.map((c,i)=>c?`<div title="${3-i}★: ${c}" style="width:${100*c/n}%;background:${col[i]}"></div>`:'').join('')}</div>
+   <div class="hits" style="margin-top:8px">${cnt.map((c,i)=>`<span class="m" style="color:${col[i]}">${3-i}★ ${Math.round(100*c/n)}%</span>`).join(' · ')}</div>
+   ${ms.length>1?`<div class="m" style="margin:18px 0 6px">Średnia ★ w ostatnich miesiącach</div><div style="display:flex;gap:10px;align-items:flex-end;text-align:center;font-size:12px">${ms.map(([m,v])=>`<div style="flex:1"><div>${f1(v)}</div><div style="height:${Math.round(v*36)}px;background:#08689b;border-radius:6px 6px 0 0"></div><div class="m">${m}</div></div>`).join('')}</div>`:''}</section>`;
+}
 function tabRanked(p){
   const dd=days(p);
   const seasons=p.seasons.slice().sort((a,b)=>a.leagueSeasonId-b.leagueSeasonId);
@@ -231,11 +246,7 @@ function tabRanked(p){
    <div class="mini" style="margin-top:14px"><div><small>AKTUALNE PUCHARY</small><b>${esc(p.trophies)}</b></div><div><small>BILANS DNIA</small><b class="${bal>=0?'gold':''}" style="color:${bal>=0?'#4fe0b0':'#ff7b80'}">${bal>0?'+':''}${bal}</b></div><div><small>DZISIEJSZE ATAKI</small><b>${ta.length}</b></div><div><small>DZISIEJSZE OBRONY</small><b>${tdf.length}</b></div></div></section>
   <div class="two">${snap('BIEŻĄCA MIGAWKA RANKED',p.week.season>1e9?'Tydzień do '+endOf(p.week.season):'Bieżący tydzień',p.card.leagueIcon,p.card.league,p.week.trophies,p.week.rank?p.week.rank+' / '+p.week.size:'—',cur)}
   ${prev?snap('POPRZEDNIA MIGAWKA RANKED','Tydzień do '+endOf(prev.leagueSeasonId),prev.icon,prev.tier,prev.leagueTrophies,prev.placement,pg):''}</div>
-  <section class="card"><h2>Trend wydajności</h2>
-   ${chart('Średnie gwiazdki w ataku (dzień)',dd.map(([k,v])=>[dm(k),mean(v.atk,'stars')]),3)}
-   ${chart('Średnie zniszczenia % w ataku (dzień)',dd.map(([k,v])=>[dm(k),mean(v.atk,'destructionPercentage')]),100)}
-   ${chart('Puchary na koniec tygodnia',seasons.map(x=>[date(x.leagueSeasonId),x.leagueTrophies]),Math.max(100,...seasons.map(x=>x.leagueTrophies)))}
-  </section>
+  ${warPerf(p)}
   <section class="card"><h2>Codzienne śledzenie</h2>${dd.slice().reverse().map(([k,v])=>`<details><summary class="row"><span>${dm(k)}</span><span class="m">${v.atk.length} atak. (+${sum(v.atk)}) · ${v.def.length} obr. (+${sum(v.def)})</span><b>+${sum(v.atk)+sum(v.def)}</b></summary>${v.atk.length?'<div class="m">Ataki</div>'+v.atk.map(hit).join(''):''}${v.def.length?'<div class="m" style="margin-top:8px">Obrony</div>'+v.def.map(hit).join(''):''}</details>`).join('')||'<div class="m">Brak bitew rankingowych.</div>'}</section>
   <section class="card"><h2>Historia sezonów</h2><div style="overflow-x:auto"><table><tr><th>Od</th><th>Liga</th><th>Puchary</th><th>Miejsce</th><th>Ataki</th><th>Śr. ★ ataku</th><th>Obrony W/P</th><th>★ stracone</th></tr>${seasons.slice().reverse().map(x=>`<tr><td>${date(x.leagueSeasonId)}</td><td>${esc(x.tier)}</td><td>${x.leagueTrophies}</td><td>${x.placement}</td><td>${x.attackWins+x.attackLosses}/${x.maxBattles}</td><td>${starsOf(x.leagueSeasonId)}</td><td>${x.defenseWins}/${x.defenseLosses}</td><td>${x.defenseStars}</td></tr>`).join('')}</table></div></section>
 `;
@@ -310,8 +321,11 @@ function tabVillage(p){
   const pool=h=>Math.max(bsum/(v.builders+h),...bz.map(z=>z.tpar/(1+h)));
   const timeCell=z=>{if(!z.secs)return '<div class="m">—</div>';const br=z.kind==='builder'||z.kind==='hero',hh=br?H.builder:H.lab;
     return br?`<div><b>${dur(z.tpar)}</b></div><div class="m">z ${z.par} budowniczymi</div>${hh?`<div class="m">z pomocnikiem: ${dur(tH(z.secs,z.par,z.chain,hb))}</div>`:''}`:`<div><b>${dur(z.secs)}</b></div>${hh?`<div class="m">z pomocnikiem: ${dur(z.secs/hl)}</div>`:''}`};
-  const panelB=`${nextCard}<section class="card"><h2>Pozostały koszt i czas</h2><div class="m" style="margin-bottom:6px">Do maksimum na ratuszu ${v.th}, z bonusem Gold Pass. Budowniczowie pracują cały czas, ale tylu naraz, ile jest pozycji do ulepszenia w danej strefie.</div>
+  const busyCard=v.busy.length?`<section class="card"><h2>Teraz w ulepszaniu</h2>${v.busy.map(b=>{const rs=['Wojska','Maszyny oblężnicze','Zaklęcia','Zwierzaki'].includes(b[3]),hh=rs?H.lab:H.builder,f=rs?hl:1+hb,tot=b[5]||0,pc=tot&&b[2]?Math.max(0,Math.min(100,Math.round(100*(1-b[2]/tot)))):b[2]?0:100;
+    return `<div class="bzy"><div class="rw" style="border:0;padding:0"><span><img src="api/icon/${b[0].toLowerCase().replace(/[^a-z0-9]/g,'')}" alt="" onerror="this.remove()"> <b>${esc(b[0])}</b> <span class="m">→ ${b[1]}</span>${b[4]?' '+pill('pomocnik','good'):''}</span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>${bar(pc)}<div class="m" style="display:flex;justify-content:space-between"><span>${pc}%</span>${hh&&b[2]?`<span>${b[4]?'z pomocnikiem':'gdyby pomocnik'}: <b style="color:${b[4]?'#4fe0b0':'#eef2fb'}">${left(b[2]/f)}</b></span>`:''}</div></div>`}).join('')}</section>`:'';
+  const panelB=`${nextCard}<div class="pair"><section class="card"><h2>Pozostały koszt i czas</h2><div class="m" style="margin-bottom:6px">Do maksimum na ratuszu ${v.th}, z bonusem Gold Pass. Budowniczowie pracują cały czas, ale tylu naraz, ile jest pozycji do ulepszenia w danej strefie.</div>
    ${v.zones.filter(z=>z.secs||Object.keys(z.cost).length).map(z=>`<div class="rw" style="align-items:flex-start"><span style="flex:1"><b>${esc(z.name)}</b></span><span style="flex:1.3;text-align:right">${Object.entries(z.cost).map(([k,x])=>`<div class="m">${esc(k)}: <b style="color:#eef2fb">${money(x)}</b></div>`).join('')||'<div class="m">—</div>'}</span><span style="flex:1.2;text-align:right">${timeCell(z)}</span></div>`).join('')}</section>
+  ${busyCard}</div>
   <section class="card"><h2>Czas łącznie</h2>
    <div class="m" style="margin-bottom:4px">Wszystkie strefy budowniczych razem (${v.builders} budowniczych pracuje cały czas)</div>
    <div class="rw" style="border:0;padding:3px 0"><span class="m">Budowniczowie</span><b>${dur(pool(0))}</b></div>
@@ -329,7 +343,6 @@ function tabVillage(p){
    <div class="m" style="margin-top:8px">Zostało do maksimum na tym ratuszu. Czas to praca wszystkich budowniczych jednocześnie (z bonusem Gold Pass). Szczegóły i czasy laboratorium oraz zwierzaków są poniżej. Liczone dla budynków, które już masz.</div></section>
   ${panelA}</div>
   ${panelB}
-  ${v.busy.length?`<section class="card"><h2>Teraz w ulepszaniu</h2>${v.busy.map(b=>`<div class="rw"><span>${esc(b[0])} <span class="m">→ ${b[1]}</span>${b[4]?' '+pill('pomocnik','good'):''}</span>${pill(b[2]?left(b[2]):'gotowe',b[2]?'mid':'good')}</div>`).join('')}</section>`:''}
   <section class="card"><h2>Kolekcja</h2>${Object.entries(v.collection).map(([k,[a,b]])=>`<div class="rw"><span>${k}</span><span class="m">${a} / ${b}</span></div>${bar(100*a/b)}`).join('')}</section>`;
 }
 const TABS={profile:['Profil',tabProfile],village:['Wioska',tabVillage],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars]};
