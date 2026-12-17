@@ -10,6 +10,7 @@ import re
 import time
 from collections import Counter
 from contextlib import closing
+from pathlib import Path
 
 import village
 from collector import db, get
@@ -65,71 +66,118 @@ def ts_of(b):
         return 0
 
 
-def ranked(counter, total, top=None):
-    rows = [[k, v, round(100 * v / total)] for k, v in counter.most_common(top)] if total else []
-    return rows
+META = json.loads((Path(__file__).parent / "armymeta.json").read_text())   # nazwa -> [miejsce w armii, lata, maszyna]
+
+
+def top_items(counter, n, k=None):
+    return [[a, c, round(100 * c / n)] for a, c in counter.most_common(k)] if n else []
+
+
+def avg_stars(rows):
+    got = [r for r in rows if r[1] is not None]
+    return round(sum(r[1] for r in got) / len(got), 2) if got else None
+
+
+def archetype(a):
+    """Główna jednostka (najwięcej miejsca w armii, bez maszyn) i dodatki (>=10% miejsca)."""
+    use = {k: v * META.get(k, [1, 0, 0])[0] for k, v in a["u"].items() if not META.get(k, [1, 0, 0])[2]}
+    if not use:
+        return None, ()
+    main = max(use, key=lambda k: (use[k], k))
+    total = sum(use.values()) or 1
+    extra = tuple(sorted((k for k, v in use.items() if k != main and v >= 0.10 * total), key=lambda k: -use[k])[:2])
+    return main, extra
+
+
+def air_share(a):
+    tot = fly = 0
+    for k, v in a["u"].items():
+        sp, flying, siege = META.get(k, [1, 0, 0])
+        if not siege:
+            tot += v * sp
+            fly += v * sp * flying
+    return fly / tot if tot else None
+
+
+def army_view(code_counter, by_code):
+    """Najczęstsza dokładna armia z grupy (do odtworzenia) w postaci do wyświetlenia."""
+    code = code_counter.most_common(1)[0][0]
+    a = by_code[code]
+    sg = {k: v for k, v in a["u"].items() if META.get(k, [1, 0, 0])[2]}
+    return dict(n=code_counter[code], heroes=a["h"], troops=[[k, v] for k, v in a["u"].items() if k not in sg],
+                siege=list(sg.items()), spells=list(a["s"].items()), cu=list(a["cu"].items()), cs=list(a["cs"].items()))
 
 
 def aggregate(entries):
-    """entries: [(armia, gwiazdki, zniszczenie)]"""
+    """entries: [(armia, gwiazdki, zniszczenie, kod)]"""
     n = len(entries)
-    heroes, equip, pets = Counter(), Counter(), Counter()
-    hero_eq = {}
-    troops, spells, cu, cs = Counter(), Counter(), Counter(), Counter()
-    qty = {}
-    combos = {}
-    stars = destr = scored = 0
-    for a, st, de in entries:
+    out = dict(n=n)
+    if not n:
+        return out
+    rows = [(e[1], e[2]) for e in entries]
+    out["three"] = round(100 * sum(1 for e in entries if e[1] == 3) / n)
+    out["stars"] = avg_stars([(0, e[1]) for e in entries])
+    got = [e[2] for e in entries if e[2] is not None]
+    out["destr"] = round(sum(got) / len(got)) if got else None
+    air = [x for x in (air_share(e[0]) for e in entries) if x is not None]
+    out["air"] = round(100 * sum(air) / len(air)) if air else None
+    by_code = {e[3]: e[0] for e in entries}
+    # bohaterowie: ekwipunek pojedynczo i w parach
+    hero = {}
+    equip, pairs = {}, {}
+    spells, cu, cs = Counter(), Counter(), Counter()
+    for a, st, de, code in entries:
         for hname, pet, eq in a["h"]:
-            heroes[hname] += 1
-            hero_eq.setdefault(hname, Counter()).update(eq)
-            equip.update(eq)
+            h = hero.setdefault(hname, dict(n=0, rows=[], eq={}, pr={}, pets=Counter()))
+            h["n"] += 1
+            h["rows"].append((0, st))
             if pet:
-                pets[pet] += 1
-        for src, dst in ((a["u"], troops), (a["s"], spells), (a["cu"], cu), (a["cs"], cs)):
-            dst.update(src.keys())
-        for src, tag in ((a["u"], "u"), (a["s"], "s"), (a["cu"], "cu"), (a["cs"], "cs")):
-            for k, v in src.items():
-                qty.setdefault((tag, k), []).append(v)
-        key = (tuple(sorted(h[0] for h in a["h"])), tuple(sorted(a["u"])), tuple(sorted(a["s"])))
-        c = combos.setdefault(key, dict(n=0, stars=0, destr=0, sc=0, arm=[]))
-        c["n"] += 1
-        c["arm"].append(a)
-        if st is not None:
-            c["stars"] += st
-            c["destr"] += de or 0
-            c["sc"] += 1
-            stars += st
-            destr += de or 0
-            scored += 1
-    avg = lambda tag, k: round(sum(qty[(tag, k)]) / len(qty[(tag, k)]), 1)
-    top = []
-    for c in sorted(combos.values(), key=lambda c: -c["n"])[:6]:
-        arms = c["arm"]
-        h_eq = {}
-        for a in arms:
-            for hname, pet, eq in a["h"]:
-                h_eq.setdefault(hname, [Counter(), Counter()])[0].update(eq)
-                if pet:
-                    h_eq[hname][1][pet] += 1
-        top.append(dict(
-            n=c["n"], pct=round(100 * c["n"] / n), stars=round(c["stars"] / c["sc"], 2) if c["sc"] else None,
-            destr=round(c["destr"] / c["sc"]) if c["sc"] else None,
-            heroes=[[k, [e for e, _ in v[0].most_common(2)], v[1].most_common(1)[0][0] if v[1] else None]
-                    for k, v in sorted(h_eq.items())],
-            troops=[[k, round(sum(a["u"].get(k, 0) for a in arms) / len(arms))] for k in sorted(arms[0]["u"])],
-            spells=[[k, round(sum(a["s"].get(k, 0) for a in arms) / len(arms))] for k in sorted(arms[0]["s"])],
-            cu=[[k, round(sum(a["cu"].get(k, 0) for a in arms) / len(arms))] for k in sorted({x for a in arms for x in a["cu"]})],
-            cs=[[k, round(sum(a["cs"].get(k, 0) for a in arms) / len(arms))] for k in sorted({x for a in arms for x in a["cs"]})]))
-    return dict(
-        n=n, stars=round(stars / scored, 2) if scored else None, destr=round(destr / scored) if scored else None,
-        heroes=[[k, v, round(100 * v / n), [[e, c] for e, c in hero_eq[k].most_common(3)]] for k, v in heroes.most_common()] if n else [],
-        equip=ranked(equip, n, 16), pets=ranked(pets, n),
-        troops=[[k, v, round(100 * v / n), avg("u", k)] for k, v in troops.most_common(24)] if n else [],
-        spells=[[k, v, round(100 * v / n), avg("s", k)] for k, v in spells.most_common(12)] if n else [],
-        cu=[[k, v, round(100 * v / n), avg("cu", k)] for k, v in cu.most_common(8)] if n else [],
-        cs=[[k, v, round(100 * v / n), avg("cs", k)] for k, v in cs.most_common(8)] if n else [],
-        combos=top)
+                h["pets"][pet] += 1
+            for x in eq:
+                h["eq"].setdefault(x, []).append((0, st))
+                equip.setdefault(x, []).append((0, st))
+            if len(eq) == 2:
+                k = tuple(sorted(eq))
+                h["pr"].setdefault(k, []).append((0, st))
+                pairs.setdefault((k, hname), []).append((0, st))
+        spells.update(a["s"].keys())
+        cu.update(a["cu"].keys())
+        cs.update(a["cs"].keys())
+    out["heroes"] = []
+    for name, h in sorted(hero.items(), key=lambda kv: -kv[1]["n"]):
+        out["heroes"].append(dict(
+            name=name, n=h["n"], pct=round(100 * h["n"] / n), stars=avg_stars(h["rows"]),
+            eq=[[k, len(v), round(100 * len(v) / h["n"]), avg_stars(v)] for k, v in sorted(h["eq"].items(), key=lambda kv: -len(kv[1]))[:6]],
+            pairs=[[k[0], k[1], len(v), round(100 * len(v) / h["n"]), avg_stars(v)] for k, v in sorted(h["pr"].items(), key=lambda kv: -len(kv[1]))[:4]],
+            pets=top_items(h["pets"], h["n"], 3)))
+    out["equip"] = [[k, len(v), round(100 * len(v) / n), avg_stars(v)] for k, v in sorted(equip.items(), key=lambda kv: -len(kv[1]))[:12]]
+    out["pairs"] = [[k[0][0], k[0][1], k[1], len(v), round(100 * len(v) / n), avg_stars(v)]
+                    for k, v in sorted(pairs.items(), key=lambda kv: -len(kv[1]))[:10]]
+    out["spells"], out["cu"], out["cs"] = top_items(spells, n, 12), top_items(cu, n, 10), top_items(cs, n, 8)
+    # archetypy armii
+    groups = {}
+    for e in entries:
+        main, extra = archetype(e[0])
+        groups.setdefault(main, {}).setdefault(extra, []).append(e)
+    arch, other = [], 0
+    for main, vs in groups.items():
+        cnt = sum(len(x) for x in vs.values())
+        if main is None or cnt * 100 < n:           # poniżej 1% idzie do "innych"
+            other += cnt
+            continue
+        allr = [e for x in vs.values() for e in x]
+        variations = []
+        for extra, lst in sorted(vs.items(), key=lambda kv: -len(kv[1])):
+            codes = Counter(e[3] for e in lst)
+            variations.append(dict(
+                label=("+ " + ", ".join(extra)) if extra else "bez dodatków", extra=list(extra), n=len(lst),
+                pct=round(100 * len(lst) / cnt), three=round(100 * sum(1 for e in lst if e[1] == 3) / len(lst)),
+                stars=avg_stars([(0, e[1]) for e in lst]), arm=army_view(codes, by_code)))
+        arch.append(dict(name=main, n=cnt, pct=round(100 * cnt / n, 1), three=round(100 * sum(1 for e in allr if e[1] == 3) / cnt),
+                         stars=avg_stars([(0, e[1]) for e in allr]), var=variations[:6], more=max(len(variations) - 6, 0)))
+    out["arch"] = sorted(arch, key=lambda x: -x["n"])
+    out["other"] = other
+    return out
 
 
 def build(path, me, scope="atk_me", days=30, kind="all"):
@@ -157,7 +205,7 @@ def build(path, me, scope="atk_me", days=30, kind="all"):
         if key in seen:
             continue
         seen.add(key)
-        entries.append((decode(code), b.get("stars"), b.get("destructionPercentage")))
+        entries.append((decode(code), b.get("stars"), b.get("destructionPercentage"), code))
     out = aggregate(entries)
     out["without"] = without
     out["scope"], out["days"], out["kind"] = scope, days, kind
