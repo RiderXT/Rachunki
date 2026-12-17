@@ -66,10 +66,11 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 continue
             cur, cnt, timer = r["lvl"], r.get("cnt", 1), r.get("timer") or 0
             name = spec[0]
+            ended = False
             if timer:                                  # czas płynie od chwili eksportu
                 timer = int(timer - (now - ts))
                 if timer <= 0:                         # ulepszenie już się skończyło
-                    cur, timer = cur + 1, 0
+                    cur, timer, ended = cur + 1, 0, True
                     finished.append([spec[0], cat, int(ts + (r.get("timer") or 0))])
             res, c, t = tail(spec, min(cur, mx), mx, timer)
             steps = []                                 # kolejne poziomy jednej sztuki: [poziom docelowy, koszt, czas, trwa]
@@ -84,10 +85,11 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             assigned = (r.get("helper_timer") or 0) > 0 or (bool(r.get("helper_recurrent")) and "helper_timer" not in r)
             if assigned and timer:
                 assign.append([cat, name])
-            if timer:
+            if timer or ended:                         # skończone od eksportu zostaje na liście jako "gotowe"
                 bst = research if cat in RESEARCH else builder
-                total = int(spec[6][cur - 1] * (1 - bst / 100)) if 0 < cur <= len(spec[6]) else 0
-                busy.append([name, cur + 1, timer, cat, 1 if assigned else 0, total])
+                lv0 = cur - 1 if ended else cur            # poziom sprzed tego ulepszenia
+                total = int(spec[6][lv0 - 1] * (1 - bst / 100)) if 0 < lv0 <= len(spec[6]) else 0
+                busy.append([name, lv0 + 1, timer, cat, 1 if assigned else 0, total])
 
     for r in raw.get("buildings", []):
         spec = G["b"].get(str(r.get("data")))
