@@ -329,7 +329,6 @@ function tabVillage(p){
   const NAMES={Struktury:'Struktury',Strażnicy:'Strażnicy',Mury:'Mury',Laboratorium:'Laboratorium',Bohaterowie:'Bohaterowie',Ekwipunek:'Ekwipunek',Zwierzaki:'Zwierzaki'};
   const panelA=`<section class="card"><h2>Rozbudowa wg stref</h2><div class="m" style="margin-bottom:10px">Ratusz ${v.th} · ${v.builders} budowniczych</div>
    ${v.zones.map(z=>`<div class="zb"><span>${esc(NAMES[z.name]||z.name)}</span><div>${bar(z.pct)}</div><b>${z.pct}%</b></div>`).join('')}</section>`;
-  const nt=v.nextTh,nextCard=nt?`<section class="card"><h2>Następny ratusz</h2><div class="rw" style="border:0"><span><b>Ratusz ${nt.lvl}</b>${nt.rem?`<div class="m">Trwa ulepszanie, zostało ${dur(nt.rem)}</div>`:''}</span><span style="text-align:right"><div class="m">Koszt: <b style="color:#eef2fb">${money(nt.cost)}</b> ${esc(nt.res)}</div><div class="m">Czas: <b style="color:#eef2fb">${dur(nt.secs)}</b></div></span></div><div class="m" style="margin-top:6px">Z bonusem Gold Pass. Ulepszenie ratusza nie jest wliczone do statystyk poniżej.</div></section>`:'';
   const bz=v.zones.filter(z=>z.kind==='builder'||z.kind==='hero'),bsum=bz.reduce((a,z)=>a+z.secs,0);
   const pool=h=>Math.max(bsum/(v.builders+h),...bz.map(z=>z.tpar/(1+h)));
   const timeCell=z=>{if(!z.secs)return '<div class="m">—</div>';const br=z.kind==='builder'||z.kind==='hero',hh=br?H.builder:H.lab;
@@ -364,7 +363,7 @@ function tabVillage(p){
    ${v.zones.filter(z=>z.kind==='research'&&z.secs).map((z,i)=>{const k=z.name==='Zwierzaki'?'pet':'lab',on=!!pbo()[k],f=on?PBF:1;return (i?'':'<div class="ts">BADANIA</div>')+trow(`${esc(z.name)}<label class="pbx" title="Raz w tygodniu można kupić 3 mikstury, każda skraca o 24 h"><input type="checkbox" data-act="pb" data-k="${k}" ${on?'checked':''}> BOOST</label>`,dur(z.secs*f),H.lab&&z.name!=='Zwierzaki'?dur(z.secs/hl*f):'')}).join('')}</div>
    ${prio?`<div class="ts" style="margin-top:14px">PRIORYTETY</div>${prio}`:''}</section>`;
   const costCard=`<section class="card"><h2>Koszty do maksimum</h2><div class="m" style="margin-bottom:6px">Z bonusem Gold Pass</div>${v.zones.filter(z=>Object.keys(z.cost).length).map(z=>`<div class="rw" style="align-items:flex-start"><span style="flex:1"><b>${esc(z.name)}</b></span><span style="flex:2;text-align:right">${Object.entries(z.cost).map(([k,x])=>`<span class="m" style="margin-left:10px">${esc(k)}: <b style="color:#eef2fb">${money(x)}</b></span>`).join('')}</span></div>`).join('')}</section>`;
-  const panelB=`${nextCard}<div class="pair">${timeCard}${busyCard}</div>
+  const panelB=`<div class="pair">${timeCard}${busyCard}</div>
   <div class="pair">${costCard}<section class="card"><h2>Pomocnicy i Gold Pass</h2>
     ${(()=>{const b=H.builder,l=H.lab;if(!b&&!l)return '';
     const st=h=>!h?'':h.target?`przypisany: <b style="color:#eef2fb">${esc(h.target)}</b>`:'<b style="color:#e8c15a">nieprzypisany</b>';
@@ -376,7 +375,7 @@ function tabVillage(p){
   if(vTab!=='stat'){const c=v.cats.find(x=>x.name===vTab);return tabBar+(c?section(c):'')}
   return tabBar+`<div class="pair"><section class="card live"><div class="top"><div><div class="kick">STATYSTYKI WIOSKI</div><h2 style="font-size:26px;margin-top:6px">Rozbudowa na ratuszu ${v.th}</h2><div class="m">Dane z eksportu: ${new Date(v.ts*1000).toLocaleString('pl-PL')}</div></div><div class="gold" style="font-size:40px;font-weight:800">${v.pct}%</div></div>${bar(v.pct)}
    <div class="mini" style="margin-top:14px">${Object.entries(v.cost).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}</div><div class="mini mt3" style="margin-top:8px">${[['STRUKTURY','Struktury'],['LABORATORIUM','Laboratorium'],['BOHATEROWIE','Bohaterowie']].map(([t,n])=>{const z=v.zones.find(x=>x.name===n);if(!z||!z.secs)return `<div><small>${t}</small><b>—</b></div>`;const lab=n==='Laboratorium',a=lab?z.secs:z.tpar,hp=lab?(H.lab?z.secs/hl:0):(H.builder?tH(z.secs,z.par,z.chain||0,hb):0);return `<div><small>${t}</small><b>${dur0(a)}</b>${hp?`<span class="m">z pom. ${dur0(hp)}</span>`:''}</div>`}).join('')}</div>
-   <div class="m" style="margin-top:8px">Zostało do maksimum na tym ratuszu. Czas to praca wszystkich budowniczych jednocześnie (z bonusem Gold Pass). Szczegóły i czasy laboratorium oraz zwierzaków są poniżej. Liczone dla budynków, które już masz.</div></section>
+</section>
   ${panelA}</div>
   ${panelB}
   <section class="card"><h2>Kolekcja</h2>${Object.entries(v.collection).map(([k,[a,b]])=>`<div class="rw"><span>${k}</span><span class="m">${a} / ${b}</span></div>${bar(100*a/b)}`).join('')}</section>`;
