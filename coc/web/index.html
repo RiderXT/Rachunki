@@ -14,10 +14,10 @@ h1,h2{margin:0}h1{font-size:30px;font-weight:800;color:#3fb6f0}h2{font-size:20px
 .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #1f2c47}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;z-index:10;background:#0a1222;border-top:1px solid #1f2c47}
 button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde0;font:700 14px inherit;cursor:pointer}nav button{flex:1;font-size:13px}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}th,td{padding:7px 8px;text-align:left;border-top:1px solid #1f2c47}th{color:#8e9ab3;font-weight:600}summary{cursor:pointer;list-style:none}.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid #1f2c47;padding-bottom:8px}.tabs button{white-space:nowrap;padding:0 14px}button.on{background:#08689b;color:#fff}.tabs button{border:1px solid #1f2c47}.tabs button.on{border-color:#08689b}
-.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));background:#0b1a33;border:1px solid #1f2c47;border-radius:18px;overflow:hidden;color:#eef2fb}.hero>div{padding:14px}.hero .m{color:#8e9ab3}
+.hero{display:grid;grid-template-columns:minmax(150px,.9fr) minmax(130px,.7fr) minmax(0,2fr);background:#0b1a33;border:1px solid #1f2c47;border-radius:18px;overflow:hidden;color:#eef2fb}.hero>div{padding:14px}.hero .m{color:#8e9ab3}
 .who{display:flex;gap:12px;align-items:center}.who b{font-size:22px}.xp{display:grid;place-items:center;min-width:54px;height:54px;border-radius:50%;background:#08689b;border:3px solid #5cc8ff;font:800 18px system-ui}
 .mid{display:flex;flex-direction:column;align-items:center;gap:4px}.badge{width:92px;height:92px}.big{font-size:20px}
-.lg{display:flex;gap:10px;align-items:center;background:#0a101e;border:1px solid #1f2c47;border-radius:12px;padding:8px 12px;margin-bottom:6px}.lg b,.lg span{display:block}.lgi{width:56px;height:56px}
+.lg{display:flex;gap:10px;align-items:center;background:#0a101e;border:1px solid #1f2c47;border-radius:12px;padding:8px 12px;margin-bottom:6px}.lg b,.lg span{display:block}.lgi{width:48px;height:48px}.hero .leagues{align-self:center}@media(max-width:700px){.hero{grid-template-columns:1fr 1fr}.hero .leagues{grid-column:1/-1}}
 .hero .don{grid-column:1/-1;display:flex;gap:24px;flex-wrap:wrap;background:#0a101e;border-top:1px solid #1f2c47;padding:10px 14px}
 .village{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:12px}@media(max-width:640px){.village{grid-template-columns:1fr}}
 .col{display:flex;flex-direction:column;gap:8px}.panel{background:#0d1424;border:1px solid #1f2c47;border-radius:18px;padding:16px}.panel h2{margin-bottom:8px;font-size:17px}
@@ -26,7 +26,7 @@ button{min-height:44px;border-radius:999px;border:0;background:none;color:#c3cde
 .u img{width:100%;height:100%;object-fit:cover}.u i{position:absolute;left:2px;bottom:2px;min-width:17px;padding:0 2px;border-radius:4px;background:#000a;border:1px solid #8e9ab3;font:800 12px/16px system-ui;font-style:normal}
 .u.max i{background:#e79a12}.u.late{border-color:#ff5068}.u.late i{background:#c2283f}.u.locked{filter:grayscale(1) brightness(.85)}
 #info{z-index:11;position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#000d;padding:8px 14px;border-radius:999px;font-weight:700;white-space:nowrap}#info:empty{display:none}
-.wrap{overflow-x:auto}.board th[data-sort]{cursor:pointer}.board tr[data-tag]{cursor:pointer}.board .by{color:#25d6a0}.board tr.me td{background:#14304a}
+.wrap{overflow-x:auto}.board{font-size:12px}.board th,.board td{padding:6px 5px!important}.board th{font-size:11px}.board .thi{width:24px;height:24px}.board .lgs{width:26px;height:26px}.board th:nth-child(2),.board td:nth-child(2){max-width:105px!important}.board th[data-sort]{cursor:pointer}.board tr[data-tag]{cursor:pointer}.board .by{color:#25d6a0}.board tr.me td{background:#14304a}
 .board th:nth-child(-n+2),.board td:nth-child(-n+2){position:sticky;left:0;background:#0d1424;z-index:1}.board th:nth-child(1),.board td:nth-child(1){width:22px;min-width:22px}.board th:nth-child(2),.board td:nth-child(2){left:38px;max-width:120px;overflow:hidden;text-overflow:ellipsis}
 .stars{display:block;width:78px;height:46px}.stars text{font:800 17px system-ui;fill:#fff;stroke:#000;stroke-width:4px;paint-order:stroke;text-anchor:middle}
 .stale{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47;font-size:13px}.stale.w{border-color:#e8a23a;background:#1f1a0c}.bl{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.bl>span:first-child{margin-right:auto}.bc{white-space:nowrap}.bc b{color:#4fe0b0}.bc small{opacity:.8}.bs{min-height:0!important;min-width:0!important;height:20px!important;width:20px!important;background:#0a101e;border:1px solid #2a3b5e;color:#c3cde0;border-radius:6px;width:20px;height:20px;margin-left:3px;font-size:12px;line-height:1;cursor:pointer;padding:0}.mt3{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))!important}.mt3 div{min-width:0;padding:10px 12px!important}.mt3 b{font-size:17px!important;white-space:nowrap}.mt3 .m{display:block;font-size:11px;margin-top:2px;white-space:normal}.slots{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 6px;padding:8px 10px;border-radius:14px;background:#13233f;border:1px solid #2a3b5e}.sl{display:flex;align-items:center;gap:8px;flex:1;min-width:0}.sl .si{display:flex;color:#c3cde0}.sl b{display:block;font-size:15px}.sl small{display:block;font-size:11px;color:#c3cde0;white-space:nowrap}.sl small.now{color:#4fe0b0;font-weight:800}.fresh{position:relative}.fb{background:#0a101e;border:1px solid #1f2c47;color:#c3cde0;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;white-space:nowrap}.fp{position:absolute;right:0;top:36px;z-index:20;width:min(340px,86vw);padding:12px;border-radius:14px;background:#0f1830;border:1px solid #2a3b5e;box-shadow:0 10px 30px #000a;font-size:13px}.fr{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #1f2c47;align-items:baseline}.fr small{display:block}.fr span:last-child{text-align:right}.chip{display:inline-block;border:1px solid #1f2c47;color:#c3cde0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800}.ttl{font-size:30px;font-weight:800;margin:12px 0 0;color:#3fb6f0}.sub{color:#c3cde0;margin-top:6px}
@@ -98,19 +98,19 @@ function home(){
 // kolumny tabeli: klucz, nagłówek, wartość do sortowania, co pokazać, -1 gdy mniej znaczy lepiej
 const COLS=[
  ['league','Liga',p=>p.card.leagueId?p.card.leagueId*1e5+(p.trophies||0):null,p=>p.card.league],
- ['trophies','Puchary',p=>p.trophies],
+ ['trophies','Puch.',p=>p.trophies],
  ['th','TH',p=>p.th],
- ['atk','Atak ★',p=>p.stats.atk.all.avg],
- ['triple','Trójki %',p=>p.stats.atk.all.triple],
- ['def','Obrona ★',p=>p.stats.def.all.avg,p=>p.stats.def.all.avg?.toFixed(2),-1],
- ['war','Wojny ★',p=>p.war?.avg,p=>p.war?.avg?.toFixed(2)],
- ['rel','Niezawodność',p=>p.war?.reliability],
- ['missed','Pominięte',p=>p.war?.missed,null,-1],
- ['dev','Rozbudowa %',p=>p.dev],
- ['behind','Zaległości',p=>p.behind,null,-1],
- ['don','Przekazane',p=>p.donations],
- ['rec','Otrzymane',p=>p.received],
- ['stars','Gwiazdki woj.',p=>p.warStars]];
+ ['atk','Atak',p=>p.stats.atk.all.avg],
+ ['triple','3★ %',p=>p.stats.atk.all.triple],
+ ['def','Obr.',p=>p.stats.def.all.avg,p=>p.stats.def.all.avg?.toFixed(2),-1],
+ ['war','Woj.',p=>p.war?.avg,p=>p.war?.avg?.toFixed(2)],
+ ['rel','Niezaw.',p=>p.war?.reliability],
+ ['missed','Pomin.',p=>p.war?.missed,null,-1],
+ ['dev','Rozb. %',p=>p.dev],
+ ['behind','Zaległ.',p=>p.behind,null,-1],
+ ['don','Przek.',p=>p.donations],
+ ['rec','Otrz.',p=>p.received],
+ ['stars','★ woj.',p=>p.warStars]];
 // mała ikona ratusza; gdy pliku brak, zostaje liczba
 const lgIcon=p=>p.card.leagueIcon?`<img class="lgs" src="${esc(p.card.leagueIcon)}" alt="${esc(p.card.league)}" title="${esc(p.card.league)}" onerror="this.replaceWith(this.alt)">`:esc(p.card.league);
 const thIcon=t=>`<img class="thi" src="api/icon/townhall${Number(t)}" alt="${esc(t)}" title="TH${esc(t)}" onerror="this.replaceWith(this.alt)">`;
@@ -131,9 +131,9 @@ function players(){
   // brak danych zawsze na końcu
   const list=D.players.filter(p=>p.inClan).sort((a,b)=>{const x=val(a),y=val(b);return x==null?(y==null?0:1):y==null?-1:(y-x)*dir||(b.trophies||0)-(a.trophies||0)});
   const arrow=dir>0?' ▼':' ▲';
-  return `<div><span class="chip">● RANKING KLANU</span><h1 style="margin-top:12px">Gracze</h1><div class="sub">Dotknij nagłówka, aby posortować od najlepszego. Drugie dotknięcie odwraca kolejność.</div></div>
+  return `<div><span class="chip">● RANKING KLANU</span><h1 style="margin-top:12px">Gracze</h1><div class="sub">Dotknij nagłówka, aby posortować. Drugie dotknięcie odwraca kolejność. ★ = średnia liczba gwiazdek.</div></div>
   <section class="card wrap" style="padding:0"><table class="board"><tr><th>#</th><th>Gracz</th>${COLS.map(c=>`<th data-sort="${c[0]}" class="${c[0]===col[0]?'by':''}">${c[1]}${c[0]===col[0]?arrow:''}</th>`).join('')}</tr>
-  ${list.map((p,i)=>`<tr data-tag="${esc(p.tag)}" class="${p.tag===D.me?'me':''}"><td>${i+1}</td><td><b>${esc(p.name)}</b></td>${COLS.map(c=>`<td class="${c[0]===col[0]?'by':''}">${c[0]==='th'?thIcon(p.th):c[0]==='league'?lgIcon(p):c[0]==='atk'?stars(p.stats.atk.all.avg):esc((c[3]||c[2])(p))}</td>`).join('')}</tr>`).join('')}</table></section>`;
+  ${list.map((p,i)=>`<tr data-tag="${esc(p.tag)}" class="${p.tag===D.me?'me':''}"><td>${i+1}</td><td><b>${esc(p.name)}</b></td>${COLS.map(c=>`<td class="${c[0]===col[0]?'by':''}">${c[0]==='th'?thIcon(p.th):c[0]==='league'?lgIcon(p):c[0]==='atk'?(p.stats.atk.all.avg==null?'—':p.stats.atk.all.avg.toFixed(2)):esc((c[3]||c[2])(p))}</td>`).join('')}</tr>`).join('')}</table></section>`;
 }
 // ikona z /share/coc-icons; gdy pliku brak, zostaje nazwa
 const icoq=n=>`<img src="api/icon/${n.toLowerCase().replace(/[^a-z0-9]/g,'')}" alt="" loading="lazy" onerror="this.remove()">`;
@@ -174,9 +174,9 @@ function tabProfile(p){
   return `<section class="hero">
    <div><div class="who"><span class="xp">${esc(c.exp)}</span><div><b>${esc(p.name)}</b><div class="m">${esc(p.tag)}</div><div>${esc(ROLE[p.role]||p.role)}</div></div></div></div>
    <div class="mid"><b>${esc(c.clan)}</b>${img(c.badge,c.clan,'badge')}<span class="m">Zdobyte gwiazdy</span><b class="big">★ ${esc(p.warStars)}</b></div>
-   <div class="leagues"><div class="lg">${img(c.leagueIcon,c.league,'lgi')}<div><span class="m">Bieżąca liga: ${esc(c.league)}</span><b>${p.week.rank?p.week.rank+'. miejsce':'—'}</b></div></div>
-    ${best?`<div class="lg"><div><span class="m">Najlepszy z ostatnich tygodni: ${esc(best.tier)}</span><b>${best.placement}. miejsce</b></div></div>`:''}
-    <div class="lg"><div><span class="m">Najlepszy historyczny wynik</span><b>${c.bestRank?c.bestRank+'. miejsce':'—'}</b><span>🏆 ${esc(c.bestTrophies)}${c.legendTrophies?' · Legendy '+c.legendTrophies:''}</span></div></div></div>
+   <div class="leagues"><div class="lg">${img(c.leagueIcon,c.league,'lgi')}<div><span class="m">Bieżąca liga</span><b>${esc(c.league)}${p.week.rank?' · '+p.week.rank+'. miejsce':''}</b></div></div>
+    ${best?`<div class="lg"><div><span class="m">Najlepszy z ostatnich tygodni</span><b>${esc(best.tier)} · ${best.placement}. miejsce</b></div></div>`:''}
+    <div class="lg"><div><span class="m">Najlepszy historyczny wynik</span><b>🏆 ${esc(c.bestTrophies)}${c.bestRank?' · '+c.bestRank+'. miejsce':''}${c.legendTrophies?' · Legendy '+c.legendTrophies:''}</b></div></div></div>
    <div class="don"><span>Oddziały przekazane: <b>${esc(p.donations)}</b></span><span>Otrzymane oddziały: <b>${esc(p.received)}</b></span></div>
   </section>
   <div class="village">
