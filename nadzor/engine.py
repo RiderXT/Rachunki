@@ -245,8 +245,25 @@ class Engine:
                 out.append({"key": f"battery:{e}", "title": f"Słaba bateria: {self.nm(c, e)}", "text": "Urządzenie zgłasza słabą baterię.", "entities": [e]})
         return out
 
+    def reported(self, entities):
+        """{encja: timestamp ostatniego last_reported} z szablonu HA; pusty słownik przy błędzie."""
+        ents = [e for e in dict.fromkeys(entities) if e]
+        if not ents:
+            return {}
+        tpl = "".join("{{ '%s' }}|{{ as_timestamp(states['%s'].last_reported, 0) if states['%s'] else 0 }}\n" % (e, e, e) for e in ents)
+        out = {}
+        for line in (ha.template(tpl) or "").splitlines():
+            k, _, v = line.partition("|")
+            try:
+                if float(v) > 0:
+                    out[k.strip()] = float(v)
+            except ValueError:
+                pass
+        return out
+
     def rule_stale(self, r, p, c):
         out = []
+        rep = self.reported([x["source"] for x in p.get("sources", [])])   # REST /states nie zwraca last_reported - pytamy szablonem
         for e in p["entities"]:
             s = c["states"].get(e)
             if s is None or match(e, p["ignore"]):
@@ -254,7 +271,7 @@ class Engine:
             m = self.mins_since(c, e, "changed" if s["state"] in ("unavailable", "unknown") else "updated")
             for x in p.get("sources", []):                 # czujnik wyliczany z termostatu żyje, gdy termostat raportuje
                 if x["entity"] == e and (src := c["states"].get(x["source"])) and src["state"] not in ("unavailable", "unknown"):
-                    alt = self.mins_since(c, x["source"], "reported")
+                    alt = (c["now"].timestamp() - rep[x["source"]]) / 60 if x["source"] in rep else self.mins_since(c, x["source"], "reported")
                     m = alt if m is None or (alt is not None and alt < m) else m
             if m is not None and m >= p["hours"] * 60:
                 out.append({"key": f"stale:{e}", "title": f"Brak odczytów: {self.nm(c, e)}",
@@ -477,7 +494,8 @@ class Engine:
 
     def push(self, target, title, message, sev, tag):
         dom, name = target.split(".", 1)
-        data = {"tag": tag, "group": "nadzor", "push": {"thread-id": "nadzor"}}    # group: Android, thread-id: iOS
+        url = "/dashboard-aplikacje/nadzor"          # dotknięcie powiadomienia otwiera Nadzór (lista aktywnych problemów), nie ostatnią stronę
+        data = {"tag": tag, "group": "nadzor", "url": url, "clickAction": url, "push": {"thread-id": "nadzor"}}    # group/clickAction: Android, thread-id/url: iOS
         if sev == "critical":
             data.update({"ttl": 0, "priority": "high", "importance": "high"})
             data["push"]["interruption-level"] = "time-sensitive"
