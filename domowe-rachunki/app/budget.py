@@ -135,7 +135,7 @@ def send(text):
     if not service:
         raise ValueError("Najpierw wybierz telefon i zapisz.")
     try:
-        _call(f"services/notify/{service}", {"title": "Rachunki", "message": text})
+        _call(f"services/notify/{service}", {"title": "Rachunki", "message": text, "data": {"url": "/dashboard-aplikacje/rachunki", "clickAction": "/dashboard-aplikacje/rachunki"}})
     except (OSError, ValueError) as e:
         raise ValueError(f"Home Assistant nie przyjął powiadomienia: {e}")
 

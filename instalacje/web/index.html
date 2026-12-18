@@ -53,7 +53,7 @@ refresh:"M20 11a8 8 0 0 0-14-4M4 4v4h4M4 13a8 8 0 0 0 14 4M20 20v-4h-4",power:"M
 const ic=n=>`<svg viewBox="0 0 24 24"><path d="${P[n]||P.info}"/></svg>`;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
-let hold=0,D=null,view=location.hash.slice(2)||'',charts={};
+let hold=0,D=null,view=location.hash.slice(2)||(()=>{try{return window.top.location.hash.slice(1)}catch(e){return ''}})(),charts={};
 function fmt(e,tile){const s=D.states[e];if(!s)return'—';
  if(/^\d{4}-\d\d-\d\dT/.test(s.state)){const q=new Date(s.state);if(!isNaN(q))return esc(q.toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}
  if(tile&&tile.on&&['on','off'].includes(s.state))return s.state==='on'?tile.on:tile.off;

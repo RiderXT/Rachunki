@@ -59,7 +59,7 @@ def send(service, text):
     if not service or not service.replace("_", "").isalnum():
         raise ValueError("Wybierz telefon w ustawieniach.")
     try:
-        _call(f"services/notify/{service}", {"title": "Auto", "message": text})
+        _call(f"services/notify/{service}", {"title": "Auto", "message": text, "data": {"url": "/dashboard-tankowania/tankowania", "clickAction": "/dashboard-tankowania/tankowania"}})
     except (OSError, ValueError) as e:
         raise ValueError(f"Home Assistant nie przyjął powiadomienia: {e}")
 

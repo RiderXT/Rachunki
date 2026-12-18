@@ -492,9 +492,16 @@ class Engine:
             lines.append(f"...i {len(items) - 10} więcej")
         return title or f"Nadzór: {problems(len(items))}", "\n".join(lines), sev, f"nadzor_batch_{int(time.time())}"
 
-    def push(self, target, title, message, sev, tag):
+    URLS = {"cold": "/dashboard-aplikacje/instalacje#ogrzewanie", "stale": "/dashboard-aplikacje/instalacje#ogrzewanie",
+            "problem": "/dashboard-aplikacje/instalacje#ogrzewanie", "phase": "/dashboard-aplikacje/instalacje#energia"}
+
+    def url_for(self, items):
+        """Strona, którą ma otworzyć dotknięcie powiadomienia: dotyczącą problemu, a przy mieszanych - Nadzór."""
+        pages = {self.URLS.get(a["key"].split(":", 1)[0], "/dashboard-aplikacje/nadzor") for a in items}
+        return pages.pop() if len(pages) == 1 else "/dashboard-aplikacje/nadzor"
+
+    def push(self, target, title, message, sev, tag, url="/dashboard-aplikacje/nadzor"):
         dom, name = target.split(".", 1)
-        url = "/dashboard-aplikacje/nadzor"          # dotknięcie powiadomienia otwiera Nadzór (lista aktywnych problemów), nie ostatnią stronę
         data = {"tag": tag, "group": "nadzor", "url": url, "clickAction": url, "push": {"thread-id": "nadzor"}}    # group/clickAction: Android, thread-id/url: iOS
         if sev == "critical":
             data.update({"ttl": 0, "priority": "high", "importance": "high"})
@@ -513,7 +520,7 @@ class Engine:
             if not mine:
                 continue
             tried = True
-            ok = self.push(t, *self.compose(mine, title)) or ok
+            ok = self.push(t, *self.compose(mine, title), url=self.url_for(mine)) or ok
         if st["persistent"] or not st["targets"]:
             ttl, msg, _, tag = self.compose(items, title)
             tried = True

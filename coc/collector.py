@@ -79,7 +79,8 @@ class Collector:
 
     def send(self, service, title, message):
         domain, _, name = service.partition(".")
-        self.ha("POST", f"/services/{domain}/{name}", {"title": title, "message": message})
+        self.ha("POST", f"/services/{domain}/{name}", {"title": title, "message": message,
+                                                     "data": {"url": "/dashboard-coc/coc", "clickAction": "/dashboard-coc/coc"}})
 
     def notify_helpers(self, c, n):
         """Pomocnik jest wolny: ulepszenie, do którego był przypisany, już się skończyło i minął cooldown."""
