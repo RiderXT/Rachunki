@@ -243,6 +243,8 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
     home = [c for c in cats if c["name"] not in ("Baza budowniczego", "Ekwipunek", "Pomocnicy")]
     total = {}
     for c in home:
+        if c["name"] == "Mury":          # mury można ulepszać za złoto albo eliksir - nie liczą się do łącznych wydatków
+            continue
         for k, v in c["cost"].items():
             total[k] = total.get(k, 0) + v
     hrows = [r for n in ORDER if n not in ("Baza budowniczego", "Ekwipunek", "Pomocnicy") for r in items[n]]
