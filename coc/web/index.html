@@ -353,7 +353,7 @@ function tabVillage(p){
   const poolStd=hh=>Math.max(stdSum/(v.builders+hh),...stdZ.map(z=>z.tpar/(1+hh)),0);
   const lz=stdZ.filter(z=>z.crit).sort((a,b)=>b.tpar-a.tpar)[0],limN=lz&&lz.tpar>=stdSum/v.builders?`<div class="m" style="font-weight:400">struktury + strażnicy + bohaterowie · czas wyznacza ${esc(lz.crit.name)}</div>`:`<div class="m" style="font-weight:400">struktury + strażnicy + bohaterowie</div>`;
   const scenT=hh=>{const cp=cz?cz.par:0,sp=Math.max(v.builders-cp,1);return Math.max(cz?tH(cz.secs,cp,cz.chain,hh):0,sz?tH(sz.secs,sp,sz.chain,hh):0)};
-  const scen=cz&&sz&&cz.secs&&sz.secs?`<div class="ts">SCENARIUSZ: ZWYKŁE, POTEM CRAFT + SUPERCHARGE</div>${trow('Zwykłe ulepszenia'+limN,dur(poolStd(0)),dh(poolStd(hb)))}${trow(`Craft (${cz.par}) + Supercharge (${Math.max(v.builders-cz.par,1)}) naraz`,dur(scenT(0)),dh(scenT(hb)))}${trow('Razem',dur(poolStd(0)+scenT(0)),dh(poolStd(hb)+scenT(hb)),1)}`:'';
+  const scen=cz&&sz&&cz.secs&&sz.secs?`<div class="ts">SCENARIUSZ: ZWYKŁE, POTEM CRAFT + SUPERCHARGE</div>${trow('Zwykłe ulepszenia',dur(poolStd(0)),dh(poolStd(hb)))}${trow(`Craft (${cz.par}) + Supercharge (${Math.max(v.builders-cz.par,1)})`,dur(scenT(0)),dh(scenT(hb)))}${trow('Razem',dur(poolStd(0)+scenT(0)),dh(poolStd(hb)+scenT(hb)),1)}`:'';
   const timeCard=`<section class="card"><h2>Czas rozbudowy</h2><div class="m" style="margin-bottom:8px">Do maksimum na ratuszu ${v.th}, z Gold Pass. Budowniczowie pracują cały czas, każdy przy innej budowli.</div>
    <div class="tg"><div></div><div class="th1">Czas</div><div class="th1">${H.builder||H.lab?'Z pomocnikiem':''}</div>
    <div class="ts">BUDOWNICZOWIE</div>
