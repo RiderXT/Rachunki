@@ -129,7 +129,8 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                     run = bool(timer) and lv == cur
                     steps.append([lv + 1, 0 if run else spec[5][lv - 1], timer if run else spec[6][lv - 1], int(run)])
             items[cat].append(dict(name=name, lvl=cur, max=mx, cnt=cnt, res=res, cost=c * cnt, time=t * cnt,
-                                   timer=timer, rem=timer * cnt, chain=t, bb=spec[1] != "home", steps=steps))
+                                   timer=timer, rem=timer * cnt, chain=t, bb=spec[1] != "home", steps=steps,
+                                   pmax=min(cap(spec[4], limit - 1), mx)))
             # Przypisany pomocnik: znacznik helper_recurrent bez pola helper_timer (Minion Prince, Sky Wagon) albo
             # helper_timer > 0. Wpis z helper_timer = 0 (Longshot) nie jest przypisaniem - potwierdzone przez gracza.
             if assigned and timer:
@@ -227,6 +228,9 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             e.pop("low", None)
         cur = sum(min(r["lvl"], r["max"]) * r["cnt"] for r in rows)
         top = sum(r["max"] * r["cnt"] for r in rows)
+        topT = sum((r["max"] - r["pmax"]) * r["cnt"] for r in rows)
+        curT = sum(max(0, min(r["lvl"], r["max"]) - r["pmax"]) * r["cnt"] for r in rows)
+        pctT = round(100 * curT / topT, 1) if topT else 100
         cost = {}
         for r in rows:
             if r["cost"]:
@@ -237,7 +241,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         chain = int(max((r.get("chain", 0) * (1 - boost / 100) + r.get("rem", 0) / max(r["cnt"], 1) for r in rows),
                         default=0))
         slots = sum(r["cnt"] for r in rows if r["time"] > 0 or r.get("rem", 0) > 0)
-        cats.append(dict(name=name, pct=round(100 * cur / top, 1) if top else 100, cost=cost, cur=cur, top=top, chain=chain,
+        cats.append(dict(name=name, pct=pctT, pctAll=round(100 * cur / top, 1) if top else 100, curT=curT, topT=topT, cost=cost, cur=cur, top=top, chain=chain,
                          cnt=sum(r["cnt"] for r in rows), maxed=sum(r["cnt"] for r in rows if r["lvl"] >= r["max"]),
                          secs=secs, slots=slots, days=round(secs / 86400, 1),
                          items=sorted(byname.values(), key=lambda e: (e["done"], e["name"]))))
