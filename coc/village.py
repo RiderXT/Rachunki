@@ -238,6 +238,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                         default=0))
         slots = sum(r["cnt"] for r in rows if r["time"] > 0 or r.get("rem", 0) > 0)
         cats.append(dict(name=name, pct=round(100 * cur / top, 1) if top else 100, cost=cost, cur=cur, top=top, chain=chain,
+                         cnt=sum(r["cnt"] for r in rows), maxed=sum(r["cnt"] for r in rows if r["lvl"] >= r["max"]),
                          secs=secs, slots=slots, days=round(secs / 86400, 1),
                          items=sorted(byname.values(), key=lambda e: (e["done"], e["name"]))))
     home = [c for c in cats if c["name"] not in ("Baza budowniczego", "Ekwipunek", "Pomocnicy")]
