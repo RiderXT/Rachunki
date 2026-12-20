@@ -243,7 +243,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         chain = int(max((r.get("chain", 0) * (1 - boost / 100) + r.get("rem", 0) / max(r["cnt"], 1) for r in rows),
                         default=0))
         slots = sum(r["cnt"] for r in rows if r["time"] > 0 or r.get("rem", 0) > 0)
-        cats.append(dict(name=name, pct=pctT, paidC=paidC, totC=totC, pctAll=round(100 * cur / top, 1) if top else 100, curT=curT, topT=topT, cost=cost, cur=cur, top=top, chain=chain,
+        cats.append(dict(name=name, pct=(round(100 * paidC / totC, 1) if totC else pctT), pctT=pctT, byCost=bool(totC), paidC=paidC, totC=totC, pctAll=round(100 * cur / top, 1) if top else 100, curT=curT, topT=topT, cost=cost, cur=cur, top=top, chain=chain,
                          cnt=sum(r["cnt"] for r in rows), maxed=sum(r["cnt"] for r in rows if r["lvl"] >= r["max"]),
                          secs=secs, slots=slots, days=round(secs / 86400, 1),
                          items=sorted(byname.values(), key=lambda e: (e["done"], e["name"]))))
