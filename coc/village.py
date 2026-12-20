@@ -130,7 +130,8 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                     steps.append([lv + 1, 0 if run else spec[5][lv - 1], timer if run else spec[6][lv - 1], int(run)])
             items[cat].append(dict(name=name, lvl=cur, max=mx, cnt=cnt, res=res, cost=c * cnt, time=t * cnt,
                                    timer=timer, rem=timer * cnt, chain=t, bb=spec[1] != "home", steps=steps,
-                                   pmax=min(cap(spec[4], limit - 1), mx)))
+                                   pmax=min(cap(spec[4], limit - 1), mx),
+                                   paid=sum(spec[5][:max(min(cur, mx) - 1, 0)]) * cnt, totc=sum(spec[5][:mx - 1]) * cnt))
             # Przypisany pomocnik: znacznik helper_recurrent bez pola helper_timer (Minion Prince, Sky Wagon) albo
             # helper_timer > 0. Wpis z helper_timer = 0 (Longshot) nie jest przypisaniem - potwierdzone przez gracza.
             if assigned and timer:
@@ -231,6 +232,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         topT = sum((r["max"] - r.get("pmax", 0)) * r["cnt"] for r in rows)
         curT = sum(max(0, min(r["lvl"], r["max"]) - r.get("pmax", 0)) * r["cnt"] for r in rows)
         pctT = round(100 * curT / topT, 1) if topT else 100
+        paidC, totC = sum(r.get("paid", 0) for r in rows), sum(r.get("totc", 0) for r in rows)
         cost = {}
         for r in rows:
             if r["cost"]:
@@ -241,7 +243,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         chain = int(max((r.get("chain", 0) * (1 - boost / 100) + r.get("rem", 0) / max(r["cnt"], 1) for r in rows),
                         default=0))
         slots = sum(r["cnt"] for r in rows if r["time"] > 0 or r.get("rem", 0) > 0)
-        cats.append(dict(name=name, pct=pctT, pctAll=round(100 * cur / top, 1) if top else 100, curT=curT, topT=topT, cost=cost, cur=cur, top=top, chain=chain,
+        cats.append(dict(name=name, pct=pctT, paidC=paidC, totC=totC, pctAll=round(100 * cur / top, 1) if top else 100, curT=curT, topT=topT, cost=cost, cur=cur, top=top, chain=chain,
                          cnt=sum(r["cnt"] for r in rows), maxed=sum(r["cnt"] for r in rows if r["lvl"] >= r["max"]),
                          secs=secs, slots=slots, days=round(secs / 86400, 1),
                          items=sorted(byname.values(), key=lambda e: (e["done"], e["name"]))))
@@ -291,7 +293,9 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         cand = [(e["chain"], e["name"]) for c in part for e in c["items"] if not e["done"] and e["chain"]]
         crit = dict(zip(("chain", "name"), max(cand))) if cand else None
         curT, topT = sum(c["curT"] for c in part), sum(c["topT"] for c in part)
-        zones.append(dict(name=zname, kind=kind, chain=chain, pct=round(100 * curT / topT, 1) if topT else 100,
+        paidC, totC = sum(c["paidC"] for c in part), sum(c["totC"] for c in part)
+        zones.append(dict(name=zname, kind=kind, chain=chain, pct=(round(100 * paidC / totC, 1) if totC else (round(100 * curT / topT, 1) if topT else 100)),
+                          pctT=round(100 * curT / topT, 1) if topT else 100, byCost=bool(totC),
                           pctAll=round(100 * cur / top, 1) if top else 100, curT=curT, topT=topT,
                           cnt=sum(c["cnt"] for c in part), maxed=sum(c["maxed"] for c in part), cost=cost, secs=secs,
                           par=max(par, 1), crit=crit, tpar=int(max(secs / max(par, 1), chain))))
