@@ -197,7 +197,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         spec = G["e"].get(str(r.get("data")))
         if spec:
             items["Ekwipunek"].append(dict(name=spec[0], lvl=r["lvl"], max=max(spec[2], r["lvl"]), cnt=1,
-                                           res="", cost=0, time=0, timer=0, bb=False))
+                                           res="", cost=0, time=0, timer=0, bb=False, pmax=0))
     cats = []
     for name in ORDER:
         rows = items[name]
@@ -228,8 +228,8 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             e.pop("low", None)
         cur = sum(min(r["lvl"], r["max"]) * r["cnt"] for r in rows)
         top = sum(r["max"] * r["cnt"] for r in rows)
-        topT = sum((r["max"] - r["pmax"]) * r["cnt"] for r in rows)
-        curT = sum(max(0, min(r["lvl"], r["max"]) - r["pmax"]) * r["cnt"] for r in rows)
+        topT = sum((r["max"] - r.get("pmax", 0)) * r["cnt"] for r in rows)
+        curT = sum(max(0, min(r["lvl"], r["max"]) - r.get("pmax", 0)) * r["cnt"] for r in rows)
         pctT = round(100 * curT / topT, 1) if topT else 100
         cost = {}
         for r in rows:
@@ -290,7 +290,10 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         chain = max(c["chain"] for c in part)
         cand = [(e["chain"], e["name"]) for c in part for e in c["items"] if not e["done"] and e["chain"]]
         crit = dict(zip(("chain", "name"), max(cand))) if cand else None
-        zones.append(dict(name=zname, kind=kind, chain=chain, pct=round(100 * cur / top, 1) if top else 100, cost=cost, secs=secs,
+        curT, topT = sum(c["curT"] for c in part), sum(c["topT"] for c in part)
+        zones.append(dict(name=zname, kind=kind, chain=chain, pct=round(100 * curT / topT, 1) if topT else 100,
+                          pctAll=round(100 * cur / top, 1) if top else 100, curT=curT, topT=topT,
+                          cnt=sum(c["cnt"] for c in part), maxed=sum(c["maxed"] for c in part), cost=cost, secs=secs,
                           par=max(par, 1), crit=crit, tpar=int(max(secs / max(par, 1), chain))))
     builder_secs = sum(z["secs"] for z in zones if z["kind"] == "builder")
     helpers = {}
