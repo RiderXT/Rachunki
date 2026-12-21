@@ -314,9 +314,20 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         trem = max(0, int((trow.get("timer") or 0) - (now - ts)))
         nth = dict(lvl=th + 1, res=RES.get(spec[3], spec[3]), cost=int(spec[5][th - 1] * (1 - builder / 100)),
                    secs=int(spec[6][th - 1] * (1 - builder / 100)), rem=trem)
+    plan = []        # do planera: [kategoria, nazwa, zasób, poziom, ile sztuk, [[poziom docelowy, koszt, czas], ...]]
+    for n in ORDER:
+        if n in ("Mury", "Pomocnicy", "Ekwipunek", "Baza budowniczego"):
+            continue
+        bst = research if n in RESEARCH else builder
+        for r in sorted(items[n], key=lambda x: (x["name"], x["lvl"])):
+            if r.get("timer") or not r.get("steps") or r["lvl"] >= r["max"]:
+                continue
+            st = [[a_, int(b_ * (1 - bst / 100)), int(g_ * (1 - bst / 100))] for a_, b_, g_, f_ in r["steps"] if not f_ and g_ > 0]
+            if st:
+                plan.append([n, r["name"], RES.get(r["res"], r["res"]), r["lvl"], r["cnt"], st])
     return dict(th=th, bh=bh, nextTh=nth, helpers=helpers, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
                 labSecs=sum(z["secs"] for z in zones if z["name"] == "Laboratorium"),
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
                 boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
                 days=round(sum(c["secs"] for c in home) / 86400, 1), cats=cats, collection=coll,
-                busy=sorted(busy, key=lambda b: b[2]), finished=finished, boosts=raw.get("boosts", {}))
+                busy=sorted(busy, key=lambda b: b[2]), plan=plan, finished=finished, boosts=raw.get("boosts", {}))
