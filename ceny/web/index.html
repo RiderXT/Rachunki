@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ceny karmy</title>
+<style>
+:root{--bg:#12161c;--card:#1c222b;--line:#2d3541;--text:#eef1f5;--muted:#98a4b3;--main:#4f7cff;--good:#56c288;--bad:#e5604d;--warn:#ffb020}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Roboto,sans-serif;padding-bottom:40px}
+.wrap{max-width:680px;margin:0 auto;padding:0 14px}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px;margin-bottom:12px}
+header b{font-size:19px;display:block}small,.muted{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.card h3{font-size:15px;margin-bottom:8px;color:var(--main)}
+.big{font-size:28px;font-weight:700}.big span{font-size:14px;font-weight:400;color:var(--muted)}
+.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.row{display:flex;justify-content:space-between;gap:8px;margin-top:8px;border-top:1px solid var(--line);padding-top:8px;font-size:14px;align-items:center}
+.row>div:last-child{text-align:right}
+button,select,input{font:inherit;color:var(--text);background:#232b36;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+button{cursor:pointer}button.main{background:var(--main);border-color:var(--main)}
+button.link{background:none;border:none;color:var(--main);padding:2px 4px;font-size:13px}
+label{display:block;font-size:13px;color:var(--muted);margin-top:8px}
+label input,label select{width:100%;margin-top:3px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--text);font-size:15px}.check input{width:auto}
+pre{white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--muted);margin-top:8px;max-height:280px;overflow:auto}
+.tag{display:inline-block;border-radius:8px;padding:1px 7px;font-size:12px;background:#4f7cff22;color:var(--main)}
+</style></head><body>
+<header><div class="wrap"><b>Ceny karmy</b><small id="sub"></small></div></header>
+<div class="wrap" id="main">Wczytuję…</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const zl=n=>n==null?'—':Number(n).toFixed(2).replace('.',',')+' zł';
+const kg=g=>(g/1000).toLocaleString('pl',{maximumFractionDigits:2})+' kg';
+let D=null,phones=[],diag='';
+async function post(url,body){
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  const j=await r.json();
+  if(!r.ok){alert(j.error||'Błąd');return false}
+  D=j;render();return true;
+}
+async function load(){
+  try{D=await (await fetch('api/data')).json()}catch(e){$('#main').textContent='Nie udało się wczytać danych.';return}
+  render();
+}
+function spark(h){
+  if(h.length<2)return '<small>Historia pojawi się po kilku sprawdzeniach.</small>';
+  const v=h.map(x=>x.per_kg),lo=Math.min(...v),hi=Math.max(...v),w=600,ht=90,s=hi-lo||1;
+  const pts=v.map((y,i)=>`${(i/(v.length-1)*w).toFixed(1)},${(ht-8-(y-lo)/s*(ht-16)).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${ht}" width="100%" preserveAspectRatio="none"><polyline fill="none" stroke="var(--main)" stroke-width="2.5" points="${pts}"/></svg>
+  <div class="row"><small>min ${zl(lo)}/kg</small><small>${h.length} pomiarów</small><small>max ${zl(hi)}/kg</small></div>`;
+}
+function render(){
+  const s=D.settings,b=D.basket;
+  $('#sub').textContent=`Miesięcznie ${s.monthly_kg.toString().replace('.',',')} kg · ceny ${s.use_abo?'z ABOnamentem':'zwykłe'}`;
+  let best='<small>Brak cen do porównania. Dodaj warianty poniżej i poczekaj na pierwsze sprawdzenie.</small>';
+  if(b){
+    const cmp=D.typical?`<div class="${b.per_kg<=D.typical*(1-s.threshold_pct/100)?'good':'muted'}">${b.per_kg<D.typical?'-':'+'}${Math.abs(Math.round((1-b.per_kg/D.typical)*100))}% względem typowej ${zl(D.typical)}/kg</div>`:'';
+    best=`<div class="big">${zl(b.total)} <span>za ${kg(b.grams)} · ${zl(b.per_kg)}/kg</span></div>${cmp}
+      <small>Typowa cena: ${esc(D.typical_how)}</small>`+
+      b.items.map(i=>`<div class="row"><div>${i.count}× ${esc(i.name)}</div><div>${zl(i.count*i.price)}</div></div>`).join('')+
+      (b.shipping?`<div class="row"><div>Dostawa</div><div>${zl(b.shipping)}</div></div>`:'')+
+      (b.over_g>0?`<div class="row"><small>Nadwyżka ponad zapotrzebowanie</small><small>${kg(b.over_g)}</small></div>`:'');
+  }
+  const vs=D.variants.map(v=>`<div class="row"><div><b>${esc(v.name)}</b> <span class="tag">${v.source==='zooplus'?'zooplus':'ręcznie'}</span><br>
+      <small>${v.count}×${v.can_g} g = ${kg(v.grams)} ${v.active?'':'· wyłączony'}</small>
+      ${v.error?`<br><small class="bad">${esc(v.error)}</small>`:''}
+      <br><small>${v.price_ts?'cena z '+esc(v.price_ts.slice(0,16)):'brak ceny'}</small></div>
+      <div>${zl(v.price)}${v.abo?`<br><small>abo ${zl(v.abo)}</small>`:''}<br><small>${v.per_kg?zl(v.per_kg)+'/kg':''}</small><br>
+      ${v.source==='manual'?`<button class="link" data-price="${v.id}">Wpisz cenę</button>`:`<button class="link" data-diag="${v.id}">Diagnostyka</button>`}
+      <button class="link" data-toggle="${v.id}" data-on="${v.active?0:1}">${v.active?'Wyłącz':'Włącz'}</button>
+      <button class="link" data-del="${v.id}">Usuń</button></div></div>`).join('');
+  $('#main').innerHTML=`
+  <div class="card"><h3>Najlepszy zakup</h3>${best}</div>
+  <div class="card"><h3>Historia kosztu za kg</h3>${spark(D.history)}</div>
+  <div class="card"><h3>Warianty</h3>${vs||'<small>Nie dodano jeszcze wariantów.</small>'}
+    <div class="row"><button id="check" class="main">Sprawdź ceny teraz</button><small>Strony sklepu są czytane spokojnie, jeden wariant co kilka sekund.</small></div>
+    ${diag?`<pre>${esc(diag)}</pre>`:''}</div>
+  <div class="card"><h3>Dodaj wariant</h3>
+    <label>Nazwa (np. „Carny Kitten 12 x 400 g”)<input id="vn"></label>
+    <label>Adres strony produktu w zooplus.pl (puste = cena wpisywana ręcznie)<input id="vu" placeholder="https://www.zooplus.pl/…"></label>
+    <div class="two"><label>Puszek w paczce<input id="vc" type="number" min="1" placeholder="z nazwy"></label>
+    <label>Waga puszki (g)<input id="vg" type="number" min="1" placeholder="z nazwy"></label></div>
+    <div class="row"><span></span><button id="addv" class="main">Dodaj</button></div></div>
+  <div class="card"><h3>Ustawienia</h3>
+    <div class="two"><label>Miesięcznie (kg)<input id="s_kg" type="number" step="0.1" value="${s.monthly_kg}"></label>
+    <label>Dozwolona nadwyżka (%)<input id="s_over" type="number" value="${s.over_pct}"></label>
+    <label>Koszt dostawy (zł)<input id="s_ship" type="number" step="0.01" value="${s.ship_cost}"></label>
+    <label>Darmowa dostawa od (zł, 0 = brak)<input id="s_free" type="number" step="0.01" value="${s.free_from}"></label>
+    <label>Alert, gdy taniej o (%)<input id="s_thr" type="number" step="0.5" value="${s.threshold_pct}"></label>
+    <label>Sprawdzaj co (godz.)<input id="s_int" type="number" min="1" value="${s.interval_h}"></label></div>
+    <label>Typowy koszt za kg (zł, 0 = liczony z historii)<input id="s_typ" type="number" step="0.01" value="${s.typical}"></label>
+    <label class="check"><input id="s_abo" type="checkbox" ${s.use_abo?'checked':''}> Licz ceny z ABOnamentem (jeśli są)</label>
+    <label>Telefon do powiadomień<select id="s_not"><option value="">— wybierz —</option>${phones.map(p=>`<option ${p===s.notify?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
+    <div class="row"><button id="tn">Wyślij test</button><button id="save" class="main">Zapisz</button></div></div>`;
+  $('#addv').onclick=()=>post('api/variant',{name:$('#vn').value,url:$('#vu').value,count:$('#vc').value,can_g:$('#vg').value});
+  $('#check').onclick=async()=>{await post('api/check');setTimeout(load,15000)};
+  $('#save').onclick=()=>post('api/settings',{monthly_kg:$('#s_kg').value,over_pct:$('#s_over').value,ship_cost:$('#s_ship').value,
+    free_from:$('#s_free').value,threshold_pct:$('#s_thr').value,interval_h:$('#s_int').value,typical:$('#s_typ').value,
+    use_abo:$('#s_abo').checked,notify:$('#s_not').value});
+  $('#tn').onclick=async()=>{const r=await fetch('api/test-notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notify:$('#s_not').value})});
+    if(!r.ok)alert((await r.json()).error||'Błąd')};
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirm('Usunąć wariant wraz z historią cen?')&&post('api/variant-delete',{id:b.dataset.del}));
+  document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>post('api/variant-toggle',{id:b.dataset.toggle,active:+b.dataset.on}));
+  document.querySelectorAll('[data-price]').forEach(b=>b.onclick=()=>{const p=prompt('Aktualna cena paczki (zł):');if(p)post('api/price',{id:b.dataset.price,price:p})});
+  document.querySelectorAll('[data-diag]').forEach(b=>b.onclick=async()=>{
+    const r=await fetch('api/diag?id='+b.dataset.diag);const j=await r.json();
+    diag=r.ok?JSON.stringify({adres:j.url,bajtow:j.bytes,odczyt:j.parsed,wokol_cen:j.around_zl,poczatek_tekstu:j.text_start},null,1):(j.error||'Błąd');render()});
+}
+(async()=>{try{phones=await (await fetch('api/phones')).json()}catch(e){}load();setInterval(()=>{if(!document.activeElement||document.activeElement.tagName==='BODY')load()},120000)})();
+</script></body></html>

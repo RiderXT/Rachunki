@@ -1,0 +1,16 @@
+name: Ceny karmy
+version: "0.1.0"
+slug: ceny_karmy
+description: Śledzi ceny karmy w różnych paczkach, wybiera najtańszy zakup i powiadamia o okazji
+url: https://github.com/RiderXT/Rachunki
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_title: Ceny karmy
+panel_icon: mdi:cat
+panel_admin: false
