@@ -132,3 +132,31 @@ def parse(page):
         t = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", page)
         out["title"] = text_of(t.group(1)) if t else None
     return out
+
+
+def parse_listing(page, match):
+    """Z listy produktów sklepu wyciąga karty, których nazwa pasuje do wyrażenia match.
+
+    Karta w tekście: 'nazwa, 12 x 400 g ... cena zł cena_za_kg zł / kg [cena_abonament zł]'.
+    Zwraca [{name, count, can_g, price, abo}]; karty z niespójną ceną za kg są pomijane."""
+    text = text_of(page)
+    name_re = re.compile(r"(?:animonda\s+)?(?:" + match + r")[^,]{0,60}?,\s*(?:(\d+)\s*x\s*)?(\d+(?:,\d+)?)\s*(kg|g)\b", re.I)
+    tail_re = re.compile(PRICE.pattern + r"\s*" + PRICE.pattern + r"\s*/\s*kg(?:\s*" + PRICE.pattern + ")?")
+    cards = {}
+    for m in name_re.finditer(text):
+        count = int(m.group(1) or 1)
+        grams = float(m.group(2).replace(",", "."))
+        can_g = int(round(grams * (1000 if m.group(3).lower() == "kg" else 1)))
+        t = tail_re.search(text, m.end(), m.end() + 400)
+        if not t or can_g <= 0:
+            continue
+        price, per_kg = to_float(t.group(1), t.group(2)), to_float(t.group(3), t.group(4))
+        abo = to_float(t.group(5), t.group(6)) if t.group(5) else None
+        if abs(per_kg - price / (count * can_g / 1000)) > 0.03 * per_kg:
+            continue
+        name = re.sub(r"\s+", " ", text[m.start():m.end()]).strip()
+        old = cards.get(name)
+        if old is None or price < old["price"]:
+            cards[name] = {"name": name, "count": count, "can_g": can_g, "price": price,
+                           "abo": abo if abo and abo < price else None}
+    return list(cards.values())

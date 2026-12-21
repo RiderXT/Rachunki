@@ -49,6 +49,25 @@ def test_rejects_non_https():
     raise AssertionError("powinno odrzucić http")
 
 
+LISTING = ("<html><body>animonda Carny karma dla kotów 7 opcji animonda Carny Kitten, 12 x 200 g Pakiet mieszany (4 smaki) "
+           "56,96 zł 23,72 zł / kg 54,11 zł Pusto: 3.9 / 5 ( 1778 ) Dodaj do koszyka "
+           "animonda Carny Kitten, 12 x 400 g Drób i wołowina 71,96 zł 15,00 zł / kg 68,36 zł Dodaj "
+           "animonda Carny Kitten, 24 x 200 g 109,00 zł 22,71 zł / kg "
+           "animonda Carny Adult, 12 x 400 g Pakiet mieszany Drób (6 smaków) -7.66% pojedynczo 103,92 zł osobno 95,96 zł 20,00 zł / kg 91,16 zł "
+           "animonda Carny Kitten, 6 x 400 g 99,99 zł 1,00 zł / kg "
+           "animonda Carny Kitten, 12 x 200 g Pakiet mieszany (4 smaki) 57,50 zł 23,96 zł / kg</body></html>")
+
+
+def test_listing_finds_all_sizes_and_skips_other_lines():
+    cards = {c["name"]: c for c in prices.parse_listing(LISTING, "Carny Kitten")}
+    assert set(cards) == {"animonda Carny Kitten, 12 x 200 g", "animonda Carny Kitten, 12 x 400 g",
+                          "animonda Carny Kitten, 24 x 200 g"}, list(cards)
+    assert cards["animonda Carny Kitten, 12 x 200 g"]["price"] == 56.96      # tańsza z dwóch kart
+    assert cards["animonda Carny Kitten, 12 x 200 g"]["abo"] == 54.11
+    assert cards["animonda Carny Kitten, 12 x 400 g"]["count"] == 12 and cards["animonda Carny Kitten, 12 x 400 g"]["can_g"] == 400
+    assert cards["animonda Carny Kitten, 24 x 200 g"]["abo"] is None
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

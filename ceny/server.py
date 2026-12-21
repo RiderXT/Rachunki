@@ -4,6 +4,7 @@
 i wysyła powiadomienie, gdy koszt za kilogram spada wyraźnie poniżej typowego."""
 import json
 import os
+import re
 import sqlite3
 import statistics
 import threading
@@ -24,6 +25,7 @@ SETTINGS = {"monthly_kg": 12.0, "use_abo": False, "ship_cost": 0.0, "free_from":
             "threshold_pct": 5, "interval_h": 6, "notify": "", "typical": 0.0}
 LOCK = threading.Lock()                                    # sprawdzanie i alerty nie mogą się nakładać
 KEEP_DAYS = 365
+STALE_DAYS = 3
 
 
 @contextmanager
@@ -36,6 +38,10 @@ def conn():
     c.execute("""CREATE TABLE IF NOT EXISTS prices (id INTEGER PRIMARY KEY AUTOINCREMENT, variant_id INTEGER NOT NULL,
         ts TEXT NOT NULL, price REAL NOT NULL, abo REAL)""")
     c.execute("CREATE INDEX IF NOT EXISTS prices_v ON prices (variant_id, ts)")
+    c.execute("""CREATE TABLE IF NOT EXISTS sources (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+        url TEXT NOT NULL, match TEXT NOT NULL, checked TEXT, error TEXT)""")
+    if "source_id" not in [r[1] for r in c.execute("PRAGMA table_info(variants)")]:
+        c.execute("ALTER TABLE variants ADD COLUMN source_id INTEGER")
     c.execute("""CREATE TABLE IF NOT EXISTS snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL,
         per_kg REAL NOT NULL, total REAL NOT NULL, grams INTEGER NOT NULL, basket TEXT NOT NULL)""")
     c.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
@@ -90,6 +96,8 @@ def packs(c, settings):
         p = latest(c, v["id"])
         if not p:
             continue
+        if v["source"] == "auto" and datetime.fromisoformat(p["ts"]) < now() - timedelta(days=STALE_DAYS):
+            continue                                       # oferta zniknęła z listy sklepu - nie liczymy starej ceny
         price = p["abo"] if settings["use_abo"] and p["abo"] else p["price"]
         out.append({"id": v["id"], "name": v["name"], "grams": v["count"] * v["can_g"], "price": price})
     return out
@@ -160,12 +168,49 @@ def snapshot_and_alert(c, settings, sender=notify.send, at=None):
     return best
 
 
+def check_source(c, src):
+    """Przeszukuje listę produktów sklepu i zapisuje ceny wszystkich pasujących ofert (każdy rozmiar paczki)."""
+    stamp = now().isoformat(sep=" ")
+    try:
+        cards = prices.parse_listing(prices.fetch(src["url"]), src["match"])
+        if not cards:
+            raise ValueError("Na liście nie znalazłem żadnych pasujących ofert.")
+    except (ValueError, re.error) as e:
+        c.execute("UPDATE sources SET checked=?, error=? WHERE id=?", [stamp, str(e), src["id"]])
+        return
+    seen = set()
+    for card in cards:
+        row = c.execute("SELECT id FROM variants WHERE source_id=? AND name=?", [src["id"], card["name"]]).fetchone()
+        if row:
+            vid = row["id"]
+            c.execute("UPDATE variants SET count=?, can_g=?, checked=?, error=NULL WHERE id=?",
+                      [card["count"], card["can_g"], stamp, vid])
+        else:
+            vid = c.execute("INSERT INTO variants (name, url, source, count, can_g, source_id, checked) VALUES (?,?,?,?,?,?,?)",
+                            [card["name"], src["url"], "auto", card["count"], card["can_g"], src["id"], stamp]).lastrowid
+        c.execute("INSERT INTO prices (variant_id, ts, price, abo) VALUES (?,?,?,?)", [vid, stamp, card["price"], card["abo"]])
+        seen.add(vid)
+    for r in c.execute("SELECT id FROM variants WHERE source_id=?", [src["id"]]).fetchall():
+        if r["id"] not in seen:
+            c.execute("UPDATE variants SET checked=?, error=? WHERE id=?",
+                      [stamp, "Nie widać tej oferty na liście sklepu.", r["id"]])
+    c.execute("UPDATE sources SET checked=?, error=NULL WHERE id=?", [stamp, src["id"]])
+
+
 def check_all(force=False):
     """Sprawdza warianty, których czas minął, potem liczy koszyk i alert."""
     with LOCK, conn() as c:
         settings = load_settings(c)
         limit = now() - timedelta(hours=max(1, settings["interval_h"]))
         first = True
+        for src in [dict(r) for r in c.execute("SELECT * FROM sources")]:
+            if not force and src["checked"] and datetime.fromisoformat(src["checked"]) > limit:
+                continue
+            if not first:
+                time.sleep(3)
+            first = False
+            check_source(c, src)
+            c.commit()
         for v in [dict(r) for r in c.execute("SELECT * FROM variants WHERE active=1 AND source='zooplus' AND url IS NOT NULL")]:
             if not force and v["checked"] and datetime.fromisoformat(v["checked"]) > limit:
                 continue
@@ -190,8 +235,9 @@ def data():
                              "price_ts": p["ts"] if p else None,
                              "per_kg": round(optimizer.per_kg(price, grams), 2) if price else None})
         usual, how = typical(c, settings)
+        sources = [dict(r) for r in c.execute("SELECT * FROM sources ORDER BY id")]
         history = [dict(r) for r in c.execute("SELECT ts, per_kg, total FROM snapshots ORDER BY ts DESC LIMIT 120")][::-1]
-        return {"settings": settings, "variants": variants, "basket": basket(c, settings), "typical": usual,
+        return {"settings": settings, "sources": sources, "variants": variants, "basket": basket(c, settings), "typical": usual,
                 "typical_how": how, "history": history}
 
 
@@ -209,6 +255,30 @@ def add_variant(body):
     with conn() as c:
         c.execute("INSERT INTO variants (name, url, source, count, can_g) VALUES (?,?,?,?,?)",
                   [name, url, source, count, can_g])
+
+
+def add_source(body):
+    name = str(body.get("name") or "").strip()
+    url = str(body.get("url") or "").strip()
+    match = str(body.get("match") or name).strip()
+    if not name or not url.startswith("https://") or not match:
+        raise ValueError("Podaj nazwę, adres listy produktów (https://) i fragment nazwy produktu.")
+    try:
+        re.compile(match)
+    except re.error:
+        raise ValueError("Niepoprawny fragment nazwy.")
+    with conn() as c:
+        c.execute("INSERT INTO sources (name, url, match) VALUES (?,?,?)", [name, url, match])
+    threading.Thread(target=check_all, kwargs={"force": True}, daemon=True).start()
+
+
+def delete_source(body):
+    with conn() as c:
+        ids = [r[0] for r in c.execute("SELECT id FROM variants WHERE source_id=?", [int(body["id"])])]
+        for vid in ids:
+            c.execute("DELETE FROM prices WHERE variant_id=?", [vid])
+        c.execute("DELETE FROM variants WHERE source_id=?", [int(body["id"])])
+        c.execute("DELETE FROM sources WHERE id=?", [int(body["id"])])
 
 
 def delete_variant(body):
@@ -271,7 +341,7 @@ def diag(query):
     return out
 
 
-ACTIONS = {"/api/variant": add_variant, "/api/variant-delete": delete_variant, "/api/variant-toggle": toggle_variant,
+ACTIONS = {"/api/source": add_source, "/api/source-delete": delete_source, "/api/variant": add_variant, "/api/variant-delete": delete_variant, "/api/variant-toggle": toggle_variant,
            "/api/price": manual_price, "/api/settings": settings_action, "/api/check": check_now,
            "/api/test-notify": test_notify}
 

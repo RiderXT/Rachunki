@@ -61,21 +61,30 @@ function render(){
       (b.shipping?`<div class="row"><div>Dostawa</div><div>${zl(b.shipping)}</div></div>`:'')+
       (b.over_g>0?`<div class="row"><small>Nadwyżka ponad zapotrzebowanie</small><small>${kg(b.over_g)}</small></div>`:'');
   }
-  const vs=D.variants.map(v=>`<div class="row"><div><b>${esc(v.name)}</b> <span class="tag">${v.source==='zooplus'?'zooplus':'ręcznie'}</span><br>
+  const vs=D.variants.map(v=>`<div class="row"><div><b>${esc(v.name)}</b> <span class="tag">${v.source==='auto'?'z listy sklepu':v.source==='zooplus'?'zooplus':'ręcznie'}</span><br>
       <small>${v.count}×${v.can_g} g = ${kg(v.grams)} ${v.active?'':'· wyłączony'}</small>
       ${v.error?`<br><small class="bad">${esc(v.error)}</small>`:''}
       <br><small>${v.price_ts?'cena z '+esc(v.price_ts.slice(0,16)):'brak ceny'}</small></div>
       <div>${zl(v.price)}${v.abo?`<br><small>abo ${zl(v.abo)}</small>`:''}<br><small>${v.per_kg?zl(v.per_kg)+'/kg':''}</small><br>
-      ${v.source==='manual'?`<button class="link" data-price="${v.id}">Wpisz cenę</button>`:`<button class="link" data-diag="${v.id}">Diagnostyka</button>`}
+      ${v.source==='manual'?`<button class="link" data-price="${v.id}">Wpisz cenę</button>`:v.source==='auto'?'':`<button class="link" data-diag="${v.id}">Diagnostyka</button>`}
       <button class="link" data-toggle="${v.id}" data-on="${v.active?0:1}">${v.active?'Wyłącz':'Włącz'}</button>
       <button class="link" data-del="${v.id}">Usuń</button></div></div>`).join('');
   $('#main').innerHTML=`
   <div class="card"><h3>Najlepszy zakup</h3>${best}</div>
   <div class="card"><h3>Historia kosztu za kg</h3>${spark(D.history)}</div>
+  <div class="card"><h3>Przeszukiwanie sklepu</h3>
+    <small>Aplikacja sama znajduje na liście produktów wszystkie oferty o pasującej nazwie (każdy rozmiar i rodzaj paczki) i wybiera najkorzystniejszą.</small>
+    ${D.sources.map(x=>`<div class="row"><div><b>${esc(x.name)}</b><br><small>szukam: ${esc(x.match)}</small>
+      <br><small>${x.checked?'sprawdzono '+esc(x.checked.slice(0,16)):'jeszcze nie sprawdzono'}</small>${x.error?`<br><small class="bad">${esc(x.error)}</small>`:''}</div>
+      <div><button class="link" data-srcdel="${x.id}">Usuń</button></div></div>`).join('')}
+    <label>Nazwa<input id="sn" placeholder="Carny Kitten"></label>
+    <label>Adres listy produktów w zooplus.pl<input id="su" placeholder="https://www.zooplus.pl/shop/koty/…"></label>
+    <label>Fragment nazwy produktu (domyślnie jak nazwa)<input id="sm" placeholder="Carny Kitten"></label>
+    <div class="row"><span></span><button id="adds" class="main">Dodaj przeszukiwanie</button></div></div>
   <div class="card"><h3>Warianty</h3>${vs||'<small>Nie dodano jeszcze wariantów.</small>'}
     <div class="row"><button id="check" class="main">Sprawdź ceny teraz</button><small>Strony sklepu są czytane spokojnie, jeden wariant co kilka sekund.</small></div>
     ${diag?`<pre>${esc(diag)}</pre>`:''}</div>
-  <div class="card"><h3>Dodaj wariant</h3>
+  <div class="card"><h3>Dodaj pojedynczą ofertę lub cenę ręczną (np. Allegro)</h3>
     <label>Nazwa (np. „Carny Kitten 12 x 400 g”)<input id="vn"></label>
     <label>Adres strony produktu w zooplus.pl (puste = cena wpisywana ręcznie)<input id="vu" placeholder="https://www.zooplus.pl/…"></label>
     <div class="two"><label>Puszek w paczce<input id="vc" type="number" min="1" placeholder="z nazwy"></label>
@@ -92,6 +101,8 @@ function render(){
     <label class="check"><input id="s_abo" type="checkbox" ${s.use_abo?'checked':''}> Licz ceny z ABOnamentem (jeśli są)</label>
     <label>Telefon do powiadomień<select id="s_not"><option value="">— wybierz —</option>${phones.map(p=>`<option ${p===s.notify?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
     <div class="row"><button id="tn">Wyślij test</button><button id="save" class="main">Zapisz</button></div></div>`;
+  $('#adds').onclick=()=>post('api/source',{name:$('#sn').value,url:$('#su').value,match:$('#sm').value});
+  document.querySelectorAll('[data-srcdel]').forEach(b=>b.onclick=()=>confirm('Usunąć przeszukiwanie wraz ze znalezionymi wariantami?')&&post('api/source-delete',{id:b.dataset.srcdel}));
   $('#addv').onclick=()=>post('api/variant',{name:$('#vn').value,url:$('#vu').value,count:$('#vc').value,can_g:$('#vg').value});
   $('#check').onclick=async()=>{await post('api/check');setTimeout(load,15000)};
   $('#save').onclick=()=>post('api/settings',{monthly_kg:$('#s_kg').value,over_pct:$('#s_over').value,ship_cost:$('#s_ship').value,
