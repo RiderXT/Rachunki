@@ -1,5 +1,5 @@
 name: Ceny karmy
-version: "0.1.1"
+version: "0.1.2"
 slug: ceny_karmy
 description: Śledzi ceny karmy w różnych paczkach, wybiera najtańszy zakup i powiadamia o okazji
 url: https://github.com/RiderXT/Rachunki

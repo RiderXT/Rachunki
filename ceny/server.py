@@ -247,16 +247,28 @@ def test_notify(body):
 
 
 def diag(query):
-    """Diagnostyka odczytu: co aplikacja widzi na stronie wariantu (do poprawiania parsera)."""
-    with conn() as c:
-        v = c.execute("SELECT * FROM variants WHERE id=?", [int(query.get("id", 0))]).fetchone()
-    if not v or not v["url"]:
-        raise ValueError("Wariant bez adresu.")
-    page = prices.fetch(v["url"])
+    """Diagnostyka odczytu: co aplikacja widzi na stronie (do poprawiania parsera). id wariantu albo adres
+    strony zooplus; grep to wyrażenie regularne, którego fragmenty tekstu zwracamy."""
+    from urllib.parse import unquote, urlparse
+    url = unquote(query.get("url", ""))
+    if url:
+        host = urlparse(url).hostname or ""
+        if not (host == "zooplus.pl" or host.endswith(".zooplus.pl")):
+            raise ValueError("Diagnostyka czyta tylko strony zooplus.pl.")
+    else:
+        with conn() as c:
+            v = c.execute("SELECT * FROM variants WHERE id=?", [int(query.get("id", 0))]).fetchone()
+        if not v or not v["url"]:
+            raise ValueError("Wariant bez adresu.")
+        url = v["url"]
+    page = prices.fetch(url)
     text = prices.text_of(page)
-    parsed = prices.parse(page)
-    return {"url": v["url"], "bytes": len(page), "parsed": parsed, "text_start": text[:1500],
-            "around_zl": [text[max(0, m.start() - 80):m.end() + 40] for m in prices.PRICE.finditer(text)][:12]}
+    out = {"url": url, "bytes": len(page), "parsed": prices.parse(page), "text_start": text[:600],
+           "around_zl": [text[max(0, m.start() - 80):m.end() + 40] for m in prices.PRICE.finditer(text)][:6]}
+    if query.get("grep"):
+        import re
+        out["grep"] = [text[max(0, m.start() - 150):m.end() + 250] for m in re.finditer(unquote(query["grep"]), text)][:12]
+    return out
 
 
 ACTIONS = {"/api/variant": add_variant, "/api/variant-delete": delete_variant, "/api/variant-toggle": toggle_variant,
