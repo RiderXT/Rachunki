@@ -121,6 +121,13 @@ def parse(page):
         out["abo"] = to_float(m.group(1), m.group(2))
     if out["price"] is None and out["found"]:
         out["price"], out["method"] = out["found"][0], "tekst"
+    if out["abo"] is None:
+        # zooplus pokazuje cenę, cenę za kg i cenę w abonamencie (zielona ikona) bez słowa "abonament"
+        m = re.search(PRICE.pattern + r"\s*" + PRICE.pattern + r"\s*/\s*kg\s*" + PRICE.pattern, text)
+        if m:
+            first, third = to_float(m.group(1), m.group(2)), to_float(m.group(5), m.group(6))
+            if out["price"] in (None, first) and 0.7 * first <= third < first:
+                out["price"], out["abo"] = first, third
     if out["title"] is None:
         t = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", page)
         out["title"] = text_of(t.group(1)) if t else None

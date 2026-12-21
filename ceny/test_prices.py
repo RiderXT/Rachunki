@@ -20,6 +20,15 @@ def test_text_fallback_and_thousands():
     assert p["price"] == 1071.96 and p["method"] == "tekst" and p["abo"] == 68.36
 
 
+ZOO = ("<html><body><h1>animonda Carny Kitten, 12 x 200 g</h1><div>Wariant (7 opcji) Baby-Paté (pasztet) "
+       "56,96 zł 23,72 zł / kg 51,28 zł Drób i wołowina 56,96 zł 23,72 zł / kg 51,28 zł</div></body></html>")
+
+
+def test_zooplus_layout_without_abo_word():
+    p = prices.parse(ZOO)
+    assert p["price"] == 56.96 and p["abo"] == 51.28, p
+
+
 def test_no_price():
     p = prices.parse("<html><body>brak</body></html>")
     assert p["price"] is None and p["found"] == []
