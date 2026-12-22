@@ -54,6 +54,7 @@ textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;borde
 .plnow{position:absolute;top:0;bottom:0;width:2px;background:#e8c15a;z-index:2;opacity:.8}
 .ppr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #16213a}.ppr .pn{flex:1 1 150px;min-width:0}.ppr .pn b{display:block;font-size:13px}.ppr img{width:28px;height:28px;object-fit:contain}
 .pch{display:flex;gap:4px;flex-wrap:wrap}.pc{min-width:34px;height:30px;padding:0 8px;border-radius:8px;border:1px solid #1f2c47;background:#0d1424;color:#c3cde0;font:700 12px system-ui}.pc.au{background:#08689b;border-color:#08689b;color:#fff}
+.pb.sel{outline:2px solid #fff;outline-offset:-2px}.plr.dz{background:#122240}.pb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.plr .pll{position:sticky}.pz .pc{min-width:40px}
 .vt.sel{background:#08689b;border-color:#08689b;color:#fff}.vt.sel small{background:rgba(255,255,255,.2);color:#fff}
 .vmini b{font-size:17px}.vmini>div{padding:8px 10px}
 .mb{height:8px;border-radius:4px;background:#1a243a;min-width:60px;flex:1}.mb i{display:block;height:8px;border-radius:4px;background:#4aa8ff}.ar{border-top:1px solid #1f2c47}.arh{display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer}.arh img{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:none}.arn{flex:1.2;min-width:0}.arb{flex:1;display:flex;flex-direction:column;gap:5px}.arb .mb{flex:none;width:100%}.arv{display:flex;flex-direction:column;align-items:flex-end;font-size:13px;min-width:62px;flex:none}.arx{padding:0 0 10px 0}.htabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.ht{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;border-radius:12px;border:1px solid #2a3b5e;background:#0a101e;color:#c3cde0;cursor:pointer;min-width:60px}.ht img{width:38px;height:38px;border-radius:8px}.ht small{font-weight:800;color:#8e9ab3}.ht.on{border-color:#4aa8ff;background:#13233f}.ht.on small{color:#4aa8ff}.hbox{padding:8px 0 0}.hbn{display:flex;align-items:center;gap:8px}.hbn img{width:34px;height:34px;border-radius:8px}.eqr{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px}.eqn{flex:1.4;min-width:0}.eqr .mb{flex:1.2}.eqr b{min-width:34px;text-align:right}.cmp{padding:10px 0;border-top:1px solid #1f2c47}.cr{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px}.cu{position:relative;width:36px;height:36px;border-radius:7px;border:1px solid #2a3b5e;background:#0a101e;overflow:hidden;font-size:8px;display:inline-block}.cu.s{width:26px;height:26px}.cu img{width:100%;height:100%;object-fit:cover}.cu i{position:absolute;right:1px;bottom:1px;padding:0 3px;border-radius:4px;background:#000b;font:800 11px/14px system-ui;font-style:normal;color:#fff}.sp{width:10px}.pbx{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:11px;font-weight:700;color:#e8c15a;cursor:pointer}.pbx input{width:auto;margin:0}.tg{display:grid;grid-template-columns:1fr auto auto;gap:7px 16px;align-items:baseline}.th1{font-size:11px;font-weight:700;color:#8e9ab3;text-align:right}.ts{grid-column:1/-1;margin-top:10px;font-size:11px;font-weight:800;letter-spacing:1px;color:#5cb8e6;border-bottom:1px solid #1f2c47;padding-bottom:4px}.tn{font-weight:700}.tt1{text-align:right;font-weight:800;white-space:nowrap}.tt2{text-align:right;color:#4fe0b0;font-weight:700;white-space:nowrap}.tg{font-size:14px}.tb{border-top:1px solid #1f2c47;padding-top:7px;color:#ffc531}.pr{margin-top:8px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.bzy{padding:8px 0;border-top:1px solid #1f2c47}.bzy img{width:22px;height:22px;vertical-align:middle;border-radius:4px}.vi.cl{cursor:pointer}.vw{border-top:1px solid #1f2c47}.vw .vi{border-top:0}.vx{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.vxg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 22px}.vst{display:flex;justify-content:space-between;gap:10px;font-size:13px;white-space:nowrap}.vst b{margin-left:auto}.vst span:last-child{color:#c3cde0}.vxs{margin-top:8px;padding-top:8px;border-top:1px solid #1f2c47;font-size:13px}
@@ -295,62 +296,117 @@ function tabWars(p){
 const money=n=>n>=1e9?(n/1e9).toFixed(2)+' mld':n>=1e6?(n/1e6).toFixed(1)+' mln':n>=1e3?Math.round(n/1e3)+' tys.':String(n);
 const left=sec=>{sec=Math.max(0,sec);const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?`${d} d ${h} h`:h?`${h} h ${m} min`:`${m} min`};
 
-let PLAN=(()=>{try{return JSON.parse(localStorage.getItem('plan'))||{}}catch(e){return {}}})(),PLC={};
+let PLAN=(()=>{try{return JSON.parse(localStorage.getItem('plan'))||{}}catch(e){return {}}})(),PLC={sx:0,sel:null};
 const plSave=()=>{try{localStorage.setItem('plan',JSON.stringify(PLAN))}catch(e){}};
 const PLR=['Wojska','Maszyny oblężnicze','Zaklęcia'],plLane=c=>PLR.includes(c)?'L':c==='Zwierzaki'?'Pe':'B';
+const plPX=()=>{const x=+localStorage.getItem('plpx');return x>=8&&x<=300?x:84},plSetPX=x=>{try{localStorage.setItem('plpx',String(Math.round(Math.min(300,Math.max(8,x)))))}catch(e){}};
+const plKind=l=>l[0]==='B'?'builder':l==='L'?'lab':null;
+function hEnd(st,D,lvl,c0){let t=st,w=D,k=t<c0?0:Math.floor((t-c0)/86400),n=0;
+  while(w>0&&n++<400){const ws=c0+k*86400,we=ws+3600;
+    if(t<ws){const g=ws-t;if(w<=g)return Math.round(t+w);w-=g;t=ws}
+    if(t<we){const cap=(we-t)*(1+lvl);if(w<=cap)return Math.round(t+w/(1+lvl));w-=cap;t=we}
+    k++}
+  return Math.round(t+w)}
+function plSchedule(P){const {S,lanes,base,hp}=PLC,start={},end={};let ok=false;
+  for(let it=0;it<40;it++){let ch=false;
+    lanes.forEach(l=>{let cur=base[l];(P[l]||[]).forEach(k=>{const s=S[k],dep=s.prev?(end[s.prev]||0):0,st=Math.max(cur,dep),kd=plKind(l),h=kd&&PLAN.h&&PLAN.h[k]&&hp[kd],
+      en=h?hEnd(st,s.time,h.lvl,h.c0):st+s.time;
+      if(start[k]!==st||end[k]!==en){start[k]=st;end[k]=en;ch=true}cur=en})});
+    if(!ch){ok=true;break}}
+  return {start,end,ok}}
 function planView(v){
-  const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1);
-  const lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),'L','Pe'],PX=84;
+  const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1),PX=plPX();
+  const lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),'L','Pe'];
   const S={},cnt={},units=[];
   (v.plan||[]).forEach(([cat,name,res,lvl,n,st])=>{for(let i=0;i<n;i++){const u={cat,name,res,lvl,steps:[]};let prev=null;
     st.forEach(([t,c,tm])=>{const k0=name+'|'+t,j=cnt[k0]||0;cnt[k0]=j+1;const key=k0+'|'+j;S[key]={key,u,t,cost:c,time:tm,prev,cat,name,res};u.steps.push(key);prev=key});units.push(u)}});
-  // trwające budowy wypełniają tory automatycznie
   const base={},auto={};lanes.forEach(l=>{base[l]=0;auto[l]=[]});
   const busy=v.busy.filter(b=>b[2]>0&&b[3]!=='Baza budowniczego'&&b[3]!=='Pomocnicy');
-  const bl=busy.filter(b=>plLane(b[3])==='B').sort((a,b)=>b[2]-a[2]);
-  bl.slice(0,nB).forEach((b,i)=>auto['B'+(i+1)].push(b));
+  busy.filter(b=>plLane(b[3])==='B').sort((a,b)=>b[2]-a[2]).slice(0,nB).forEach((b,i)=>auto['B'+(i+1)].push(b));
   ['L','Pe'].forEach(l=>{const x=busy.filter(b=>plLane(b[3])===l).sort((a,b)=>b[2]-a[2])[0];if(x)auto[l].push(x)});
   lanes.forEach(l=>auto[l].forEach(b=>{base[l]=Math.max(base[l],b[2])}));
-  // plan użytkownika: odrzuć wpisy, których już nie ma, ze złego toru albo bez poprzedniego poziomu
-  const P={};let seen=new Set(),changed=false;PLAN.lanes=PLAN.lanes||{};
-  lanes.forEach(l=>{P[l]=[];(PLAN.lanes[l]||[]).forEach(k=>{const s=S[k];
-    if(s&&plLane(s.cat)===l.replace(/\d+$/,'')&&(!s.prev||seen.has(s.prev))&&!seen.has(k)){P[l].push(k);seen.add(k)}else changed=true})});
-  Object.keys(PLAN.lanes).forEach(l=>{if(!lanes.includes(l)&&(PLAN.lanes[l]||[]).length)changed=true});
-  if(changed){PLAN.lanes=P;plSave()}
-  const start={},end={};
-  for(let it=0;it<30;it++){let ch=false;
-    lanes.forEach(l=>{let cur=base[l];P[l].forEach(k=>{const s=S[k],dep=s.prev?(end[s.prev]||0):0,st=Math.max(cur,dep),en=st+s.time;
-      if(start[k]!==st||end[k]!==en){start[k]=st;end[k]=en;ch=true}cur=en})});
-    if(!ch)break}
-  const laneEnd={};lanes.forEach(l=>{laneEnd[l]=P[l].length?end[P[l][P[l].length-1]]:base[l]});
-  PLC={S,laneEnd,lanes,P};
-  const maxEnd=Math.max(0,...lanes.map(l=>laneEnd[l])),days=Math.max(14,Math.ceil(maxEnd/86400)+3),W=days*PX;
+  const hp={};['builder','lab'].forEach(k=>{const h=v.helpers&&v.helpers[k];if(h&&h.lvl)hp[k]={lvl:h.lvl,c0:h.cooldown||0}});
+  // porządkowanie zapisanego planu
+  PLAN.lanes=PLAN.lanes||{};PLAN.h=PLAN.h||{};
+  const orig=JSON.stringify(PLAN.lanes),seen=new Set(),P={};
+  lanes.forEach(l=>{P[l]=(PLAN.lanes[l]||[]).filter(k=>{if(!S[k]||seen.has(k)||plLane(S[k].cat)!==l.replace(/\d+$/,''))return false;seen.add(k);return true})});
+  for(let go=true;go;){go=false;const all=new Set(Object.values(P).flat());lanes.forEach(l=>{const f=P[l].filter(k=>!S[k].prev||all.has(S[k].prev));if(f.length!==P[l].length){P[l]=f;go=true}})}
+  const allK=new Set(Object.values(P).flat());let ch2=false;Object.keys(PLAN.h).forEach(k=>{if(!allK.has(k)){delete PLAN.h[k];ch2=true}});
+  if(JSON.stringify(P)!==orig||ch2){PLAN.lanes=P;plSave()}
+  Object.assign(PLC,{S,lanes,base,hp,P,PX});
+  const {start,end}=plSchedule(P);PLC.start=start;PLC.end=end;
+  const laneEnd={};lanes.forEach(l=>{laneEnd[l]=P[l].length?Math.max(base[l],end[P[l][P[l].length-1]]):base[l]});PLC.laneEnd=laneEnd;
+  const maxEnd=Math.max(0,...lanes.map(l=>laneEnd[l])),days=Math.max(14,Math.ceil(maxEnd/86400)+3),W=days*PX;PLC.days=days;
   const d0=new Date(now0*1000);d0.setHours(0,0,0,0);const ts0=d0.getTime()/1000,off=(ts0-now0)/86400*PX;
-  const wd=['ndz','pon','wt','śr','czw','pt','sob'];
-  const hdr=Array.from({length:days+1},(_,k)=>{const dt=new Date((ts0+k*86400)*1000),x=off+k*PX;return x<-PX+8?'':`<span style="left:${Math.max(x,0)}px">${wd[dt.getDay()]}<br>${String(dt.getDate()).padStart(2,'0')}.${String(dt.getMonth()+1).padStart(2,'0')}</span>`}).join('');
-  const blk=(x0,x1,cls,name,sub,key)=>{const w=Math.max(34,(x1-x0)/86400*PX-2);return `<div class="pb ${cls}" style="left:${x0/86400*PX+39}px;width:${w}px" ${key?`data-act="prem" data-k="${esc(key)}"`:''} title="${esc(name+' '+sub)}">${w>=60?icoq(name):''}<div><b>${esc(name)}</b><small>${esc(sub)}</small></div></div>`};
-  const rows=lanes.map(l=>`<div class="plr" style="width:${W+38}px"><div class="pll" style="position:sticky">${l}</div>${
+  const wd=['ndz','pon','wt','śr','czw','pt','sob'],step=PX>=40?1:PX>=20?2:7;
+  const hdr=Array.from({length:Math.ceil(days/step)+1},(_,q)=>{const k=q*step,dt=new Date((ts0+k*86400)*1000),x=off+k*PX;return x<-PX*step+8?'':`<span style="left:${Math.max(x,0)+38}px">${PX>=40?wd[dt.getDay()]+'<br>':''}${String(dt.getDate()).padStart(2,'0')}.${String(dt.getMonth()+1).padStart(2,'0')}</span>`}).join('');
+  // pomocnik przypisany jednocześnie do kilku ulepszeń tego samego rodzaju
+  const warn=new Set();['builder','lab'].forEach(kd=>{const fl=Object.keys(PLAN.h).filter(k=>allK.has(k)&&plKind(lanes.find(l=>P[l].includes(k)))===kd).sort((a,b)=>start[a]-start[b]);
+    for(let q=1;q<fl.length;q++)for(let r=0;r<q;r++)if(start[fl[q]]<end[fl[r]]){warn.add(fl[q]);warn.add(fl[r])}});
+  const blk=(x0,x1,cls,name,sub,key)=>{const w=Math.max(6,(x1-x0)/86400*PX-2);return `<div class="pb ${cls}${key&&PLC.sel===key?' sel':''}" style="left:${x0/86400*PX+39}px;width:${w}px" ${key?`data-act="psel" data-k="${esc(key)}"`:''} title="${esc(name+' '+sub)}">${w>=70?icoq(name):''}${w>=44?`<div><b>${esc(name)}</b><small>${esc(sub)}</small></div>`:''}</div>`};
+  const rows=lanes.map(l=>`<div class="plr" data-lane="${l}" style="width:${W+38}px"><div class="pll">${l}</div>${
     auto[l].map(b=>blk(0,b[2],'au',b[0],'→'+b[1]+' · '+left(b[2]))).join('')}${
-    P[l].map(k=>{const s=S[k];return blk(start[k],end[k],'pl',s.name,'→'+s.t+' · '+left(s.time),k)}).join('')}</div>`).join('');
+    P[l].map(k=>{const s=S[k];return blk(start[k],end[k],'pl',s.name,(PLAN.h[k]?'⚡':'')+(warn.has(k)?'⚠':'')+'→'+s.t+' · '+dur0p(end[k]-start[k]),k)}).join('')}</div>`).join('');
   const grid=`background-image:repeating-linear-gradient(90deg,#16213a 0,#16213a 1px,transparent 1px,transparent ${PX}px);background-position:${off+38}px 0`;
-  const used=new Set(Object.values(P).flat());
-  // pula: kolejny nieplanowany poziom każdej sztuki
+  const used=allK;
   const groups={};
   units.forEach(u=>{const k=u.steps.find(x=>!used.has(x));if(!k)return;const s=S[k],g=s.cat+'|'+s.name+'|'+s.t;(groups[g]=groups[g]||{s,keys:[]}).keys.push(k)});
   const byCat={};Object.values(groups).forEach(g=>{(byCat[g.s.cat]=byCat[g.s.cat]||[]).push(g)});
   const RC2={'Złoto':'#f4c04e','Eliksir':'#e070f0','Mroczny eliksir':'#a98bff'};
-  const chips=s=>{const t=plLane(s.cat),ls=lanes.filter(l=>l.replace(/\d+$/,'')===t);return ls.map(l=>`<button class="pc" data-act="padd" data-l="${l}" data-k="@K@">${l}</button>`).join('')};
+  const chips=s=>{const t=plLane(s.cat);return lanes.filter(l=>l.replace(/\d+$/,'')===t).map(l=>`<button class="pc" data-act="padd" data-l="${l}" data-k="@K@">${l}</button>`).join('')};
   const pool=ORDER_PL().filter(c=>byCat[c]).map(c=>`<details class="card vc"><summary><span><b>${esc(c)}</b></span><span class="vs2 m">${byCat[c].reduce((a,g)=>a+g.keys.length,0)} szt.</span></summary>${byCat[c].map(g=>{const s=g.s,k=g.keys[0];
     return `<div class="ppr"><div>${icoq(s.name)}</div><div class="pn"><b>${esc(s.name)}${g.keys.length>1?' ×'+g.keys.length:''}</b><span class="m">→ ${s.t} · ${dur0p(s.time)} · <span style="color:${RC2[s.res]||'#eef2fb'}">${money(s.cost)}</span></span></div><div class="pch"><button class="pc au" data-act="padd" data-l="auto" data-k="${esc(k)}">auto</button>${chips(s).replace(/@K@/g,esc(k))}</div></div>`}).join('')}</details>`).join('');
-  const tot={};Object.values(P).flat().forEach(k=>{const s=S[k];tot[s.res]=(tot[s.res]||0)+s.cost});
-  const nPl=Object.values(P).flat().length,fin=maxEnd?new Date((now0+maxEnd)*1000).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+  const tot={};[...allK].forEach(k=>{const s=S[k];tot[s.res]=(tot[s.res]||0)+s.cost});
+  const nPl=allK.size,fin=maxEnd?new Date((now0+maxEnd)*1000).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+  const when=x=>new Date((now0+x)*1000).toLocaleString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  const sk=PLC.sel&&allK.has(PLC.sel)?PLC.sel:null;PLC.sel=sk;
+  let selCard='';
+  if(sk){const s=S[sk],l=lanes.find(x=>P[x].includes(sk)),kd=plKind(l),h=PLAN.h[sk],sv=s.time-(end[sk]-start[sk]);
+    selCard=`<section class="card" style="border-color:#e8c15a"><b>${esc(s.name)} → ${s.t}</b> <span class="m">· tor ${l} · ${dur0p(end[sk]-start[sk])}${h&&sv>0?' (−'+dur0p(sv)+' dzięki pomocnikowi)':''}</span>
+      <div class="m" style="margin-top:4px">start: ${when(start[sk])}<br>koniec: ${when(end[sk])}</div>${warn.has(sk)?'<div class="m" style="color:#ffb454;margin-top:4px">⚠ Pomocnik jest przypisany do kilku ulepszeń naraz – w grze obsłuży tylko jedno.</div>':''}
+      <div class="pch" style="margin-top:10px">${kd&&hp[kd]?`<button class="pc ${h?'au':''}" data-act="phelp" data-k="${esc(sk)}">⚡ Pomocnik ${h?'włączony':'wyłączony'} (poz. ${hp[kd].lvl})</button>`:`<span class="m">${kd?'Brak danych o pomocniku w eksporcie.':'Zwierzaki nie używają pomocnika.'}</span>`}<button class="pc" data-act="prem" data-k="${esc(sk)}">Usuń z planu</button><button class="pc" data-act="pdesel">Zamknij</button></div></section>`}
+  const hinfo=['builder','lab'].filter(k=>hp[k]).map(k=>`${k==='builder'?'Pomocnik budowniczego':'Pomocnik laboratorium'}: poz. ${hp[k].lvl}, następna aktywacja ${hp[k].c0>0?"za "+dur0p(hp[k].c0):"teraz"}`).join(' · ');
   return `<section class="card live"><div class="kick">PLANOWANIE</div><h2 style="font-size:20px;margin:4px 0 6px">Plan ulepszeń</h2>
-   <div class="m">Niebieskie kafelki to trwające budowy z eksportu, żółte to Twój plan. Dotknij żółtego kafelka, aby go usunąć (razem z kolejnymi poziomami tej sztuki). Czasy uwzględniają Gold Pass, bez pomocnika.</div>
+   <div class="m">Niebieskie kafelki to trwające budowy z eksportu, żółte to Twój plan. Dotknij żółtego kafelka, aby go wybrać (pomocnik, usuwanie). Przytrzymaj go przez chwilę i przeciągnij, aby zmienić tor lub kolejność. Czasy uwzględniają Gold Pass.</div>${hinfo?`<div class="m" style="margin-top:6px">${hinfo}</div>`:''}
    <div class="mini vmini" style="margin:12px 0 0"><div><small>W PLANIE</small><b>${nPl}</b></div><div><small>KONIEC OSTATNIEJ</small><b style="font-size:15px">${fin}</b></div>${Object.entries(tot).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}</div>
    ${nPl?`<div style="margin-top:10px"><button class="pc" data-act="pclr">Wyczyść plan</button></div>`:''}</section>
-   <section class="card"><div class="plt"><div class="pli" style="width:${W+38}px;${grid}"><div class="plh" style="padding-left:38px">${hdr.replace(/left:(-?[\d.]+)px/g,(m,x)=>`left:${+x+38}px`)}</div>${rows}<div class="plnow" style="left:38px"></div></div></div></section>
+   <section class="card"><div class="pch pz" style="margin-bottom:8px;align-items:center"><span class="m">Skala</span><button class="pc" data-act="pzoom" data-z="out">−</button><button class="pc" data-act="pzoom" data-z="in">+</button><button class="pc" data-act="pzoom" data-z="fit">Dopasuj</button><span class="m">lub szczypnij dwoma palcami</span></div>
+   <div class="plt"><div class="pli" style="width:${W+38}px;${grid}"><div class="plh">${hdr}</div>${rows}<div class="plnow" style="left:38px"></div></div></div></section>${selCard}
    <section class="card"><h2>Do zaplanowania</h2><div class="m">Wybierz tor budowniczego (B1…), albo „auto” – wtedy ulepszenie trafi na tor, który zwolni się najwcześniej.</div>${pool||'<div class="m" style="margin-top:8px">Wszystko jest już w planie albo ukończone.</div>'}</section>`;
 }
+// przeciąganie kafelków (przytrzymanie) i szczypanie do skalowania
+(()=>{let tm=null,dr=null,pz=null,raf=0;
+  const pt=e=>(e.touches&&(e.touches[0]||e.changedTouches[0]))||e;
+  const lanesUnder=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('.plr'):null};
+  function down(e){
+    if(e.touches&&e.touches.length===2&&e.target.closest&&e.target.closest('.plt')){clearTimeout(tm);dr=null;const a=e.touches[0],b=e.touches[1],pl=e.target.closest('.plt');
+      pz={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),px:plPX(),cx:(a.clientX+b.clientX)/2,sx:pl.scrollLeft,left:pl.getBoundingClientRect().left};return}
+    const b=e.target.closest&&e.target.closest('.pb.pl');if(!b||(e.touches&&e.touches.length>1))return;const p=pt(e);
+    dr={k:b.dataset.k,x0:p.clientX,y0:p.clientY,on:false,b};
+    tm=setTimeout(()=>{if(!dr)return;dr.on=true;const r=b.getBoundingClientRect(),g=b.cloneNode(true);g.classList.add('pg');g.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;z-index:60;opacity:.92`;
+      document.body.appendChild(g);dr.g=g;dr.ox=dr.x0-r.left;dr.oy=dr.y0-r.top;b.style.opacity='.35';if(navigator.vibrate)navigator.vibrate(15)},320)}
+  function move(e){
+    if(pz&&e.touches&&e.touches.length===2){e.preventDefault();const a=e.touches[0],b=e.touches[1],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),npx=Math.min(300,Math.max(8,pz.px*d/pz.d));
+      const tc=(pz.sx+pz.cx-pz.left-38)/pz.px;plSetPX(npx);PLC.sx=Math.max(0,tc*npx+38-(pz.cx-pz.left));if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()});return}
+    if(!dr)return;const p=pt(e);
+    if(!dr.on){if(Math.hypot(p.clientX-dr.x0,p.clientY-dr.y0)>8){clearTimeout(tm);dr=null}return}
+    e.preventDefault();dr.g.style.left=(p.clientX-dr.ox)+'px';dr.g.style.top=(p.clientY-dr.oy)+'px';
+    document.querySelectorAll('.plr.dz').forEach(x=>x.classList.remove('dz'));const r=lanesUnder(p.clientX,p.clientY);if(r)r.classList.add('dz');
+    const pl=document.querySelector('.plt');if(pl){const q=pl.getBoundingClientRect();if(p.clientX>q.right-40)pl.scrollLeft+=14;else if(p.clientX<q.left+60)pl.scrollLeft-=14}}
+  function up(e){
+    clearTimeout(tm);pz=null;if(!dr)return;const d=dr;dr=null;
+    if(!d.on)return;const p=pt(e);d.g.remove();d.b.style.opacity='';document.querySelectorAll('.plr.dz').forEach(x=>x.classList.remove('dz'));PLC.nc=Date.now();
+    const row=lanesUnder(p.clientX,p.clientY);if(!row)return;const L=row.dataset.lane,s=PLC.S[d.k];
+    if(!s||plLane(s.cat)!==L.replace(/\d+$/,''))return;
+    const li=document.querySelector('.pli').getBoundingClientRect().left,t=(p.clientX-li-38)/PLC.PX*86400;
+    const P={};PLC.lanes.forEach(l=>{P[l]=PLC.P[l].filter(k=>k!==d.k)});
+    let idx=0;P[L].forEach(k=>{if((PLC.start[k]+PLC.end[k])/2<t)idx++});P[L].splice(idx,0,d.k);
+    if(!plSchedule(P).ok)return;
+    PLAN.lanes=P;PLC.sel=d.k;plSave();draw()}
+  document.addEventListener('touchstart',down,{passive:true});document.addEventListener('touchmove',move,{passive:false});document.addEventListener('touchend',up);document.addEventListener('touchcancel',up);
+  document.addEventListener('mousedown',e=>{if(e.button===0)down(e)});document.addEventListener('mousemove',move);document.addEventListener('mouseup',up);
+  document.addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('plt'))PLC.sx=e.target.scrollLeft},true);
+})();
 const ORDER_PL=()=>['Obrona','Armia','Zasoby','Pozostałe budynki','Pułapki','Supercharge','Crafted Defense','Strażnicy','Bohaterowie','Wojska','Maszyny oblężnicze','Zaklęcia','Zwierzaki'];
 const dur0p=sec=>{sec=Math.round(sec);const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return [d&&d+' d',(h||d)&&h+' h',!d&&m&&m+' min'].filter(Boolean).join(' ')||'0'};
 function tabVillage(p){
@@ -532,10 +588,16 @@ async function act(d){
   if(d.act==='pb'){const o=pbo();o[d.k]=!o[d.k];try{localStorage.setItem('pb',JSON.stringify(o))}catch(e){}draw();return}
   if(d.act==='vhide'){const a=vhid(),k=a.indexOf(d.t);k<0?a.push(d.t):a.splice(k,1);try{localStorage.setItem('vhid',JSON.stringify(a))}catch(e){}draw();return}
   if(d.act==='padd'){const L=d.l==='auto'?(()=>{const s=PLC.S[d.k],t=plLane(s.cat),ls=PLC.lanes.filter(l=>l.replace(/\d+$/,'')===t);return ls.sort((a,b)=>PLC.laneEnd[a]-PLC.laneEnd[b])[0]})():d.l;
-    PLAN.lanes=PLAN.lanes||{};(PLAN.lanes[L]=PLAN.lanes[L]||PLC.P[L]||[]).push(d.k);plSave();draw();return}
-  if(d.act==='prem'){const rm=new Set([d.k]);let go=true;while(go){go=false;Object.values(PLC.S).forEach(s=>{if(s.prev&&rm.has(s.prev)&&!rm.has(s.key)){rm.add(s.key);go=true}})}
-    PLAN.lanes=PLAN.lanes||{};Object.keys(PLC.P).forEach(l=>{PLAN.lanes[l]=PLC.P[l].filter(k=>!rm.has(k))});plSave();draw();return}
-  if(d.act==='pclr'){PLAN.lanes={};plSave();draw();return}
+    PLAN.lanes=Object.assign({},PLC.P);PLAN.lanes[L]=[...(PLAN.lanes[L]||[]),d.k];PLC.sel=d.k;plSave();draw();return}
+  if(d.act==='psel'){if(Date.now()-(PLC.nc||0)<500)return;PLC.sel=PLC.sel===d.k?null:d.k;draw();return}
+  if(d.act==='pdesel'){PLC.sel=null;draw();return}
+  if(d.act==='phelp'){PLAN.h=PLAN.h||{};if(PLAN.h[d.k])delete PLAN.h[d.k];else PLAN.h[d.k]=1;plSave();draw();return}
+  if(d.act==='prem'){const rm=new Set([d.k]);for(let go=true;go;){go=false;Object.values(PLC.S).forEach(s=>{if(s.prev&&rm.has(s.prev)&&!rm.has(s.key)){rm.add(s.key);go=true}})}
+    const P={};Object.keys(PLC.P).forEach(l=>{P[l]=PLC.P[l].filter(k=>!rm.has(k))});PLAN.lanes=P;PLC.sel=null;plSave();draw();return}
+  if(d.act==='pclr'){PLAN.lanes={};PLAN.h={};PLC.sel=null;plSave();draw();return}
+  if(d.act==='pzoom'){const px=plPX(),pl=document.querySelector('.plt');let n=px;
+    if(d.z==='in')n=px*1.4;else if(d.z==='out')n=px/1.4;else if(pl)n=(pl.clientWidth-38)/PLC.days;
+    plSetPX(n);PLC.sx=0;draw();return}
   if(d.act==='vopen'){const k=vTab+'|'+d.n;vOpen[k]=!vOpen[k];draw();return}
   if(d.act==='hd'){hideDone=!hideDone;try{localStorage.setItem('hd',hideDone?'1':'0')}catch(e){}draw();return}
   if(d.act==='settings'){showSet=!showSet;draw();if(showSet)try{const l=await (await fetch('api/notifyservices')).json();document.getElementById('svcs').innerHTML=l.map(x=>`<option value="${esc(x)}">`).join('')}catch(e){}}
@@ -567,6 +629,7 @@ function draw(){
   if(D)document.getElementById('app').innerHTML=(D.error?`<section class="card red">${esc(D.error)}</section>`:'')+({home,players,profile})[page]();
   document.querySelectorAll('details summary span:first-child').forEach(e=>{if(open.includes(e.textContent))e.closest('details').open=true});
   const w=document.querySelector('.wrap');if(w&&side)w.scrollLeft=side;
+  const pe=document.querySelector('.plt');if(pe)pe.scrollLeft=PLC.sx||0;
 }
 async function sendVillage(text){
   const m=document.getElementById('vmsg');m.textContent='Wysyłanie…';
