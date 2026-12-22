@@ -309,24 +309,30 @@ function wEnd(st,D,wins){let t=st,w=D,n=0;
     w-=cap;t=nx}
   return Math.round(t+w)}
 const hWins=h=>Array.from({length:90},(_,k)=>({s:h.c0+k*86400,e:h.c0+k*86400+3600,m:1+h.lvl}));
-const potWin=p=>[{s:p.at,e:p.at+3600,m:10}];
-function plSchedule(P,pot){const {S,lanes,base0,hp}=PLC,start={},end={},bs={};
-  if(pot===undefined)pot=PLAN.pot&&PLAN.pot.on?PLAN.pot:null;
-  lanes.forEach(l=>{bs[l]=pot&&l[0]==='B'?wEnd(0,base0[l],potWin(pot)):base0[l]});
-  let ok=false;
-  for(let it=0;it<40;it++){let ch=false;
-    lanes.forEach(l=>{let cur=bs[l];(P[l]||[]).forEach(k=>{const s=S[k],dep=s.prev?(end[s.prev]||0):0,st=Math.max(cur,dep),kd=plKind(l),h=kd&&PLAN.h&&PLAN.h[k]&&hp[kd],
-      wins=[...(h?hWins(h):[]),...(pot&&l[0]==='B'?potWin(pot):[])],en=wins.length?wEnd(st,s.time,wins):st+s.time;
-      if(start[k]!==st||end[k]!==en){start[k]=st;end[k]=en;ch=true}cur=en})});
-    if(!ch){ok=true;break}}
-  const lend={};lanes.forEach(l=>{lend[l]=P[l]&&P[l].length?Math.max(bs[l],end[P[l][P[l].length-1]]):bs[l]});
-  return {start,end,ok,lend}}
+const potN=()=>PLAN.pot&&PLAN.pot.on?Math.max(1,PLAN.pot.n||1):0;
+function plSchedule(P,np){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={};
+  if(np===undefined)np=potN();
+  const bs={},tl={},pos={};lanes.forEach(l=>{pos[l]=0;
+    if(np&&l[0]==='B'){pw[l]=base0[l]>0?0:null;bs[l]=base0[l]>0?wEnd(0,base0[l],[{s:0,e:3600*np,m:10}]):0}else bs[l]=base0[l];tl[l]=bs[l]});
+  const started={},ends={};let total=0,done=0;lanes.forEach(l=>{total+=(P[l]||[]).length});
+  while(done<total){let best=null;
+    for(const l of lanes){const k=(P[l]||[])[pos[l]];if(k===undefined)continue;const s=S[k],g=G[s.name+'|'+s.t],sc=started[s.name+'|'+s.t]||0,need=sc+1-g.f;let sup=0;
+      if(need>0){const a=ends[s.name+'|'+(s.t-1)]||[];if(a.length<need)continue;sup=a[need-1]}
+      const st=Math.max(tl[l],sup);if(!best||st<best.st)best={l,k,st,s}}
+    if(!best)return {start,end,ok:false,lend:tl,pw};
+    const {l,k,st,s}=best,kd=plKind(l),h=kd&&PLAN.h&&PLAN.h[k]&&hp[kd];
+    if(np&&l[0]==='B'&&pw[l]===null)pw[l]=st;
+    const wins=[...(h?hWins(h):[]),...(np&&l[0]==='B'?[{s:pw[l],e:pw[l]+3600*np,m:10}]:[])],en=wins.length?wEnd(st,s.time,wins):st+s.time;
+    start[k]=st;end[k]=en;tl[l]=en;pos[l]++;done++;
+    const gk=s.name+'|'+s.t;started[gk]=(started[gk]||0)+1;const a=ends[gk]=ends[gk]||[];a.push(en);a.sort((x,y)=>x-y)}
+  return {start,end,ok:true,lend:tl,pw}}
 function planView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1),PX=plPX();
   const lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),'L','Pe'];
-  const S={},cnt={},units=[];
-  (v.plan||[]).forEach(([cat,name,res,lvl,n,st])=>{for(let i=0;i<n;i++){const u={cat,name,res,lvl,steps:[]};let prev=null;
-    st.forEach(([t,c,tm])=>{const k0=name+'|'+t,j=cnt[k0]||0;cnt[k0]=j+1;const key=k0+'|'+j;S[key]={key,u,t,cost:c,time:tm,prev,cat,name,res};u.steps.push(key);prev=key});units.push(u)}});
+  const S={},G={};
+  (v.plan||[]).forEach(([cat,name,res,lvl,n,st])=>{for(let i=0;i<n;i++){
+    st.forEach(([t,c,tm],q)=>{const gk=name+'|'+t,g=G[gk]=G[gk]||{n:0,f:0,cat,name,t,keys:[]},j=g.n++;if(q===0)g.f++;const key=gk+'|'+j;g.keys.push(key);S[key]={key,t,cost:c,time:tm,cat,name,res,j}})}});
+  Object.values(G).forEach(g=>{g.prevG=G[g.name+'|'+(g.t-1)]||null});
   const base={},auto={};lanes.forEach(l=>{base[l]=0;auto[l]=[]});
   const busy=v.busy.filter(b=>b[2]>0&&b[3]!=='Baza budowniczego'&&b[3]!=='Pomocnicy');
   busy.filter(b=>plLane(b[3])==='B').sort((a,b)=>b[2]-a[2]).slice(0,nB).forEach((b,i)=>auto['B'+(i+1)].push(b));
@@ -337,14 +343,17 @@ function planView(v){
   PLAN.lanes=PLAN.lanes||{};PLAN.h=PLAN.h||{};
   const orig=JSON.stringify(PLAN.lanes),seen=new Set(),P={};
   lanes.forEach(l=>{P[l]=(PLAN.lanes[l]||[]).filter(k=>{if(!S[k]||seen.has(k)||plLane(S[k].cat)!==l.replace(/\d+$/,''))return false;seen.add(k);return true})});
-  for(let go=true;go;){go=false;const all=new Set(Object.values(P).flat());lanes.forEach(l=>{const f=P[l].filter(k=>!S[k].prev||all.has(S[k].prev));if(f.length!==P[l].length){P[l]=f;go=true}})}
+  {const sn=new Set(Object.values(P).flat()),byN={};Object.values(G).forEach(g=>{(byN[g.name]=byN[g.name]||[]).push(g)});
+   Object.values(byN).forEach(gs=>{gs.sort((x,y)=>x.t-y.t);gs.forEach(g=>{const ps=g.prevG?g.prevG.keys.filter(k=>sn.has(k)).length:0;
+     let cur=g.keys.filter(k=>sn.has(k));
+     while(cur.length>g.f+ps){cur.sort((x,y)=>((PLC.start&&PLC.start[y])||0)-((PLC.start&&PLC.start[x])||0));const d=cur[0];sn.delete(d);lanes.forEach(l=>{P[l]=P[l].filter(k=>k!==d)});cur=g.keys.filter(k=>sn.has(k))}})})}
   const allK=new Set(Object.values(P).flat());let ch2=false;Object.keys(PLAN.h).forEach(k=>{if(!allK.has(k)){delete PLAN.h[k];ch2=true}});
   if(JSON.stringify(P)!==orig||ch2){PLAN.lanes=P;plSave()}
-  Object.assign(PLC,{S,lanes,base0:base,hp,P,PX});
-  const pot=PLAN.pot&&PLAN.pot.on?PLAN.pot:null,cand=PLAN.pot||{at:0};
+  Object.assign(PLC,{S,G,lanes,base0:base,hp,P,PX});
+  const np=potN(),cand=Object.assign({n:1},PLAN.pot||{});
   const R=plSchedule(P),{start,end}=R;PLC.start=start;PLC.end=end;
   const laneEnd=R.lend;PLC.laneEnd=laneEnd;
-  const Roff=plSchedule(P,null),Ron=plSchedule(P,{at:cand.at}),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
+  const Roff=plSchedule(P,0),Ron=plSchedule(P,cand.n),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
   const maxEnd=Math.max(0,...lanes.map(l=>laneEnd[l])),days=Math.max(14,Math.ceil(maxEnd/86400)+3),W=days*PX;PLC.days=days;
   const d0=new Date(now0*1000);d0.setHours(0,0,0,0);const ts0=d0.getTime()/1000,off=(ts0-now0)/86400*PX;
   const wd=['ndz','pon','wt','śr','czw','pt','sob'],step=PX>=40?1:PX>=20?2:7;
@@ -353,13 +362,14 @@ function planView(v){
   const warn=new Set();['builder','lab'].forEach(kd=>{const fl=Object.keys(PLAN.h).filter(k=>allK.has(k)&&plKind(lanes.find(l=>P[l].includes(k)))===kd).sort((a,b)=>start[a]-start[b]);
     for(let q=1;q<fl.length;q++)for(let r=0;r<q;r++)if(start[fl[q]]<end[fl[r]]){warn.add(fl[q]);warn.add(fl[r])}});
   const blk=(x0,x1,cls,name,sub,key)=>{const w=Math.max(6,(x1-x0)/86400*PX-2);return `<div class="pb ${cls}${key&&PLC.sel===key?' sel':''}" style="left:${x0/86400*PX+39}px;width:${w}px" ${key?`data-act="psel" data-k="${esc(key)}"`:''} title="${esc(name+' '+sub)}">${w>=70?icoq(name):''}${w>=44?`<div><b>${esc(name)}</b><small>${esc(sub)}</small></div>`:''}</div>`};
-  const rows=lanes.map(l=>`<div class="plr" data-lane="${l}" style="width:${W+38}px"><div class="pll">${l}</div>${pot&&l[0]==='B'?`<div class="ppot" style="left:${pot.at/86400*PX+39}px;width:${Math.max(4,3600/86400*PX)}px"></div>`:''}${
-    auto[l].map(b=>blk(0,pot&&l[0]==='B'?wEnd(0,b[2],potWin(pot)):b[2],'au',b[0],'→'+b[1]+' · '+left(b[2]))).join('')}${
+  const rows=lanes.map(l=>`<div class="plr" data-lane="${l}" style="width:${W+38}px"><div class="pll">${l}</div>${np&&l[0]==='B'&&R.pw&&R.pw[l]!=null?`<div class="ppot" style="left:${R.pw[l]/86400*PX+39}px;width:${Math.max(4,3600*np/86400*PX)}px"></div>`:''}${
+    auto[l].map(b=>blk(0,np&&l[0]==='B'?wEnd(0,b[2],[{s:0,e:3600*np,m:10}]):b[2],'au',b[0],'→'+b[1]+' · '+left(b[2]))).join('')}${
     P[l].map(k=>{const s=S[k];return blk(start[k],end[k],'pl',s.name,(PLAN.h[k]?'⚡':'')+(warn.has(k)?'⚠':'')+'→'+s.t+' · '+dur0p(end[k]-start[k]),k)}).join('')}</div>`).join('');
   const grid=`background-image:repeating-linear-gradient(90deg,#16213a 0,#16213a 1px,transparent 1px,transparent ${PX}px);background-position:${off+38}px 0`;
   const used=allK;
   const groups={};
-  units.forEach(u=>{const k=u.steps.find(x=>!used.has(x));if(!k)return;const s=S[k],g=s.cat+'|'+s.name+'|'+s.t;(groups[g]=groups[g]||{s,keys:[]}).keys.push(k)});
+  Object.values(G).forEach(g=>{const sc=g.keys.filter(k=>allK.has(k)).length,ps=g.prevG?g.prevG.keys.filter(k=>allK.has(k)).length:0,av=Math.min(g.n-sc,g.f+ps-sc);
+    if(av<=0)return;const k=g.keys.find(x=>!allK.has(x));groups[g.cat+'|'+g.name+'|'+g.t]={s:S[k],keys:Array.from({length:av},()=>k)}});
   const byCat={};Object.values(groups).forEach(g=>{(byCat[g.s.cat]=byCat[g.s.cat]||[]).push(g)});
   const RC2={'Złoto':'#f4c04e','Eliksir':'#e070f0','Mroczny eliksir':'#a98bff'};
   const chips=s=>{const t=plLane(s.cat);return lanes.filter(l=>l.replace(/\d+$/,'')===t).map(l=>`<button class="pc" data-act="padd" data-l="${l}" data-k="@K@">${l}</button>`).join('')};
@@ -374,13 +384,12 @@ function planView(v){
     selCard=`<section class="card" style="border-color:#e8c15a"><b>${esc(s.name)} → ${s.t}</b> <span class="m">· tor ${l} · ${dur0p(end[sk]-start[sk])}${h&&sv>0?' (−'+dur0p(sv)+' dzięki pomocnikowi)':''}</span>
       <div class="m" style="margin-top:4px">start: ${when(start[sk])}<br>koniec: ${when(end[sk])}</div>${warn.has(sk)?'<div class="m" style="color:#ffb454;margin-top:4px">⚠ Pomocnik jest przypisany do kilku ulepszeń naraz – w grze obsłuży tylko jedno.</div>':''}
       <div class="pch" style="margin-top:10px">${kd&&hp[kd]?`<button class="pc ${h?'au':''}" data-act="phelp" data-k="${esc(sk)}">⚡ Pomocnik ${h?'włączony':'wyłączony'} (poz. ${hp[kd].lvl})</button>`:`<span class="m">${kd?'Brak danych o pomocniku w eksporcie.':'Zwierzaki nie używają pomocnika.'}</span>`}<button class="pc" data-act="prem" data-k="${esc(sk)}">Usuń z planu</button><button class="pc" data-act="pdesel">Zamknij</button></div></section>`}
-  const ats=[[0,'teraz'],[43200,'+12 h'],[86400,'+1 d'],[172800,'+2 d'],[259200,'+3 d']];
-  const potCard=`<section class="card"><div class="pch" style="align-items:center"><b>⚗ Mikstura budowniczych</b><span class="m">10× szybciej przez 1 h, wszyscy budowniczowie</span></div>
-    <div class="m" style="margin:6px 0">${gain>0?`Użyta ${cand.at?'za '+dur0p(cand.at):'teraz'} skróci całość o <b style="color:#5fe0a8">${dur0p(gain)}</b> (≈ ${(gain/86400).toFixed(2).replace('.',',')} d): koniec ostatniego ulepszenia ${when(mx(Roff))} → ${when(mx(Ron))}. Pojedynczy tor kończy się średnio ${dur0p(avgG)} wcześniej.`:'W tym momencie mikstura nic nie skróci (żaden budowniczy nie ma wtedy zajęcia).'}</div>
-    <div class="pch">${ats.map(([x,n])=>`<button class="pc ${cand.at===x?'au':''}" data-act="ppat" data-at="${x}">${n}</button>`).join('')}<button class="pc ${pot?'au':''}" data-act="ppot">${pot?'Mikstura w planie ✓':'Dodaj do planu'}</button></div></section>`;
+  const potCard=`<section class="card"><div class="pch" style="align-items:center"><b>⚗ Mikstury budowniczych</b><span class="m">każda: 10× szybciej przez 1 h dla wszystkich budowniczych</span></div>
+    <div class="pch" style="margin:8px 0;align-items:center"><span class="m">Liczba mikstur</span><button class="pc" data-act="ppn" data-d="-1">−</button><b style="min-width:22px;text-align:center">${cand.n}</b><button class="pc" data-act="ppn" data-d="1">+</button><button class="pc ${np?'au':''}" data-act="ppot">${np?'W planie ✓':'Dodaj do planu'}</button></div>
+    <div class="m">${gain>0?`${cand.n} ${cand.n===1?'mikstura skróci':'mikstury skrócą'} całość o <b style="color:#5fe0a8">${dur0p(gain)}</b> (≈ ${(gain/86400).toFixed(2).replace('.',',')} d): koniec ostatniego ulepszenia ${when(mx(Roff))} → ${when(mx(Ron))}. Pojedynczy tor kończy się średnio ${dur0p(avgG)} wcześniej (${cand.n*9} h na budowniczego, o ile ma zajęcie).`:'Mikstura nic nie skróci (budowniczowie nie mają zajęć).'}</div></section>`;
   const hinfo=['builder','lab'].filter(k=>hp[k]).map(k=>`${k==='builder'?'Pomocnik budowniczego':'Pomocnik laboratorium'}: poz. ${hp[k].lvl}, następna aktywacja ${hp[k].c0>0?"za "+dur0p(hp[k].c0):"teraz"}`).join(' · ');
   return `<section class="card live"><div class="kick">PLANOWANIE</div><h2 style="font-size:20px;margin:4px 0 6px">Plan ulepszeń</h2>
-   <div class="m">Niebieskie kafelki to trwające budowy z eksportu, żółte to Twój plan. Dotknij żółtego kafelka, aby go wybrać (pomocnik, usuwanie). Przytrzymaj go przez chwilę i przeciągnij, aby zmienić tor lub kolejność. Czasy uwzględniają Gold Pass.</div>${hinfo?`<div class="m" style="margin-top:6px">${hinfo}</div>`:''}
+   <div class="m">Niebieskie kafelki to trwające budowy z eksportu, żółte to Twój plan. Dotknij żółtego kafelka, aby go wybrać (pomocnik, usuwanie). Kopalnie i kolektory są wymienne: poziom 18 może ruszyć, gdy któraś sztuka ma już poziom 17. Przytrzymaj go przez chwilę i przeciągnij, aby zmienić tor lub kolejność. Czasy uwzględniają Gold Pass.</div>${hinfo?`<div class="m" style="margin-top:6px">${hinfo}</div>`:''}
    <div class="mini vmini" style="margin:12px 0 0"><div><small>W PLANIE</small><b>${nPl}</b></div><div><small>KONIEC OSTATNIEJ</small><b style="font-size:15px">${fin}</b></div>${Object.entries(tot).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}</div>
    ${nPl?`<div style="margin-top:10px"><button class="pc" data-act="pclr">Wyczyść plan</button></div>`:''}</section>
    <section class="card"><div class="pch pz" style="margin-bottom:8px;align-items:center"><span class="m">Skala</span><button class="pc" data-act="pzoom" data-z="out">−</button><button class="pc" data-act="pzoom" data-z="in">+</button><button class="pc" data-act="pzoom" data-z="fit">Dopasuj</button><span class="m">lub szczypnij dwoma palcami</span></div>
@@ -607,12 +616,11 @@ async function act(d){
   if(d.act==='padd'){const L=d.l==='auto'?(()=>{const s=PLC.S[d.k],t=plLane(s.cat),ls=PLC.lanes.filter(l=>l.replace(/\d+$/,'')===t);return ls.sort((a,b)=>PLC.laneEnd[a]-PLC.laneEnd[b])[0]})():d.l;
     PLAN.lanes=Object.assign({},PLC.P);PLAN.lanes[L]=[...(PLAN.lanes[L]||[]),d.k];PLC.sel=d.k;plSave();draw();return}
   if(d.act==='psel'){if(Date.now()-(PLC.nc||0)<500)return;PLC.sel=PLC.sel===d.k?null:d.k;draw();return}
-  if(d.act==='ppot'){PLAN.pot=Object.assign({at:0},PLAN.pot||{});PLAN.pot.on=!PLAN.pot.on;plSave();draw();return}
-  if(d.act==='ppat'){PLAN.pot=Object.assign({on:false},PLAN.pot||{});PLAN.pot.at=+d.at;plSave();draw();return}
+  if(d.act==='ppot'){PLAN.pot=Object.assign({n:1},PLAN.pot||{});PLAN.pot.on=!PLAN.pot.on;plSave();draw();return}
+  if(d.act==='ppn'){PLAN.pot=Object.assign({on:false,n:1},PLAN.pot||{});PLAN.pot.n=Math.min(20,Math.max(1,(PLAN.pot.n||1)+(+d.d)));plSave();draw();return}
   if(d.act==='pdesel'){PLC.sel=null;draw();return}
   if(d.act==='phelp'){PLAN.h=PLAN.h||{};if(PLAN.h[d.k])delete PLAN.h[d.k];else PLAN.h[d.k]=1;plSave();draw();return}
-  if(d.act==='prem'){const rm=new Set([d.k]);for(let go=true;go;){go=false;Object.values(PLC.S).forEach(s=>{if(s.prev&&rm.has(s.prev)&&!rm.has(s.key)){rm.add(s.key);go=true}})}
-    const P={};Object.keys(PLC.P).forEach(l=>{P[l]=PLC.P[l].filter(k=>!rm.has(k))});PLAN.lanes=P;PLC.sel=null;plSave();draw();return}
+  if(d.act==='prem'){const P={};Object.keys(PLC.P).forEach(l=>{P[l]=PLC.P[l].filter(k=>k!==d.k)});PLAN.lanes=P;PLC.sel=null;plSave();draw();return}
   if(d.act==='pclr'){PLAN.lanes={};PLAN.h={};PLAN.pot=null;PLC.sel=null;plSave();draw();return}
   if(d.act==='pzoom'){const px=plPX(),pl=document.querySelector('.plt');let n=px;
     if(d.z==='in')n=px*1.4;else if(d.z==='out')n=px/1.4;else if(pl)n=(pl.clientWidth-38)/PLC.days;
