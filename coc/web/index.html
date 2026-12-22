@@ -310,15 +310,16 @@ function wEnd(st,D,wins){let t=st,w=D,n=0;
   return Math.round(t+w)}
 const hWins=h=>Array.from({length:90},(_,k)=>({s:h.c0+k*86400,e:h.c0+k*86400+3600,m:1+h.lvl}));
 const potN=()=>PLAN.pot&&PLAN.pot.on?Math.max(1,PLAN.pot.n||1):0;
-function plSchedule(P,np){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={};
-  if(np===undefined)np=potN();
+function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={};
+  if(np===undefined)np=potN();if(sl===undefined)sl=!!PLAN.sleep;
+  const wake=x=>{if(!sl)return x;const h=new Date((PLC.now0+x)*1000).getHours();if(h>=6&&h<23)return x;const d=new Date((PLC.now0+x)*1000);if(h>=23)d.setDate(d.getDate()+1);d.setHours(6,0,0,0);return d.getTime()/1000-PLC.now0};
   const bs={},tl={},pos={};lanes.forEach(l=>{pos[l]=0;
     if(np&&l[0]==='B'){pw[l]=base0[l]>0?0:null;bs[l]=base0[l]>0?wEnd(0,base0[l],[{s:0,e:3600*np,m:10}]):0}else bs[l]=base0[l];tl[l]=bs[l]});
   const started={},ends={};let total=0,done=0;lanes.forEach(l=>{total+=(P[l]||[]).length});
   while(done<total){let best=null;
     for(const l of lanes){const k=(P[l]||[])[pos[l]];if(k===undefined)continue;const s=S[k],g=G[s.name+'|'+s.t],sc=started[s.name+'|'+s.t]||0,need=sc+1-g.f;let sup=0;
       if(need>0){const a=ends[s.name+'|'+(s.t-1)]||[];if(a.length<need)continue;sup=a[need-1]}
-      const st=Math.max(tl[l],sup);if(!best||st<best.st)best={l,k,st,s}}
+      const st=wake(Math.max(tl[l],sup));if(!best||st<best.st)best={l,k,st,s}}
     if(!best)return {start,end,ok:false,lend:tl,pw};
     const {l,k,st,s}=best,kd=plKind(l),h=kd&&PLAN.h&&PLAN.h[k]&&hp[kd];
     if(np&&l[0]==='B'&&pw[l]===null)pw[l]=st;
@@ -327,7 +328,7 @@ function plSchedule(P,np){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={};
     const gk=s.name+'|'+s.t;started[gk]=(started[gk]||0)+1;const a=ends[gk]=ends[gk]||[];a.push(en);a.sort((x,y)=>x-y)}
   return {start,end,ok:true,lend:tl,pw}}
 function planView(v){
-  const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1),PX=plPX();
+  const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1),PX=plPX();PLC.now0=now0;
   const lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),'L','Pe'];
   const S={},G={};
   (v.plan||[]).forEach(([cat,name,res,lvl,n,st])=>{for(let i=0;i<n;i++){
@@ -353,7 +354,7 @@ function planView(v){
   const np=potN(),cand=Object.assign({n:1},PLAN.pot||{});
   const R=plSchedule(P),{start,end}=R;PLC.start=start;PLC.end=end;
   const laneEnd=R.lend;PLC.laneEnd=laneEnd;
-  const Roff=plSchedule(P,0),Ron=plSchedule(P,cand.n),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
+  const Roff=plSchedule(P,0),Ron=plSchedule(P,cand.n),Rns=plSchedule(P,potN(),false),Rsl=plSchedule(P,potN(),true),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
   const maxEnd=Math.max(0,...lanes.map(l=>laneEnd[l])),days=Math.max(14,Math.ceil(maxEnd/86400)+3),W=days*PX;PLC.days=days;
   const d0=new Date(now0*1000);d0.setHours(0,0,0,0);const ts0=d0.getTime()/1000,off=(ts0-now0)/86400*PX;
   const wd=['ndz','pon','wt','śr','czw','pt','sob'],step=PX>=40?1:PX>=20?2:7;
@@ -386,6 +387,7 @@ function planView(v){
     selCard=`<section class="card" style="border-color:#e8c15a"><b>${esc(s.name)} → ${s.t}</b> <span class="m">· tor ${l} · ${dur0p(end[sk]-start[sk])}${h&&sv>0?' (−'+dur0p(sv)+' dzięki pomocnikowi)':''}</span>
       <div class="m" style="margin-top:4px">start: ${when(start[sk])}<br>koniec: ${when(end[sk])}${isNight(end[sk])?' <b style="color:#ff8a8a">🌙 w nocy – kolejna budowa ruszy dopiero rano</b>':''}</div>${warn.has(sk)?'<div class="m" style="color:#ffb454;margin-top:4px">⚠ Pomocnik jest przypisany do kilku ulepszeń naraz – w grze obsłuży tylko jedno.</div>':''}
       <div class="pch" style="margin-top:10px">${kd&&hp[kd]?`<button class="pc ${h?'au':''}" data-act="phelp" data-k="${esc(sk)}">⚡ Pomocnik ${h?'włączony':'wyłączony'} (poz. ${hp[kd].lvl})</button>`:`<span class="m">${kd?'Brak danych o pomocniku w eksporcie.':'Zwierzaki nie używają pomocnika.'}</span>`}<button class="pc" data-act="prem" data-k="${esc(sk)}">Usuń z planu</button><button class="pc" data-act="pdesel">Zamknij</button></div></section>`}
+  const slCard=`<section class="card"><div class="pch" style="align-items:center"><b>😴 Sen</b><button class="pc ${PLAN.sleep?'au':''}" data-act="psleep">${PLAN.sleep?'Tryb snu włączony':'Pokaż plan ze snem'}</button></div><div class="m" style="margin-top:6px">Gdy budowa kończy się między 23:00 a 6:00, następna rusza dopiero o 6:00. Koniec całego planu: bez snu ${when(mx(Rns))} · ze snem ${when(mx(Rsl))} (${mx(Rsl)>mx(Rns)?'+'+dur0p(mx(Rsl)-mx(Rns)):'bez zmian'}).</div></section>`;
   const nightCard=nightK.length?`<section class="card" style="border-color:#ff6b6b"><b style="color:#ff8a8a">🌙 ${nightK.length} ${nightK.length===1?'budowa kończy':'budowy kończą'} się w nocy (23–6)</b><div class="m" style="margin-top:4px">Kolejne ulepszenie nie ruszy do rana, więc plan może się przesunąć. Czerwone kafelki:<br>${nightK.sort((a,b)=>end[a]-end[b]).map(k=>esc(S[k].name)+' →'+S[k].t+' · '+when(end[k])).join('<br>')}</div></section>`:'';
   const potCard=`<section class="card"><div class="pch" style="align-items:center"><b>⚗ Mikstury budowniczych</b><span class="m">każda: 10× szybciej przez 1 h dla wszystkich budowniczych</span></div>
     <div class="pch" style="margin:8px 0;align-items:center"><span class="m">Liczba mikstur</span><button class="pc" data-act="ppn" data-d="-1">−</button><b style="min-width:22px;text-align:center">${cand.n}</b><button class="pc" data-act="ppn" data-d="1">+</button><button class="pc ${np?'au':''}" data-act="ppot">${np?'W planie ✓':'Dodaj do planu'}</button></div>
@@ -396,7 +398,7 @@ function planView(v){
    <div class="mini vmini" style="margin:12px 0 0"><div><small>W PLANIE</small><b>${nPl}</b></div><div><small>KONIEC OSTATNIEJ</small><b style="font-size:15px">${fin}</b></div>${Object.entries(tot).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}</div>
    ${nPl?`<div style="margin-top:10px"><button class="pc" data-act="pclr">Wyczyść plan</button></div>`:''}</section>
    <section class="card"><div class="pch pz" style="margin-bottom:8px;align-items:center"><span class="m">Skala</span><button class="pc" data-act="pzoom" data-z="out">−</button><button class="pc" data-act="pzoom" data-z="in">+</button><button class="pc" data-act="pzoom" data-z="fit">Dopasuj</button><span class="m">lub szczypnij dwoma palcami</span></div>
-   <div class="plt"><div class="pli" style="width:${W+38}px;${grid}"><div class="plh">${hdr}</div>${rows}<div class="plnow" style="left:38px"></div></div></div></section>${selCard}${nightCard}${potCard}
+   <div class="plt"><div class="pli" style="width:${W+38}px;${grid}"><div class="plh">${hdr}</div>${rows}<div class="plnow" style="left:38px"></div></div></div></section>${selCard}${slCard}${nightCard}${potCard}
    <section class="card"><h2>Do zaplanowania</h2><div class="m">Wybierz tor budowniczego (B1…), albo „auto” – wtedy ulepszenie trafi na tor, który zwolni się najwcześniej.</div>${pool||'<div class="m" style="margin-top:8px">Wszystko jest już w planie albo ukończone.</div>'}</section>`;
 }
 // przeciąganie kafelków (przytrzymanie) i szczypanie do skalowania
@@ -619,6 +621,7 @@ async function act(d){
   if(d.act==='padd'){const L=d.l==='auto'?(()=>{const s=PLC.S[d.k],t=plLane(s.cat),ls=PLC.lanes.filter(l=>l.replace(/\d+$/,'')===t);return ls.sort((a,b)=>PLC.laneEnd[a]-PLC.laneEnd[b])[0]})():d.l;
     PLAN.lanes=Object.assign({},PLC.P);PLAN.lanes[L]=[...(PLAN.lanes[L]||[]),d.k];PLC.sel=d.k;plSave();draw();return}
   if(d.act==='psel'){if(Date.now()-(PLC.nc||0)<500)return;PLC.sel=PLC.sel===d.k?null:d.k;draw();return}
+  if(d.act==='psleep'){PLAN.sleep=!PLAN.sleep;plSave();draw();return}
   if(d.act==='ppot'){PLAN.pot=Object.assign({n:1},PLAN.pot||{});PLAN.pot.on=!PLAN.pot.on;plSave();draw();return}
   if(d.act==='ppn'){PLAN.pot=Object.assign({on:false,n:1},PLAN.pot||{});PLAN.pot.n=Math.min(20,Math.max(1,(PLAN.pot.n||1)+(+d.d)));plSave();draw();return}
   if(d.act==='pdesel'){PLC.sel=null;draw();return}
