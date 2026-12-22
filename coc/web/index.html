@@ -54,7 +54,7 @@ textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;borde
 .plnow{position:absolute;top:0;bottom:0;width:2px;background:#e8c15a;z-index:2;opacity:.8}
 .ppr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #16213a}.ppr .pn{flex:1 1 150px;min-width:0}.ppr .pn b{display:block;font-size:13px}.ppr img{width:28px;height:28px;object-fit:contain}
 .pch{display:flex;gap:4px;flex-wrap:wrap}.pc{min-width:34px;height:30px;padding:0 8px;border-radius:8px;border:1px solid #1f2c47;background:#0d1424;color:#c3cde0;font:700 12px system-ui}.pc.au{background:#08689b;border-color:#08689b;color:#fff}
-.pb.sel{outline:2px solid #fff;outline-offset:-2px}.plr.dz{background:#122240}.pb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.plr .pll{position:sticky}.pz .pc{min-width:40px}
+.ppot{position:absolute;top:0;bottom:0;background:rgba(190,110,255,.55);z-index:1;pointer-events:none}.pb.sel{outline:2px solid #fff;outline-offset:-2px}.plr.dz{background:#122240}.pb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.plr .pll{position:sticky}.pz .pc{min-width:40px}
 .vt.sel{background:#08689b;border-color:#08689b;color:#fff}.vt.sel small{background:rgba(255,255,255,.2);color:#fff}
 .vmini b{font-size:17px}.vmini>div{padding:8px 10px}
 .mb{height:8px;border-radius:4px;background:#1a243a;min-width:60px;flex:1}.mb i{display:block;height:8px;border-radius:4px;background:#4aa8ff}.ar{border-top:1px solid #1f2c47}.arh{display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer}.arh img{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:none}.arn{flex:1.2;min-width:0}.arb{flex:1;display:flex;flex-direction:column;gap:5px}.arb .mb{flex:none;width:100%}.arv{display:flex;flex-direction:column;align-items:flex-end;font-size:13px;min-width:62px;flex:none}.arx{padding:0 0 10px 0}.htabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.ht{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;border-radius:12px;border:1px solid #2a3b5e;background:#0a101e;color:#c3cde0;cursor:pointer;min-width:60px}.ht img{width:38px;height:38px;border-radius:8px}.ht small{font-weight:800;color:#8e9ab3}.ht.on{border-color:#4aa8ff;background:#13233f}.ht.on small{color:#4aa8ff}.hbox{padding:8px 0 0}.hbn{display:flex;align-items:center;gap:8px}.hbn img{width:34px;height:34px;border-radius:8px}.eqr{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px}.eqn{flex:1.4;min-width:0}.eqr .mb{flex:1.2}.eqr b{min-width:34px;text-align:right}.cmp{padding:10px 0;border-top:1px solid #1f2c47}.cr{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px}.cu{position:relative;width:36px;height:36px;border-radius:7px;border:1px solid #2a3b5e;background:#0a101e;overflow:hidden;font-size:8px;display:inline-block}.cu.s{width:26px;height:26px}.cu img{width:100%;height:100%;object-fit:cover}.cu i{position:absolute;right:1px;bottom:1px;padding:0 3px;border-radius:4px;background:#000b;font:800 11px/14px system-ui;font-style:normal;color:#fff}.sp{width:10px}.pbx{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:11px;font-weight:700;color:#e8c15a;cursor:pointer}.pbx input{width:auto;margin:0}.tg{display:grid;grid-template-columns:1fr auto auto;gap:7px 16px;align-items:baseline}.th1{font-size:11px;font-weight:700;color:#8e9ab3;text-align:right}.ts{grid-column:1/-1;margin-top:10px;font-size:11px;font-weight:800;letter-spacing:1px;color:#5cb8e6;border-bottom:1px solid #1f2c47;padding-bottom:4px}.tn{font-weight:700}.tt1{text-align:right;font-weight:800;white-space:nowrap}.tt2{text-align:right;color:#4fe0b0;font-weight:700;white-space:nowrap}.tg{font-size:14px}.tb{border-top:1px solid #1f2c47;padding-top:7px;color:#ffc531}.pr{margin-top:8px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.bzy{padding:8px 0;border-top:1px solid #1f2c47}.bzy img{width:22px;height:22px;vertical-align:middle;border-radius:4px}.vi.cl{cursor:pointer}.vw{border-top:1px solid #1f2c47}.vw .vi{border-top:0}.vx{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#0a101e;border:1px solid #1f2c47}.vxg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 22px}.vst{display:flex;justify-content:space-between;gap:10px;font-size:13px;white-space:nowrap}.vst b{margin-left:auto}.vst span:last-child{color:#c3cde0}.vxs{margin-top:8px;padding-top:8px;border-top:1px solid #1f2c47;font-size:13px}
@@ -301,19 +301,26 @@ const plSave=()=>{try{localStorage.setItem('plan',JSON.stringify(PLAN))}catch(e)
 const PLR=['Wojska','Maszyny oblężnicze','Zaklęcia'],plLane=c=>PLR.includes(c)?'L':c==='Zwierzaki'?'Pe':'B';
 const plPX=()=>{const x=+localStorage.getItem('plpx');return x>=8&&x<=300?x:84},plSetPX=x=>{try{localStorage.setItem('plpx',String(Math.round(Math.min(300,Math.max(8,x)))))}catch(e){}};
 const plKind=l=>l[0]==='B'?'builder':l==='L'?'lab':null;
-function hEnd(st,D,lvl,c0){let t=st,w=D,k=t<c0?0:Math.floor((t-c0)/86400),n=0;
-  while(w>0&&n++<400){const ws=c0+k*86400,we=ws+3600;
-    if(t<ws){const g=ws-t;if(w<=g)return Math.round(t+w);w-=g;t=ws}
-    if(t<we){const cap=(we-t)*(1+lvl);if(w<=cap)return Math.round(t+w/(1+lvl));w-=cap;t=we}
-    k++}
+function wEnd(st,D,wins){let t=st,w=D,n=0;
+  while(w>0&&n++<3000){let m=1,nx=Infinity;
+    for(const x of wins){if(t>=x.s&&t<x.e){m=Math.max(m,x.m);nx=Math.min(nx,x.e)}else if(x.s>t)nx=Math.min(nx,x.s)}
+    const cap=nx===Infinity?Infinity:(nx-t)*m;
+    if(w<=cap)return Math.round(t+w/m);
+    w-=cap;t=nx}
   return Math.round(t+w)}
-function plSchedule(P){const {S,lanes,base,hp}=PLC,start={},end={};let ok=false;
+const hWins=h=>Array.from({length:90},(_,k)=>({s:h.c0+k*86400,e:h.c0+k*86400+3600,m:1+h.lvl}));
+const potWin=p=>[{s:p.at,e:p.at+3600,m:10}];
+function plSchedule(P,pot){const {S,lanes,base0,hp}=PLC,start={},end={},bs={};
+  if(pot===undefined)pot=PLAN.pot&&PLAN.pot.on?PLAN.pot:null;
+  lanes.forEach(l=>{bs[l]=pot&&l[0]==='B'?wEnd(0,base0[l],potWin(pot)):base0[l]});
+  let ok=false;
   for(let it=0;it<40;it++){let ch=false;
-    lanes.forEach(l=>{let cur=base[l];(P[l]||[]).forEach(k=>{const s=S[k],dep=s.prev?(end[s.prev]||0):0,st=Math.max(cur,dep),kd=plKind(l),h=kd&&PLAN.h&&PLAN.h[k]&&hp[kd],
-      en=h?hEnd(st,s.time,h.lvl,h.c0):st+s.time;
+    lanes.forEach(l=>{let cur=bs[l];(P[l]||[]).forEach(k=>{const s=S[k],dep=s.prev?(end[s.prev]||0):0,st=Math.max(cur,dep),kd=plKind(l),h=kd&&PLAN.h&&PLAN.h[k]&&hp[kd],
+      wins=[...(h?hWins(h):[]),...(pot&&l[0]==='B'?potWin(pot):[])],en=wins.length?wEnd(st,s.time,wins):st+s.time;
       if(start[k]!==st||end[k]!==en){start[k]=st;end[k]=en;ch=true}cur=en})});
     if(!ch){ok=true;break}}
-  return {start,end,ok}}
+  const lend={};lanes.forEach(l=>{lend[l]=P[l]&&P[l].length?Math.max(bs[l],end[P[l][P[l].length-1]]):bs[l]});
+  return {start,end,ok,lend}}
 function planView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1),PX=plPX();
   const lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),'L','Pe'];
@@ -333,9 +340,11 @@ function planView(v){
   for(let go=true;go;){go=false;const all=new Set(Object.values(P).flat());lanes.forEach(l=>{const f=P[l].filter(k=>!S[k].prev||all.has(S[k].prev));if(f.length!==P[l].length){P[l]=f;go=true}})}
   const allK=new Set(Object.values(P).flat());let ch2=false;Object.keys(PLAN.h).forEach(k=>{if(!allK.has(k)){delete PLAN.h[k];ch2=true}});
   if(JSON.stringify(P)!==orig||ch2){PLAN.lanes=P;plSave()}
-  Object.assign(PLC,{S,lanes,base,hp,P,PX});
-  const {start,end}=plSchedule(P);PLC.start=start;PLC.end=end;
-  const laneEnd={};lanes.forEach(l=>{laneEnd[l]=P[l].length?Math.max(base[l],end[P[l][P[l].length-1]]):base[l]});PLC.laneEnd=laneEnd;
+  Object.assign(PLC,{S,lanes,base0:base,hp,P,PX});
+  const pot=PLAN.pot&&PLAN.pot.on?PLAN.pot:null,cand=PLAN.pot||{at:0};
+  const R=plSchedule(P),{start,end}=R;PLC.start=start;PLC.end=end;
+  const laneEnd=R.lend;PLC.laneEnd=laneEnd;
+  const Roff=plSchedule(P,null),Ron=plSchedule(P,{at:cand.at}),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
   const maxEnd=Math.max(0,...lanes.map(l=>laneEnd[l])),days=Math.max(14,Math.ceil(maxEnd/86400)+3),W=days*PX;PLC.days=days;
   const d0=new Date(now0*1000);d0.setHours(0,0,0,0);const ts0=d0.getTime()/1000,off=(ts0-now0)/86400*PX;
   const wd=['ndz','pon','wt','śr','czw','pt','sob'],step=PX>=40?1:PX>=20?2:7;
@@ -344,8 +353,8 @@ function planView(v){
   const warn=new Set();['builder','lab'].forEach(kd=>{const fl=Object.keys(PLAN.h).filter(k=>allK.has(k)&&plKind(lanes.find(l=>P[l].includes(k)))===kd).sort((a,b)=>start[a]-start[b]);
     for(let q=1;q<fl.length;q++)for(let r=0;r<q;r++)if(start[fl[q]]<end[fl[r]]){warn.add(fl[q]);warn.add(fl[r])}});
   const blk=(x0,x1,cls,name,sub,key)=>{const w=Math.max(6,(x1-x0)/86400*PX-2);return `<div class="pb ${cls}${key&&PLC.sel===key?' sel':''}" style="left:${x0/86400*PX+39}px;width:${w}px" ${key?`data-act="psel" data-k="${esc(key)}"`:''} title="${esc(name+' '+sub)}">${w>=70?icoq(name):''}${w>=44?`<div><b>${esc(name)}</b><small>${esc(sub)}</small></div>`:''}</div>`};
-  const rows=lanes.map(l=>`<div class="plr" data-lane="${l}" style="width:${W+38}px"><div class="pll">${l}</div>${
-    auto[l].map(b=>blk(0,b[2],'au',b[0],'→'+b[1]+' · '+left(b[2]))).join('')}${
+  const rows=lanes.map(l=>`<div class="plr" data-lane="${l}" style="width:${W+38}px"><div class="pll">${l}</div>${pot&&l[0]==='B'?`<div class="ppot" style="left:${pot.at/86400*PX+39}px;width:${Math.max(4,3600/86400*PX)}px"></div>`:''}${
+    auto[l].map(b=>blk(0,pot&&l[0]==='B'?wEnd(0,b[2],potWin(pot)):b[2],'au',b[0],'→'+b[1]+' · '+left(b[2]))).join('')}${
     P[l].map(k=>{const s=S[k];return blk(start[k],end[k],'pl',s.name,(PLAN.h[k]?'⚡':'')+(warn.has(k)?'⚠':'')+'→'+s.t+' · '+dur0p(end[k]-start[k]),k)}).join('')}</div>`).join('');
   const grid=`background-image:repeating-linear-gradient(90deg,#16213a 0,#16213a 1px,transparent 1px,transparent ${PX}px);background-position:${off+38}px 0`;
   const used=allK;
@@ -365,13 +374,17 @@ function planView(v){
     selCard=`<section class="card" style="border-color:#e8c15a"><b>${esc(s.name)} → ${s.t}</b> <span class="m">· tor ${l} · ${dur0p(end[sk]-start[sk])}${h&&sv>0?' (−'+dur0p(sv)+' dzięki pomocnikowi)':''}</span>
       <div class="m" style="margin-top:4px">start: ${when(start[sk])}<br>koniec: ${when(end[sk])}</div>${warn.has(sk)?'<div class="m" style="color:#ffb454;margin-top:4px">⚠ Pomocnik jest przypisany do kilku ulepszeń naraz – w grze obsłuży tylko jedno.</div>':''}
       <div class="pch" style="margin-top:10px">${kd&&hp[kd]?`<button class="pc ${h?'au':''}" data-act="phelp" data-k="${esc(sk)}">⚡ Pomocnik ${h?'włączony':'wyłączony'} (poz. ${hp[kd].lvl})</button>`:`<span class="m">${kd?'Brak danych o pomocniku w eksporcie.':'Zwierzaki nie używają pomocnika.'}</span>`}<button class="pc" data-act="prem" data-k="${esc(sk)}">Usuń z planu</button><button class="pc" data-act="pdesel">Zamknij</button></div></section>`}
+  const ats=[[0,'teraz'],[43200,'+12 h'],[86400,'+1 d'],[172800,'+2 d'],[259200,'+3 d']];
+  const potCard=`<section class="card"><div class="pch" style="align-items:center"><b>⚗ Mikstura budowniczych</b><span class="m">10× szybciej przez 1 h, wszyscy budowniczowie</span></div>
+    <div class="m" style="margin:6px 0">${gain>0?`Użyta ${cand.at?'za '+dur0p(cand.at):'teraz'} skróci całość o <b style="color:#5fe0a8">${dur0p(gain)}</b> (≈ ${(gain/86400).toFixed(2).replace('.',',')} d): koniec ostatniego ulepszenia ${when(mx(Roff))} → ${when(mx(Ron))}. Pojedynczy tor kończy się średnio ${dur0p(avgG)} wcześniej.`:'W tym momencie mikstura nic nie skróci (żaden budowniczy nie ma wtedy zajęcia).'}</div>
+    <div class="pch">${ats.map(([x,n])=>`<button class="pc ${cand.at===x?'au':''}" data-act="ppat" data-at="${x}">${n}</button>`).join('')}<button class="pc ${pot?'au':''}" data-act="ppot">${pot?'Mikstura w planie ✓':'Dodaj do planu'}</button></div></section>`;
   const hinfo=['builder','lab'].filter(k=>hp[k]).map(k=>`${k==='builder'?'Pomocnik budowniczego':'Pomocnik laboratorium'}: poz. ${hp[k].lvl}, następna aktywacja ${hp[k].c0>0?"za "+dur0p(hp[k].c0):"teraz"}`).join(' · ');
   return `<section class="card live"><div class="kick">PLANOWANIE</div><h2 style="font-size:20px;margin:4px 0 6px">Plan ulepszeń</h2>
    <div class="m">Niebieskie kafelki to trwające budowy z eksportu, żółte to Twój plan. Dotknij żółtego kafelka, aby go wybrać (pomocnik, usuwanie). Przytrzymaj go przez chwilę i przeciągnij, aby zmienić tor lub kolejność. Czasy uwzględniają Gold Pass.</div>${hinfo?`<div class="m" style="margin-top:6px">${hinfo}</div>`:''}
    <div class="mini vmini" style="margin:12px 0 0"><div><small>W PLANIE</small><b>${nPl}</b></div><div><small>KONIEC OSTATNIEJ</small><b style="font-size:15px">${fin}</b></div>${Object.entries(tot).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}</div>
    ${nPl?`<div style="margin-top:10px"><button class="pc" data-act="pclr">Wyczyść plan</button></div>`:''}</section>
    <section class="card"><div class="pch pz" style="margin-bottom:8px;align-items:center"><span class="m">Skala</span><button class="pc" data-act="pzoom" data-z="out">−</button><button class="pc" data-act="pzoom" data-z="in">+</button><button class="pc" data-act="pzoom" data-z="fit">Dopasuj</button><span class="m">lub szczypnij dwoma palcami</span></div>
-   <div class="plt"><div class="pli" style="width:${W+38}px;${grid}"><div class="plh">${hdr}</div>${rows}<div class="plnow" style="left:38px"></div></div></div></section>${selCard}
+   <div class="plt"><div class="pli" style="width:${W+38}px;${grid}"><div class="plh">${hdr}</div>${rows}<div class="plnow" style="left:38px"></div></div></div></section>${selCard}${potCard}
    <section class="card"><h2>Do zaplanowania</h2><div class="m">Wybierz tor budowniczego (B1…), albo „auto” – wtedy ulepszenie trafi na tor, który zwolni się najwcześniej.</div>${pool||'<div class="m" style="margin-top:8px">Wszystko jest już w planie albo ukończone.</div>'}</section>`;
 }
 // przeciąganie kafelków (przytrzymanie) i szczypanie do skalowania
@@ -594,11 +607,13 @@ async function act(d){
   if(d.act==='padd'){const L=d.l==='auto'?(()=>{const s=PLC.S[d.k],t=plLane(s.cat),ls=PLC.lanes.filter(l=>l.replace(/\d+$/,'')===t);return ls.sort((a,b)=>PLC.laneEnd[a]-PLC.laneEnd[b])[0]})():d.l;
     PLAN.lanes=Object.assign({},PLC.P);PLAN.lanes[L]=[...(PLAN.lanes[L]||[]),d.k];PLC.sel=d.k;plSave();draw();return}
   if(d.act==='psel'){if(Date.now()-(PLC.nc||0)<500)return;PLC.sel=PLC.sel===d.k?null:d.k;draw();return}
+  if(d.act==='ppot'){PLAN.pot=Object.assign({at:0},PLAN.pot||{});PLAN.pot.on=!PLAN.pot.on;plSave();draw();return}
+  if(d.act==='ppat'){PLAN.pot=Object.assign({on:false},PLAN.pot||{});PLAN.pot.at=+d.at;plSave();draw();return}
   if(d.act==='pdesel'){PLC.sel=null;draw();return}
   if(d.act==='phelp'){PLAN.h=PLAN.h||{};if(PLAN.h[d.k])delete PLAN.h[d.k];else PLAN.h[d.k]=1;plSave();draw();return}
   if(d.act==='prem'){const rm=new Set([d.k]);for(let go=true;go;){go=false;Object.values(PLC.S).forEach(s=>{if(s.prev&&rm.has(s.prev)&&!rm.has(s.key)){rm.add(s.key);go=true}})}
     const P={};Object.keys(PLC.P).forEach(l=>{P[l]=PLC.P[l].filter(k=>!rm.has(k))});PLAN.lanes=P;PLC.sel=null;plSave();draw();return}
-  if(d.act==='pclr'){PLAN.lanes={};PLAN.h={};PLC.sel=null;plSave();draw();return}
+  if(d.act==='pclr'){PLAN.lanes={};PLAN.h={};PLAN.pot=null;PLC.sel=null;plSave();draw();return}
   if(d.act==='pzoom'){const px=plPX(),pl=document.querySelector('.plt');let n=px;
     if(d.z==='in')n=px*1.4;else if(d.z==='out')n=px/1.4;else if(pl)n=(pl.clientWidth-38)/PLC.days;
     plSetPX(n);PLC.sx=0;draw();return}
