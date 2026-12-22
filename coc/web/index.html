@@ -375,10 +375,13 @@ function planView(v){
    <section class="card"><h2>Do zaplanowania</h2><div class="m">Wybierz tor budowniczego (B1…), albo „auto” – wtedy ulepszenie trafi na tor, który zwolni się najwcześniej.</div>${pool||'<div class="m" style="margin-top:8px">Wszystko jest już w planie albo ukończone.</div>'}</section>`;
 }
 // przeciąganie kafelków (przytrzymanie) i szczypanie do skalowania
-(()=>{let tm=null,dr=null,pz=null,raf=0;
+(()=>{let tm=null,dr=null,pz=null,raf=0,lt=0;
+  const clean=()=>{clearTimeout(tm);document.querySelectorAll('.pg').forEach(x=>x.remove());document.querySelectorAll('.plr.dz').forEach(x=>x.classList.remove('dz'));document.querySelectorAll('.pb.pl').forEach(x=>{x.style.opacity=''})};
+  PLC.busy=()=>!!(dr&&dr.on);
   const pt=e=>(e.touches&&(e.touches[0]||e.changedTouches[0]))||e;
   const lanesUnder=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('.plr'):null};
   function down(e){
+    clean();dr=null;pz=null;
     if(e.touches&&e.touches.length===2&&e.target.closest&&e.target.closest('.plt')){clearTimeout(tm);dr=null;const a=e.touches[0],b=e.touches[1],pl=e.target.closest('.plt');
       pz={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),px:plPX(),cx:(a.clientX+b.clientX)/2,sx:pl.scrollLeft,left:pl.getBoundingClientRect().left};return}
     const b=e.target.closest&&e.target.closest('.pb.pl');if(!b||(e.touches&&e.touches.length>1))return;const p=pt(e);
@@ -394,8 +397,8 @@ function planView(v){
     document.querySelectorAll('.plr.dz').forEach(x=>x.classList.remove('dz'));const r=lanesUnder(p.clientX,p.clientY);if(r)r.classList.add('dz');
     const pl=document.querySelector('.plt');if(pl){const q=pl.getBoundingClientRect();if(p.clientX>q.right-40)pl.scrollLeft+=14;else if(p.clientX<q.left+60)pl.scrollLeft-=14}}
   function up(e){
-    clearTimeout(tm);pz=null;if(!dr)return;const d=dr;dr=null;
-    if(!d.on)return;const p=pt(e);d.g.remove();d.b.style.opacity='';document.querySelectorAll('.plr.dz').forEach(x=>x.classList.remove('dz'));PLC.nc=Date.now();
+    clearTimeout(tm);pz=null;if(!dr){clean();return}const d=dr;dr=null;
+    if(!d.on)return;const p=pt(e);clean();PLC.nc=Date.now();
     const row=lanesUnder(p.clientX,p.clientY);if(!row)return;const L=row.dataset.lane,s=PLC.S[d.k];
     if(!s||plLane(s.cat)!==L.replace(/\d+$/,''))return;
     const li=document.querySelector('.pli').getBoundingClientRect().left,t=(p.clientX-li-38)/PLC.PX*86400;
@@ -403,8 +406,9 @@ function planView(v){
     let idx=0;P[L].forEach(k=>{if((PLC.start[k]+PLC.end[k])/2<t)idx++});P[L].splice(idx,0,d.k);
     if(!plSchedule(P).ok)return;
     PLAN.lanes=P;PLC.sel=d.k;plSave();draw()}
-  document.addEventListener('touchstart',down,{passive:true});document.addEventListener('touchmove',move,{passive:false});document.addEventListener('touchend',up);document.addEventListener('touchcancel',up);
-  document.addEventListener('mousedown',e=>{if(e.button===0)down(e)});document.addEventListener('mousemove',move);document.addEventListener('mouseup',up);
+  document.addEventListener('touchstart',e=>{lt=Date.now();down(e)},{passive:true});document.addEventListener('touchmove',move,{passive:false});document.addEventListener('touchend',up);document.addEventListener('touchcancel',up);
+  document.addEventListener('mousedown',e=>{if(e.button===0&&Date.now()-lt>1000)down(e)});document.addEventListener('mousemove',e=>{if(dr&&dr.on&&e.buttons===0){up(e);return}if(Date.now()-lt>1000)move(e)});document.addEventListener('mouseup',e=>{if(Date.now()-lt>1000)up(e)});
+  window.addEventListener('blur',()=>{dr=null;pz=null;clean()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){dr=null;clean()}});
   document.addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('plt'))PLC.sx=e.target.scrollLeft},true);
 })();
 const ORDER_PL=()=>['Obrona','Armia','Zasoby','Pozostałe budynki','Pułapki','Supercharge','Crafted Defense','Strażnicy','Bohaterowie','Wojska','Maszyny oblężnicze','Zaklęcia','Zwierzaki'];
@@ -623,6 +627,7 @@ function profile(){
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function draw(){
+  if(PLC.busy&&PLC.busy())return;
   document.getElementById('nav').innerHTML=Object.entries(PAGES).map(([k,n])=>`<button data-page="${k}" class="${k===page?'on':''}">${n}</button>`).join('');
   const open=[...document.querySelectorAll('details[open] summary span:first-child')].map(e=>e.textContent);
   const side=document.querySelector('.wrap')?.scrollLeft;
