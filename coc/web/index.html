@@ -337,10 +337,11 @@ function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={
     const gk=s.name+'|'+s.t;started[gk]=(started[gk]||0)+1;const a=ends[gk]=ends[gk]||[];a.push(en);a.sort((x,y)=>x-y)}
   return {start,end,ok:true,lend:tl,pw}}
 // ===== Plan ekwipunku =====
-const EQD={ore:[0,0,0],sb:{on:1,th:0,days:7},war:{on:1,auto:1,n:9,th:0,wars:12,w:7,d:1,l:1,att:2},cwl:{on:1,th:0,won:4,draw:0},tr:{on:1,n:[0,0,2],free:0},q:[],edit:0,sel:''};
+const EQD={ore:[0,0,0],sb:{on:1,th:0,days:7},war:{on:1,dr:0.75,auto:1,n:9,th:0,wars:12,w:7,d:1,l:1,att:2},cwl:{on:1,th:0,won:4,draw:0},tr:{on:1,n:[0,0,2],free:0},q:[],edit:0,sel:''};
 const eqMerge=(d,s)=>{if(Array.isArray(d))return Array.isArray(s)?s:d;if(d&&typeof d==='object'){const o={};for(const k in d)o[k]=eqMerge(d[k],s&&s[k]);return o}return s===undefined||s===null?d:s};
 let EQ=(()=>{try{return eqMerge(EQD,JSON.parse(localStorage.getItem('eqp'))||{})}catch(e){return eqMerge(EQD,{})}})();
 if(![2,1.5,1].includes(EQ.war.att))EQ.war.att=2;
+if(![0.75,0.5714].includes(EQ.war.dr))EQ.war.dr=0.75;
 const eqSave=()=>{try{localStorage.setItem('eqp',JSON.stringify(EQ))}catch(e){}};
 const EQSH=l=>l<2?0:l<=9?[0,0,120,240,400,600,840,1120,1440,1800][l]:l<=27?1900+100*(l-10):3700+100*(l-28);
 const EQGL={3:20,6:100,9:200,12:400,15:600,18:600,21:600,24:600,27:600,30:750,33:800};
@@ -359,8 +360,8 @@ function eqWarP(){const E=EQ.war,now=(D.status&&D.status.now)||Math.floor(Date.n
   return {th:E.th||(ths.length?ths[ths.length>>1]:0),wars:H.filter(h=>h.end>now-30*86400).length,w:L.filter(h=>h.result==='win').length,d:L.filter(h=>h.result==='tie').length,l:L.filter(h=>h.result==='lose').length,auto:1,L,autoTh:!E.th&&ths.length}}
 function eqInc(th){const E=EQ,z=[0,0,0],tz=x=>eqTh(x,th);
   const sb=E.sb.on?EQSB[tz(E.sb.th)].map(x=>x*E.sb.days/7*30):z,
-    P=eqWarP(),n=Math.max(1,P.w+P.d+P.l),wf=(P.w+P.d*4/7+P.l/2)/n,war=E.war.on?EQWR[tz(P.th)].map(x=>P.wars*E.war.att*x*wf):z,
-    lost=Math.max(0,7-E.cwl.won-E.cwl.draw),cwl=E.cwl.on?EQWR[tz(E.cwl.th)].map(x=>x*(E.cwl.won+E.cwl.draw*4/7+lost/2)):z,
+    P=eqWarP(),n=Math.max(1,P.w+P.d+P.l),wf=(P.w+P.d*E.war.dr+P.l/2)/n,war=E.war.on?EQWR[tz(P.th)].map(x=>P.wars*E.war.att*x*wf):z,
+    lost=Math.max(0,7-E.cwl.won-E.cwl.draw),cwl=E.cwl.on?EQWR[tz(E.cwl.th)].map(x=>x*(E.cwl.won+E.cwl.draw*E.war.dr+lost/2)):z,
     tr=E.tr.on?[0,1,2].map(o=>EQTR[o][0]*E.tr.n[o]*30/7+(o===1&&E.tr.free?10*30/7:0)):z;
   const mo=[0,1,2].map(o=>sb[o]+war[o]+cwl[o]+tr[o]);
   return {sb,war,cwl,tr,mo,day:mo.map(x=>x/30)}}
@@ -402,8 +403,8 @@ function eqView(v){
      <div class="ekf"><span class="m">Wygr. <b style="color:#5fe0a8">${Math.round(WP.w/Math.max(1,WP.L.length)*100)}%</b> · remis <b style="color:#f5b83a">${Math.round(WP.d/Math.max(1,WP.L.length)*100)}%</b> · przegr. <b style="color:#ff8a8a">${Math.round(WP.l/Math.max(1,WP.L.length)*100)}%</b></span></div>
      <div class="ekf"><span class="m">Wyniki z ostatnich wojen</span>${stp('war.n',EQ.war.n,1,20)}</div>`:`<div class="ekf"><span class="m">wojen / mies.</span>${stp('war.wars',EQ.war.wars,0,30)}</div>
      <div class="ekf"><span class="m">Wyniki (próba)</span><span class="m">wygr.</span>${stp('war.w',EQ.war.w,0,30)}<span class="m">remis</span>${stp('war.d',EQ.war.d,0,30)}<span class="m">przegr.</span>${stp('war.l',EQ.war.l,0,30)}</div>`}
-    <div class="ekf"><span class="m">Ratusz przeciwnika${WP.auto&&WP.autoTh?' (auto: TH'+WP.th+')':''}</span>${sel('war.th',thOpts,EQ.war.th)}<span class="m">ataków / wojnę</span>${sel('war.att',[[2,'2'],[1.5,'1,5'],[1,'1']],EQ.war.att)}</div>
-    <div class="m">Wygrana płaci całość, remis 4/7, przegrana połowę. = ${mo(inc.war)} / miesiąc</div></div>
+    <div class="ekf"><span class="m">Ratusz przeciwnika${WP.auto&&WP.autoTh?' (auto: TH'+WP.th+')':''}</span>${sel('war.th',thOpts,EQ.war.th)}<span class="m">ataków / wojnę</span>${sel('war.att',[[2,'2'],[1.5,'1,5'],[1,'1']],EQ.war.att)}<span class="m">remis płaci</span>${sel('war.dr',[[0.75,'3/4'],[0.5714,'4/7']],EQ.war.dr)}</div>
+    <div class="m">Wygrana płaci całość, przegrana połowę (remis wg wyboru; 3/4 odtwarza liczby z innych kalkulatorów, wiki podaje 4/7). = ${mo(inc.war)} / miesiąc</div></div>
    <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>🏆 Liga wojen klanowych (raz w miesiącu)</b>${tog('cwl')}</div>
     <div class="ekf"><span class="m">Ratusz przeciwnika</span>${sel('cwl.th',thOpts,EQ.cwl.th)}<span class="m">wygrane (z 7)</span>${stp('cwl.won',EQ.cwl.won,0,7-EQ.cwl.draw)}<span class="m">remisy</span>${stp('cwl.draw',EQ.cwl.draw,0,7-EQ.cwl.won)}<span class="m">przegrane ${Math.max(0,7-EQ.cwl.won-EQ.cwl.draw)}</span></div><div class="m">= ${mo(inc.cwl)} / miesiąc</div></div>
    <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>🛒 Handlarz za medale rajdu</b>${tog('tr')}</div>
