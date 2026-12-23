@@ -328,7 +328,7 @@ function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={
   const wake=x=>{if(!sl)return x;const h=new Date((PLC.now0+x)*1000).getHours();if(h>=6&&h<23)return x;const d=new Date((PLC.now0+x)*1000);if(h>=23)d.setDate(d.getDate()+1);d.setHours(6,0,0,0);return d.getTime()/1000-PLC.now0};
   const bs={},tl={},pos={};lanes.forEach(l=>{pos[l]=0;
     if(np&&l[0]==='B'){pw[l]=base0[l]>0?0:null;bs[l]=base0[l]>0?wEnd(0,base0[l],[{s:0,e:3600*np,m:10}]):0}else bs[l]=base0[l];tl[l]=bs[l]});
-  const started={},ends={};let total=0,done=0;lanes.forEach(l=>{total+=(P[l]||[]).length});
+  const started={},ends={};Object.keys(PLC.seed||{}).forEach(k=>{ends[k]=PLC.seed[k].slice().sort((x,y)=>x-y)});let total=0,done=0;lanes.forEach(l=>{total+=(P[l]||[]).length});
   while(done<total){let best=null;
     for(const l of lanes){const k=(P[l]||[])[pos[l]];if(k===undefined)continue;const s=S[k],g=G[s.name+'|'+s.t],sc=started[s.name+'|'+s.t]||0,need=sc+1-g.f;let sup=0;
       if(need>0){const a=ends[s.name+'|'+(s.t-1)]||[];if(a.length<need)continue;sup=a[need-1]}
@@ -471,9 +471,9 @@ function eqView(v){
 function planView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1),PX=plPX();PLC.now0=now0;
   const lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),'L','Pe'];
-  const S={},G={};
-  (v.plan||[]).forEach(([cat,name,res,lvl,n,st])=>{for(let i=0;i<n;i++){
-    st.forEach(([t,c,tm],q)=>{const gk=name+'|'+t,g=G[gk]=G[gk]||{n:0,f:0,cat,name,t,keys:[]},j=g.n++;if(q===0)g.f++;const key=gk+'|'+j;g.keys.push(key);S[key]={key,t,cost:c,time:tm,cat,name,res,j}})}});
+  const S={},G={},seed={};
+  (v.plan||[]).forEach(([cat,name,res,lvl,n,st,rem])=>{for(let i=0;i<n;i++){
+    st.forEach(([t,c,tm],q)=>{const gk=name+'|'+t,g=G[gk]=G[gk]||{n:0,f:0,s:0,cat,name,t,keys:[]},j=g.n++;if(q===0){if(rem>0){g.s++;(seed[name+'|'+(t-1)]=seed[name+'|'+(t-1)]||[]).push(rem)}else g.f++}const key=gk+'|'+j;g.keys.push(key);S[key]={key,t,cost:c,time:tm,cat,name,res,j}})}});
   Object.values(G).forEach(g=>{g.prevG=G[g.name+'|'+(g.t-1)]||null});
   const base={},auto={};lanes.forEach(l=>{base[l]=0;auto[l]=[]});
   const busy=v.busy.filter(b=>b[2]>0&&b[3]!=='Baza budowniczego'&&b[3]!=='Pomocnicy');
@@ -488,10 +488,10 @@ function planView(v){
   {const sn=new Set(Object.values(P).flat()),byN={};Object.values(G).forEach(g=>{(byN[g.name]=byN[g.name]||[]).push(g)});
    Object.values(byN).forEach(gs=>{gs.sort((x,y)=>x.t-y.t);gs.forEach(g=>{const ps=g.prevG?g.prevG.keys.filter(k=>sn.has(k)).length:0;
      let cur=g.keys.filter(k=>sn.has(k));
-     while(cur.length>g.f+ps){cur.sort((x,y)=>((PLC.start&&PLC.start[y])||0)-((PLC.start&&PLC.start[x])||0));const d=cur[0];sn.delete(d);lanes.forEach(l=>{P[l]=P[l].filter(k=>k!==d)});cur=g.keys.filter(k=>sn.has(k))}})})}
+     while(cur.length>g.f+g.s+ps){cur.sort((x,y)=>((PLC.start&&PLC.start[y])||0)-((PLC.start&&PLC.start[x])||0));const d=cur[0];sn.delete(d);lanes.forEach(l=>{P[l]=P[l].filter(k=>k!==d)});cur=g.keys.filter(k=>sn.has(k))}})})}
   const allK=new Set(Object.values(P).flat());let ch2=false;Object.keys(PLAN.h).forEach(k=>{if(!allK.has(k)){delete PLAN.h[k];ch2=true}});
   if(JSON.stringify(P)!==orig||ch2){PLAN.lanes=P;plSave()}
-  Object.assign(PLC,{S,G,lanes,base0:base,hp,P,PX});
+  Object.assign(PLC,{S,G,seed,lanes,base0:base,hp,P,PX});
   const np=potN(),cand=Object.assign({n:1},PLAN.pot||{});
   const R=plSchedule(P),{start,end}=R;PLC.start=start;PLC.end=end;
   const laneEnd=R.lend;PLC.laneEnd=laneEnd;
@@ -513,7 +513,7 @@ function planView(v){
   const grid=`background-image:repeating-linear-gradient(90deg,#16213a 0,#16213a 1px,transparent 1px,transparent ${PX}px);background-position:${off+38}px 0`;
   const used=allK;
   const groups={};
-  Object.values(G).forEach(g=>{const sc=g.keys.filter(k=>allK.has(k)).length,ps=g.prevG?g.prevG.keys.filter(k=>allK.has(k)).length:0,av=Math.min(g.n-sc,g.f+ps-sc);
+  Object.values(G).forEach(g=>{const sc=g.keys.filter(k=>allK.has(k)).length,ps=g.prevG?g.prevG.keys.filter(k=>allK.has(k)).length:0,av=Math.min(g.n-sc,g.f+g.s+ps-sc);
     if(av<=0)return;const k=g.keys.find(x=>!allK.has(x));groups[g.cat+'|'+g.name+'|'+g.t]={s:S[k],keys:Array.from({length:av},()=>k)}});
   const byCat={};Object.values(groups).forEach(g=>{(byCat[g.s.cat]=byCat[g.s.cat]||[]).push(g)});
   const RC2={'Złoto':'#f4c04e','Eliksir':'#e070f0','Mroczny eliksir':'#a98bff'};

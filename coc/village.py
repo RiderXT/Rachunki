@@ -322,11 +322,11 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             continue
         bst = research if n in RESEARCH else builder
         for r in sorted(items[n], key=lambda x: (x["name"], x["lvl"])):
-            if r.get("timer") or not r.get("steps") or r["lvl"] >= r["max"]:
+            if not r.get("steps") or r["lvl"] >= r["max"]:
                 continue
             st = [[a_, int(b_ * (1 - bst / 100)), int(g_ * (1 - bst / 100))] for a_, b_, g_, f_ in r["steps"] if not f_ and g_ > 0]
             if st:
-                plan.append([n, r["name"], RES.get(r["res"], r["res"]), r["lvl"], r["cnt"], st])
+                plan.append([n, r["name"], RES.get(r["res"], r["res"]), r["lvl"], r["cnt"], st, int(r.get("timer") or 0)])
     return dict(th=th, bh=bh, nextTh=nth, helpers=helpers, eq=eqrows, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
                 labSecs=sum(z["secs"] for z in zones if z["name"] == "Laboratorium"),
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
