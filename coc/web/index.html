@@ -67,6 +67,9 @@ textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;borde
 .ektp{background:#0b1220}.ektb{margin-top:10px;background:#080d18;border-radius:12px;padding:6px 12px}.ektb.off{opacity:.4;pointer-events:none}.ektr{padding:8px 0}.ektr+.ektr{border-top:1px solid #1a2540}.ekth{display:flex;justify-content:space-between;align-items:center;font-size:15px}
 .ekbar{display:flex;gap:6px;align-items:center;margin-top:8px}.ekbd{min-width:52px;height:28px!important;border-radius:9px;border:1px solid #3a4666;background:#0d1424;color:#c3cde0;font:800 12px system-ui;cursor:pointer}.ekseg{flex:1;min-width:0!important;height:8px!important;border-radius:4px;border:0;background:#25304a;cursor:pointer;padding:0;position:relative}.ekseg::after{content:"";position:absolute;left:0;right:0;top:-12px;bottom:-12px}
 .ekmo{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:8px;font:800 20px system-ui}.ekmo .m{font-weight:400}
+.ekcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}.ekcw{text-align:center;font:700 10px system-ui;color:#8e9ab3}.ekcd{min-height:52px;border-radius:8px;background:#0a101e;padding:3px 2px;font-size:11px;color:#8e9ab3;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}.ekcd.e{background:transparent}.ekcd.out{opacity:.35}
+.ekcd.cv{background:#16213a;border:1px solid #2c3a5a;color:#dce9fb}.ekcd.td{outline:2px solid #fff;outline-offset:-1px}.ekpr{display:flex;align-items:center;gap:2px}.ekpr i{width:9px;height:9px;transform:rotate(45deg);border-radius:2px;display:block}.ekpr b{font-size:11px;color:#8e9ab3}.ekcd small{font:700 8px system-ui;color:#c3cde0;white-space:nowrap}
+.ekmo2{display:flex;gap:12px;align-items:center;margin-top:4px;font:800 15px system-ui}.ekmo2 .m{font-weight:400;font-size:12px}
 .pb.nt{border-color:#ff6b6b!important;box-shadow:0 0 0 1px #ff6b6b,0 0 10px rgba(255,107,107,.55)}.pb.sel{outline:2px solid #fff;outline-offset:-2px}.plr.dz{background:#122240}.pb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.plr .pll{position:sticky}.pz .pc{min-width:40px}
 .vt.sel{background:#08689b;border-color:#08689b;color:#fff}.vt.sel small{background:rgba(255,255,255,.2);color:#fff}
 .vmini b{font-size:17px}.vmini>div{padding:8px 10px}
@@ -391,6 +394,20 @@ function eqProsp(items,ore0,rate,base){let convs=[],sim=base;if(base.inf||base.e
       if(!r.inf&&r.end<bs-0.02&&r.applied.some(x=>x.t===d)){bs=r.end;best=cand;bsim=r}}
     if(best){convs=best;sim=bsim}}
   return {convs,sim}}
+function eqCal(applied,now0){const M={},dk=d=>d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();
+  applied.forEach(c=>{const d=new Date((now0+c.t*86400)*1000);M[dk(d)]=c});
+  const today=new Date(now0*1000),last=applied.length?new Date((now0+applied[applied.length-1].t*86400)*1000):today,out=[];
+  const mn=['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','sierpień','wrzesień','październik','listopad','grudzień'];
+  for(let y=today.getFullYear(),m=today.getMonth();y<last.getFullYear()||(y===last.getFullYear()&&m<=last.getMonth());m++){if(m>11){m=0;y++}
+    const first=new Date(y,m,1),days=new Date(y,m+1,0).getDate(),lead=(first.getDay()+6)%7,net=[0,0,0];let cells='',n=0;
+    for(let i=0;i<lead;i++)cells+='<div class="ekcd e"></div>';
+    for(let d=1;d<=days;d++){const dt=new Date(y,m,d),c=M[dk(dt)],isT=dk(dt)===dk(today),past=dt<new Date(today.getFullYear(),today.getMonth(),today.getDate());
+      if(c){net[c.f]-=c.a;net[c.to]+=c.b;n++}
+      cells+=`<div class="ekcd${c?' cv':''}${isT?' td':''}${past?' out':''}"${c?` title="${EQN[c.f]} → ${EQN[c.to]}: −${nf(c.a)} / +${nf(c.b)}"`:''}><span>${d}</span>${c?`<div class="ekpr"><i style="background:${EQC[c.f]}"></i><b>›</b><i style="background:${EQC[c.to]}"></i></div><small>${kf(c.a)}→${c.b}</small>`:''}</div>`}
+    out.push(`<div class="ekmn"><div class="pch" style="justify-content:space-between;align-items:center;margin-top:12px"><b style="text-transform:capitalize">${mn[m]} ${y}</b><span class="m">${n?n+' wymian':'brak wymian'}</span></div>
+      ${n?`<div class="ekmo2">${[0,1,2].filter(o=>net[o]).map(o=>`<span style="color:${EQC[o]}">${net[o]>0?'+':'−'}${nf(Math.abs(net[o]))}</span>`).join('')}<span class="m">zmiana w miesiącu</span></div>`:''}
+      <div class="ekcal">${['pn','wt','śr','cz','pt','sb','nd'].map(x=>`<div class="ekcw">${x}</div>`).join('')}${cells}</div></div>`)}
+  return out.join('')}
 function eqView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),eq=v.eq||[],byN={},th=v.th||18;eq.forEach(e=>byN[e[0]]=e);
   EQ.q=EQ.q.filter(x=>byN[x.n]);
@@ -454,8 +471,8 @@ function eqView(v){
    prc=`<section class="card"><div class="pch" style="justify-content:space-between;align-items:center"><div><b style="font-size:16px">⛏ Wydobywca</b><div class="m">pomocnik z Gold Pass · jedna wymiana dziennie</div></div><button class="eksw ${EQ.pr.on?'on':''}" data-act="eqon" data-s="pr" aria-label="włącz"><i></i></button></div>
     ${EQ.pr.on?(!items.length?'<div class="m" style="margin-top:8px">Dodaj ekwipunek do kolejki, a podpowiem, co i kiedy wymieniać.</div>':base.inf?'<div class="m" style="margin-top:8px">Plan jest nieosiągalny bez dochodu z potrzebnej rudy, wymiana tego nie naprawi.</div>':
      gr.length?`<div class="m" style="margin:8px 0">Wymiana skraca plan o <b style="color:#5fe0a8">${saved<1?Math.ceil(saved*24)+' h':(saved).toFixed(1).replace('.',',')+' d'}</b>: koniec ${dt(base.end)} → <b style="color:#5fe0a8">${dt(sim.end)}</b>.</div>
-      ${gr.map(g=>`<div class="rw" style="border:0;padding:4px 0"><span><b>${g.n===1?dt(g.t0):dt(g.t0)+' – '+dt(g.t1)}</b><br><span class="m">${g.n}× dziennie</span></span><span style="text-align:right"><span style="color:${EQC[g.f]}">${EQN[g.f]}</span> → <span style="color:${EQC[g.to]}">${EQN[g.to]}</span><br><span class="m">−${nf(g.n*EQU[g.f])} / +${nf(g.gain)}</span></span></div>`).join('')}
-      <div class="m" style="margin-top:6px">Po zakończeniu planu zostanie: ${mo(fin.map(x=>Math.max(0,x)))}. Wymieniasz zawsze cały limit (2000 Shiny = 120 Glowy = 2 Starry), pierwsza wymiana dziś.</div>`:
+      ${eqCal(pr.sim.applied,now0)}
+      <div class="m" style="margin-top:6px">Po zakończeniu planu zostanie: ${mo(fin.map(x=>Math.max(0,x)))}. Dotknij dnia w kalendarzu, aby zobaczyć szczegóły. Wymieniasz zawsze cały limit (2000 Shiny = 120 Glowy = 2 Starry), pierwsza wymiana dziś.</div>`:
      `<div class="m" style="margin-top:8px">Przy tym planie wymiana rudy nie skróci czasu: nie ma nadwyżki, którą opłaca się przerzucić. Po zakończeniu planu zostanie: ${mo((base.fin||[0,0,0]).map(x=>Math.max(0,x)))}.</div>`):''}</section>`}
   // ---- wykres
   let chart='';
