@@ -341,7 +341,7 @@ function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={
     const gk=s.name+'|'+s.t;started[gk]=(started[gk]||0)+1;const a=ends[gk]=ends[gk]||[];a.push(en);a.sort((x,y)=>x-y)}
   return {start,end,ok:true,lend:tl,pw}}
 // ===== Plan ekwipunku =====
-const EQD={ore:[0,0,0],sb:{on:1,th:0,days:7},war:{on:1,dr:0.75,auto:1,n:9,th:0,wars:12,w:7,d:1,l:1,att:2},cwl:{on:1,th:0,won:4,draw:0},tr:{on:1,n:[0,0,2],free:0},q:[],edit:0,sel:''};
+const EQD={ore:[0,0,0],sb:{on:1,th:0,days:7},war:{on:1,dr:0.75,auto:1,n:9,th:0,wars:12,w:7,d:1,l:1,att:2},cwl:{on:1,th:0,won:4,draw:0},tr:{on:1,n:[0,0,2],free:0},pr:{on:1},q:[],edit:0,sel:''};
 const eqMerge=(d,s)=>{if(Array.isArray(d))return Array.isArray(s)?s:d;if(d&&typeof d==='object'){const o={};for(const k in d)o[k]=eqMerge(d[k],s&&s[k]);return o}return s===undefined||s===null?d:s};
 let EQ=(()=>{try{return eqMerge(EQD,JSON.parse(localStorage.getItem('eqp'))||{})}catch(e){return eqMerge(EQD,{})}})();
 if(![2,1.5,1].includes(EQ.war.att))EQ.war.att=2;
@@ -369,20 +369,33 @@ function eqInc(th){const E=EQ,z=[0,0,0],tz=x=>eqTh(x,th);
     tr=E.tr.on?[0,1,2].map(o=>EQTR[o][0]*E.tr.n[o]*30/7+(o===1&&E.tr.free?10*30/7:0)):z;
   const mo=[0,1,2].map(o=>sb[o]+war[o]+cwl[o]+tr[o]);
   return {sb,war,cwl,tr,mo,day:mo.map(x=>x/30)}}
-function eqSim(items,ore0,rate){let tp=0,spent=[0,0,0],inf=false;const steps=[],pts=[[0,ore0.slice()]];
-  items.forEach(it=>{for(let l=it.f+1;l<=it.t;l++){const c=eqCost(l,it.mx);let t=tp,bn=-1;
-    if(!inf)for(let o=0;o<3;o++){const need=c[o]+spent[o]-ore0[o];if(need<=rate[o]*tp+1e-9)continue;
-      if(rate[o]<=0){inf=true;bn=o;break}
-      const to=need/rate[o];if(to>t){t=to;bn=o}}
+function eqSim(items,ore0,rate,convs){convs=convs||[];let tp=0,ts=0,spent=[0,0,0],jump=[0,0,0],inf=false,ci=0;const steps=[],pts=[[0,ore0.slice()]],applied=[];
+  const bal=t=>[0,1,2].map(o=>ore0[o]+rate[o]*t-spent[o]+jump[o]);
+  items.forEach(it=>{for(let l=it.f+1;l<=it.t;l++){const c=eqCost(l,it.mx);let t=0,bn=-1;
     if(inf){steps.push({it,l,c,t:Infinity,bn});continue}
-    pts.push([t,[0,1,2].map(o=>ore0[o]+rate[o]*t-spent[o])]);spent=spent.map((x,o)=>x+c[o]);
-    pts.push([t,[0,1,2].map(o=>ore0[o]+rate[o]*t-spent[o])]);steps.push({it,l,c,t,bn});tp=t}});
-  return {steps,pts,end:tp,inf}}
+    for(;;){const se=ci<convs.length?convs[ci].t:Infinity;let tt=ts,b=-1,bad=false;
+      for(let o=0;o<3;o++){const need=c[o]+spent[o]-ore0[o]-jump[o];if(need<=rate[o]*tt+1e-9)continue;if(rate[o]<=0){bad=true;b=o;break}const to=need/rate[o];if(to>tt){tt=to;b=o}}
+      if(!bad&&tt<=se){t=tt;bn=b;break}
+      if(bad&&se===Infinity){inf=true;bn=b;break}
+      const cv=convs[ci++],bb=bal(cv.t);if(bb[cv.f]>=cv.a-1e-9){pts.push([cv.t,bb]);jump[cv.f]-=cv.a;jump[cv.to]+=cv.b;pts.push([cv.t,bal(cv.t)]);applied.push(cv)}ts=Math.max(ts,cv.t)}
+    if(inf){steps.push({it,l,c,t:Infinity,bn});continue}
+    pts.push([t,bal(t)]);spent=spent.map((x,o)=>x+c[o]);pts.push([t,bal(t)]);steps.push({it,l,c,t,bn});tp=t;ts=t}});
+  return {steps,pts,end:tp,inf,applied,fin:bal(tp)}}
+// Wydobywca: jedna wymiana dziennie; 2000 Shiny = 120 Glowy = 2 Starry. Zachłanny wybór dnia i kierunku, który najbardziej skraca plan.
+const EQU=[2000,120,2];
+function eqProsp(items,ore0,rate,base){let convs=[],sim=base;if(base.inf||base.end<=0)return {convs,sim};
+  const maxD=Math.ceil(base.end)+1;
+  for(let d=0;d<maxD;d++){let best=null,bs=sim.end,bsim=null;
+    for(let f=0;f<3;f++)for(let g=0;g<3;g++){if(f===g)continue;
+      const cand=convs.concat([{t:d,f,to:g,a:EQU[f],b:EQU[g]}]),r=eqSim(items,ore0,rate,cand);
+      if(!r.inf&&r.end<bs-0.02&&r.applied.some(x=>x.t===d)){bs=r.end;best=cand;bsim=r}}
+    if(best){convs=best;sim=bsim}}
+  return {convs,sim}}
 function eqView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),eq=v.eq||[],byN={},th=v.th||18;eq.forEach(e=>byN[e[0]]=e);
   EQ.q=EQ.q.filter(x=>byN[x.n]);
   const items=EQ.q.map(x=>{const e=byN[x.n],mx=e[3],cur=e[2],f=Math.max(1,Math.min(mx-1,x.fo!=null?x.fo:cur)),t=Math.max(f+1,Math.min(mx,x.to!=null?x.to:mx));return {name:x.n,hero:e[1],mx,cur,f,t,fo:x.fo}});
-  const inc=eqInc(th),sim=eqSim(items,EQ.ore,inc.day),dt=t=>t===Infinity?'—':new Date((now0+t*86400)*1000).toLocaleDateString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',year:'2-digit'}),
+  const inc=eqInc(th),base=eqSim(items,EQ.ore,inc.day,[]),pr=EQ.pr.on&&items.length?eqProsp(items,EQ.ore,inc.day,base):{convs:[],sim:base},sim=pr.sim,dt=t=>t===Infinity?'—':new Date((now0+t*86400)*1000).toLocaleDateString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',year:'2-digit'}),
     ago=t=>t===Infinity?'brak dochodu':t<0.04?'teraz':t<1?'za '+Math.ceil(t*24)+' h':'za '+Math.round(t)+' d';
   const sel=(p,opts,val)=>`<select class="eki" data-eq="${p}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(val)?' selected':''}>${l}</option>`).join('')}</select>`;
   const stp=(p,val,lo,hi,st)=>`<span class="eks2"><button class="pc" data-act="eqstep" data-p="${p}" data-d="${-(st||1)}" data-lo="${lo}" data-hi="${hi}">−</button><b>${val}</b><button class="pc" data-act="eqstep" data-p="${p}" data-d="${st||1}" data-lo="${lo}" data-hi="${hi}">+</button></span>`;
@@ -434,6 +447,16 @@ function eqView(v){
   const plan=`<section class="card"><div class="pch" style="align-items:center;justify-content:space-between"><b>Kolejka ulepszeń</b>${EQ.q.length?`<button class="pc" data-act="eqclr">Wyczyść</button>`:''}</div>
    ${items.length?`<div class="m" style="margin:6px 0">Razem: ${mo(tot)} · koniec ${sim.inf?'<b style="color:#ff8a8a">nieosiągalny (brak dochodu z potrzebnej rudy)</b>':'<b style="color:#5fe0a8">'+dt(sim.end)+'</b> ('+ago(sim.end)+')'}${tot.some((x,o)=>x>EQ.ore[o])?' · brakuje: '+[0,1,2].filter(o=>tot[o]>EQ.ore[o]).map(o=>`<span style="color:${EQC[o]}">${nf(tot[o]-EQ.ore[o])}</span>`).join(' · '):''}</div>`:'<div class="m" style="margin:6px 0">Kolejka jest pusta. Dotknij ekwipunku powyżej, aby go dodać. Ulepszenia są kupowane po kolei, każde gdy tylko starczy rudy.</div>'}
    <div class="ekl">${rows}</div></section>`;
+  // ---- Wydobywca
+  let prc='';
+  {const gr=[];pr.sim.applied.forEach(c=>{const g=gr[gr.length-1];if(g&&g.f===c.f&&g.to===c.to){g.n++;g.t1=c.t;g.gain+=c.b}else gr.push({f:c.f,to:c.to,n:1,t0:c.t,t1:c.t,gain:c.b})});
+   const saved=base.end-sim.end,fin=sim.fin||[0,0,0];
+   prc=`<section class="card"><div class="pch" style="justify-content:space-between;align-items:center"><div><b style="font-size:16px">⛏ Wydobywca</b><div class="m">pomocnik z Gold Pass · jedna wymiana dziennie</div></div><button class="eksw ${EQ.pr.on?'on':''}" data-act="eqon" data-s="pr" aria-label="włącz"><i></i></button></div>
+    ${EQ.pr.on?(!items.length?'<div class="m" style="margin-top:8px">Dodaj ekwipunek do kolejki, a podpowiem, co i kiedy wymieniać.</div>':base.inf?'<div class="m" style="margin-top:8px">Plan jest nieosiągalny bez dochodu z potrzebnej rudy, wymiana tego nie naprawi.</div>':
+     gr.length?`<div class="m" style="margin:8px 0">Wymiana skraca plan o <b style="color:#5fe0a8">${saved<1?Math.ceil(saved*24)+' h':(saved).toFixed(1).replace('.',',')+' d'}</b>: koniec ${dt(base.end)} → <b style="color:#5fe0a8">${dt(sim.end)}</b>.</div>
+      ${gr.map(g=>`<div class="rw" style="border:0;padding:4px 0"><span><b>${g.n===1?dt(g.t0):dt(g.t0)+' – '+dt(g.t1)}</b><br><span class="m">${g.n}× dziennie</span></span><span style="text-align:right"><span style="color:${EQC[g.f]}">${EQN[g.f]}</span> → <span style="color:${EQC[g.to]}">${EQN[g.to]}</span><br><span class="m">−${nf(g.n*EQU[g.f])} / +${nf(g.gain)}</span></span></div>`).join('')}
+      <div class="m" style="margin-top:6px">Po zakończeniu planu zostanie: ${mo(fin.map(x=>Math.max(0,x)))}. Wymieniasz zawsze cały limit (2000 Shiny = 120 Glowy = 2 Starry), pierwsza wymiana dziś.</div>`:
+     `<div class="m" style="margin-top:8px">Przy tym planie wymiana rudy nie skróci czasu: nie ma nadwyżki, którą opłaca się przerzucić. Po zakończeniu planu zostanie: ${mo((base.fin||[0,0,0]).map(x=>Math.max(0,x)))}.</div>`):''}</section>`}
   // ---- wykres
   let chart='';
   if(items.length&&!sim.inf&&sim.end>0){const W=600,H=190,pl=6,Tx=sim.end*1.04||1,mxv=[0,1,2].map(o=>Math.max(1,...sim.pts.map(p=>p[1][o]))),X=t=>pl+(W-2*pl)*t/Tx,Y=(o,x)=>H-18-(H-30)*Math.max(0,x)/mxv[o];
@@ -444,7 +467,7 @@ function eqView(v){
       <text x="${pl+2}" y="${H-4}" fill="#8e9ab3" font-size="11">dziś</text><text x="${W/2}" y="${H-4}" fill="#8e9ab3" font-size="11" text-anchor="middle">${dt(sim.end/2)}</text><text x="${W-pl-2}" y="${H-4}" fill="#8e9ab3" font-size="11" text-anchor="end">${dt(sim.end)}</text></svg></section>`}
   const head=`<section class="card live"><div class="kick">EKWIPUNEK</div><h2 style="font-size:20px;margin:4px 0 6px">Ruda i ulepszenia</h2>
    <div class="m">Wpisz stan rudy z gry (eksport JSON go nie zawiera). Źródła dochodu ustawiasz w „Edytuj dochód”.</div>${cards}${incRow}</section>`;
-  return head+src+grid+plan+chart}
+  return head+src+grid+plan+prc+chart}
 function planView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1),PX=plPX();PLC.now0=now0;
   const lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),'L','Pe'];
