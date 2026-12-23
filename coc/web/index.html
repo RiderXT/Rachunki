@@ -54,11 +54,14 @@ textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;borde
 .plnow{position:absolute;top:0;bottom:0;width:2px;background:#e8c15a;z-index:2;opacity:.8}
 .ppr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #16213a}.ppr .pn{flex:1 1 150px;min-width:0}.ppr .pn b{display:block;font-size:13px}.ppr img{width:28px;height:28px;object-fit:contain}
 .pch{display:flex;gap:4px;flex-wrap:wrap}.pc{min-width:34px;height:30px;padding:0 8px;border-radius:8px;border:1px solid #1f2c47;background:#0d1424;color:#c3cde0;font:700 12px system-ui}.pc.au{background:#08689b;border-color:#08689b;color:#fff}
-.ppot{position:absolute;top:0;bottom:0;background:rgba(190,110,255,.55);z-index:1;pointer-events:none}.eki{height:30px;border-radius:8px;border:1px solid #1f2c47;background:#0a101e;color:#eef2fb;font:700 13px system-ui;padding:0 6px;text-align:right}.ekl2{display:inline-flex;align-items:center;gap:4px}
+.ppot{position:absolute;top:0;bottom:0;background:rgba(190,110,255,.55);z-index:1;pointer-events:none}.eki{height:30px;border-radius:8px;border:1px solid #1f2c47;background:#0a101e;color:#eef2fb;font:700 13px system-ui;padding:0 6px;box-sizing:border-box}select.eki{max-width:150px}
 .ezr{border:1px solid #1f2c47;border-radius:12px;padding:10px;margin-top:8px;background:#0a101e}.ezr.sel{border-color:#e8c15a}.ekh{display:flex;align-items:center;gap:8px}.ekh img{width:36px;height:36px;object-fit:contain}.ezn{flex:1;display:flex;flex-direction:column;cursor:pointer;min-width:0}
-.eklv{display:flex;align-items:center;gap:6px;margin-top:8px}.eklv b{min-width:22px;text-align:center}.ekt{margin-top:8px;border-top:1px solid #1f2c47;padding-top:6px}
-.ekp{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.eka{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:10px;border:1px solid #1f2c47;background:#0a101e;color:#dce9fb;font:700 11px system-ui;cursor:pointer;text-align:center}.eka img{width:38px;height:38px;object-fit:contain}.eka small{color:#8e9ab3}.eka.in{border-color:#e8c15a;color:#f5d98a}.eka.dn{opacity:.4}.eqa:disabled{cursor:default}
-.eks{border:1px solid #1f2c47;border-radius:12px;padding:10px;margin-top:8px;background:#0a101e}
+.eklv{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}.eklv b{min-width:22px;text-align:center}.ekt2{margin-top:8px;border-top:1px solid #1f2c47;padding-top:6px}
+.eks{border:1px solid #1f2c47;border-radius:12px;padding:10px;margin-top:8px;background:#0a101e}.ekf{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.eks2{display:inline-flex;align-items:center;gap:6px}.eks2 b{min-width:20px;text-align:center}
+.ekc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.ekc1{border:1px solid;border-radius:12px;padding:8px;background:#0a101e;min-width:0}
+.ekg{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:6px}.ekt{font:700 10px system-ui;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 4px;border-radius:10px;border:1px solid #1f2c47;border-bottom:3px solid #2c6aa5;background:#0a101e;color:#dce9fb;cursor:pointer;min-width:0}
+.ekt.epicki{border-bottom-color:#a24bd6}.ekt.legendarny{border-bottom-color:#e8c15a}.ekt img{width:40px;height:40px;object-fit:contain}.ekt .kb{position:absolute;right:3px;top:3px;background:#0b1a33;border:1px solid #2c3a5a;border-radius:6px;font:800 10px system-ui;padding:1px 4px}
+.ekt .kn{font:600 9px system-ui;color:#8e9ab3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ekt.in{border-color:#e8c15a;box-shadow:0 0 0 1px #e8c15a}.ekt.dn{opacity:.45}.ekt:disabled{cursor:default}
 .pb.nt{border-color:#ff6b6b!important;box-shadow:0 0 0 1px #ff6b6b,0 0 10px rgba(255,107,107,.55)}.pb.sel{outline:2px solid #fff;outline-offset:-2px}.plr.dz{background:#122240}.pb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.plr .pll{position:sticky}.pz .pc{min-width:40px}
 .vt.sel{background:#08689b;border-color:#08689b;color:#fff}.vt.sel small{background:rgba(255,255,255,.2);color:#fff}
 .vmini b{font-size:17px}.vmini>div{padding:8px 10px}
@@ -333,22 +336,28 @@ function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={
     const gk=s.name+'|'+s.t;started[gk]=(started[gk]||0)+1;const a=ends[gk]=ends[gk]||[];a.push(en);a.sort((x,y)=>x-y)}
   return {start,end,ok:true,lend:tl,pw}}
 // ===== Plan ekwipunku =====
-const EQD={ore:[0,0,0],sb:{on:1,days:7,v:[1500,81,2]},war:{on:1,wars:12,att:1.94,win:78,draw:11,per:[1110,39,6]},cwl:{on:1,won:4,draw:0,per:[1110,39,6]},tr:{on:1,n:[0,0,1]},q:[],hero:'',sel:''};
+const EQD={ore:[0,0,0],sb:{on:1,th:0,days:7},war:{on:1,th:0,wars:12,w:7,d:1,l:1,att:2},cwl:{on:1,th:0,won:4,draw:0},tr:{on:1,n:[0,0,2],free:0},q:[],edit:0,sel:''};
 const eqMerge=(d,s)=>{if(Array.isArray(d))return Array.isArray(s)?s:d;if(d&&typeof d==='object'){const o={};for(const k in d)o[k]=eqMerge(d[k],s&&s[k]);return o}return s===undefined||s===null?d:s};
 let EQ=(()=>{try{return eqMerge(EQD,JSON.parse(localStorage.getItem('eqp'))||{})}catch(e){return eqMerge(EQD,{})}})();
+if(![2,1.5,1].includes(EQ.war.att))EQ.war.att=2;
 const eqSave=()=>{try{localStorage.setItem('eqp',JSON.stringify(EQ))}catch(e){}};
 const EQSH=l=>l<2?0:l<=9?[0,0,120,240,400,600,840,1120,1440,1800][l]:l<=27?1900+100*(l-10):3700+100*(l-28);
 const EQGL={3:20,6:100,9:200,12:400,15:600,18:600,21:600,24:600,27:600,30:750,33:800};
 const EQST={9:10,12:20,15:30,18:50,21:100,24:120,27:150,30:130,33:145};
 const eqCost=(l,mx)=>[EQSH(l),EQGL[l]||0,mx>18?(EQST[l]||0):0];
-const EQN=['Shiny','Glowy','Starry'],EQC=['#4fb3ff','#c46bff','#f5b83a'],nf=n=>Math.round(n).toLocaleString('pl-PL');
+// star bonus wg ratusza; ruda za atak w wojnie wg ratusza przeciwnika (16-19 tak samo)
+const EQSB={8:[480,33,1],9:[630,42,1],10:[760,43,1],11:[860,47,1],12:[950,51,1],13:[1050,56,1],14:[1100,60,1],15:[1200,66,2],16:[1300,69,2],17:[1400,78,2],18:[1500,81,2],19:[1600,87,3]};
+const EQWR={8:[380,15,0],9:[410,18,0],10:[460,21,3],11:[560,24,3],12:[610,27,4],13:[710,30,4],14:[810,33,4],15:[960,36,5],16:[1110,39,6],17:[1110,39,6],18:[1110,39,6],19:[1110,39,6]};
+const EQTR=[[500,350],[50,300],[5,350]];
+const EQN=['Shiny','Glowy','Starry'],EQC=['#4fb3ff','#c46bff','#f5b83a'],nf=n=>Math.round(n).toLocaleString('pl-PL'),kf=n=>n>=1e4?(n/1e3).toFixed(n>=1e5?0:1).replace('.',',')+'K':nf(n);
 const eqRar=m=>m>=33?'legendarny':m>=27?'epicki':'zwykły';
-function eqInc(){const E=EQ,z=[0,0,0],src=[];
-  const sb=E.sb.on?E.sb.v.map(x=>x*E.sb.days/7*30):z,
-    wf=(E.war.win+E.war.draw+Math.max(0,100-E.war.win-E.war.draw)/2)/100,war=E.war.on?E.war.per.map(x=>E.war.wars*E.war.att*x*wf):z,
-    lost=Math.max(0,7-E.cwl.won-E.cwl.draw),cwl=E.cwl.on?E.cwl.per.map(x=>x*(E.cwl.won+E.cwl.draw+lost/2)):z,
-    tr=E.tr.on?[500,50,10].map((x,i)=>x*E.tr.n[i]*30/7):z;
-  const all=[sb,war,cwl,tr],mo=[0,1,2].map(o=>all.reduce((a,s)=>a+s[o],0));
+const eqTh=(x,t)=>Math.max(8,Math.min(19,x||t||18));
+function eqInc(th){const E=EQ,z=[0,0,0],tz=x=>eqTh(x,th);
+  const sb=E.sb.on?EQSB[tz(E.sb.th)].map(x=>x*E.sb.days/7*30):z,
+    n=Math.max(1,E.war.w+E.war.d+E.war.l),wf=(E.war.w+E.war.d*4/7+E.war.l/2)/n,war=E.war.on?EQWR[tz(E.war.th)].map(x=>E.war.wars*E.war.att*x*wf):z,
+    lost=Math.max(0,7-E.cwl.won-E.cwl.draw),cwl=E.cwl.on?EQWR[tz(E.cwl.th)].map(x=>x*(E.cwl.won+E.cwl.draw*4/7+lost/2)):z,
+    tr=E.tr.on?[0,1,2].map(o=>EQTR[o][0]*E.tr.n[o]*30/7+(o===1&&E.tr.free?10*30/7:0)):z;
+  const mo=[0,1,2].map(o=>sb[o]+war[o]+cwl[o]+tr[o]);
   return {sb,war,cwl,tr,mo,day:mo.map(x=>x/30)}}
 function eqSim(items,ore0,rate){let tp=0,spent=[0,0,0],inf=false;const steps=[],pts=[[0,ore0.slice()]];
   items.forEach(it=>{for(let l=it.f+1;l<=it.t;l++){const c=eqCost(l,it.mx);let t=tp,bn=-1;
@@ -360,34 +369,52 @@ function eqSim(items,ore0,rate){let tp=0,spent=[0,0,0],inf=false;const steps=[],
     pts.push([t,[0,1,2].map(o=>ore0[o]+rate[o]*t-spent[o])]);steps.push({it,l,c,t,bn});tp=t}});
   return {steps,pts,end:tp,inf}}
 function eqView(v){
-  const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),eq=v.eq||[],byN={};eq.forEach(e=>byN[e[0]]=e);
+  const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),eq=v.eq||[],byN={},th=v.th||18;eq.forEach(e=>byN[e[0]]=e);
   EQ.q=EQ.q.filter(x=>byN[x.n]);
   const items=EQ.q.map(x=>{const e=byN[x.n],mx=e[3],cur=e[2],f=Math.max(1,Math.min(mx-1,x.fo!=null?x.fo:cur)),t=Math.max(f+1,Math.min(mx,x.to!=null?x.to:mx));return {name:x.n,hero:e[1],mx,cur,f,t,fo:x.fo}});
-  const inc=eqInc(),sim=eqSim(items,EQ.ore,inc.day),dt=t=>t===Infinity?'—':new Date((now0+t*86400)*1000).toLocaleDateString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',year:'2-digit'}),
+  const inc=eqInc(th),sim=eqSim(items,EQ.ore,inc.day),dt=t=>t===Infinity?'—':new Date((now0+t*86400)*1000).toLocaleDateString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',year:'2-digit'}),
     ago=t=>t===Infinity?'brak dochodu':t<0.04?'teraz':t<1?'za '+Math.ceil(t*24)+' h':'za '+Math.round(t)+' d';
-  const num=(p,val,w,st)=>`<input class="eki" type="number" inputmode="decimal" min="0" step="${st||1}" value="${val}" data-eq="${p}" style="width:${w||78}px">`;
-  const tog=(k,txt)=>`<button class="pc ${EQ[k].on?'au':''}" data-act="eqon" data-s="${k}">${EQ[k].on?'✓ ':''}${txt}</button>`;
+  const sel=(p,opts,val)=>`<select class="eki" data-eq="${p}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(val)?' selected':''}>${l}</option>`).join('')}</select>`;
+  const stp=(p,val,lo,hi,st)=>`<span class="eks2"><button class="pc" data-act="eqstep" data-p="${p}" data-d="${-(st||1)}" data-lo="${lo}" data-hi="${hi}">−</button><b>${val}</b><button class="pc" data-act="eqstep" data-p="${p}" data-d="${st||1}" data-lo="${lo}" data-hi="${hi}">+</button></span>`;
+  const thOpts=[[0,'Auto (TH'+th+')'],...Array.from({length:12},(_,i)=>[i+8,'TH'+(i+8)])];
+  const tog=(k)=>`<button class="pc ${EQ[k].on?'au':''}" data-act="eqon" data-s="${k}">${EQ[k].on?'✓ włączone':'wyłączone'}</button>`;
   const mo=a=>a.map((x,i)=>`<span style="color:${EQC[i]}">${nf(x)}</span>`).join(' · ');
   const tot=[0,1,2].map(o=>items.reduce((a,it)=>{let s=0;for(let l=it.f+1;l<=it.t;l++)s+=eqCost(l,it.mx)[o];return a+s},0));
-  // ---- zasoby + podsumowanie
-  const head=`<section class="card live"><div class="kick">PLAN EKWIPUNKU</div><h2 style="font-size:20px;margin:4px 0 6px">Ruda i ulepszenia</h2>
-   <div class="m">Wpisz aktualny stan rudy z gry (eksport JSON go nie zawiera), ustaw źródła dochodu niżej i dodaj ekwipunek do kolejki. Ulepszenia są kupowane po kolei, każde gdy tylko starczy rudy.</div>
-   <div class="pch" style="margin-top:10px;align-items:center">${[0,1,2].map(o=>`<span style="color:${EQC[o]};font-weight:800">${EQN[o]}</span>${num('ore.'+o,EQ.ore[o],o?72:88)}`).join('')}</div>
-   <div class="m" style="margin-top:8px">Dochód: <b>${mo(inc.mo)}</b> / miesiąc · ${mo(inc.day.map(x=>Math.round(x*10)/10))} / dzień</div></section>`;
+  // ---- karty rudy (jak w grze): posiadane + dochód
+  const cards=`<div class="ekc">${[0,1,2].map(o=>`<div class="ekc1" style="border-color:${EQC[o]}55"><div style="color:${EQC[o]};font-weight:800">${EQN[o]}</div><div class="m">+${kf(inc.mo[o])}/mies.</div>${tot[o]?`<div class="m">plan: ${kf(tot[o])}</div>`:''}<label class="m">posiadane<input class="eki" type="number" inputmode="numeric" min="0" value="${EQ.ore[o]}" data-eq="ore.${o}" style="width:100%;margin-top:2px"></label></div>`).join('')}</div>`;
+  const names=[['sb','⭐ Star Bonus'],['war','⚔ Wojna'],['cwl','🏆 CWL'],['tr','🛒 Handlarz']];
+  const incRow=`<div class="eks" style="margin-top:8px"><div class="pch" style="justify-content:space-between;align-items:center"><div><b>Dochód miesięczny</b><div class="m">${names.filter(([k])=>EQ[k].on).map(([,n])=>n).join(' · ')||'wszystkie źródła wyłączone'}</div></div><button class="pc ${EQ.edit?'au':''}" data-act="eqedit">${EQ.edit?'Zwiń':'Edytuj dochód'}</button></div></div>`;
+  // ---- edycja dochodu (wybory)
+  const src=EQ.edit?`<section class="card"><b>Źródła dochodu</b><div class="m" style="margin:4px 0 6px">Wszystko liczone jako średnia na dzień (miesiąc = 30 dni).</div>
+   <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>⭐ Star Bonus</b>${tog('sb')}</div>
+    <div class="ekf"><span class="m">Ratusz</span>${sel('sb.th',thOpts,EQ.sb.th)}<span class="m">dni w tygodniu</span>${stp('sb.days',EQ.sb.days,1,7)}</div><div class="m">= ${mo(inc.sb)} / miesiąc</div></div>
+   <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>⚔ Wojna klanowa</b>${tog('war')}</div>
+    <div class="ekf"><span class="m">Ratusz przeciwnika</span>${sel('war.th',thOpts,EQ.war.th)}<span class="m">wojen / mies.</span>${stp('war.wars',EQ.war.wars,0,30)}<span class="m">ataków / wojnę</span>${sel('war.att',[[2,'2'],[1.5,'1,5'],[1,'1']],EQ.war.att)}</div>
+    <div class="ekf"><span class="m">Wyniki (próba)</span><span class="m">wygr.</span>${stp('war.w',EQ.war.w,0,30)}<span class="m">remis</span>${stp('war.d',EQ.war.d,0,30)}<span class="m">przegr.</span>${stp('war.l',EQ.war.l,0,30)}</div>
+    <div class="m">Wygrana płaci całość, remis 4/7, przegrana połowę. = ${mo(inc.war)} / miesiąc</div></div>
+   <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>🏆 Liga wojen klanowych (raz w miesiącu)</b>${tog('cwl')}</div>
+    <div class="ekf"><span class="m">Ratusz przeciwnika</span>${sel('cwl.th',thOpts,EQ.cwl.th)}<span class="m">wygrane (z 7)</span>${stp('cwl.won',EQ.cwl.won,0,7-EQ.cwl.draw)}<span class="m">remisy</span>${stp('cwl.draw',EQ.cwl.draw,0,7-EQ.cwl.won)}<span class="m">przegrane ${Math.max(0,7-EQ.cwl.won-EQ.cwl.draw)}</span></div><div class="m">= ${mo(inc.cwl)} / miesiąc</div></div>
+   <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>🛒 Handlarz za medale rajdu</b>${tog('tr')}</div>
+    ${EQTR.map(([a,c],o)=>`<div class="ekf"><span style="color:${EQC[o]};min-width:54px;font-weight:800">${EQN[o]}</span><span class="m">${a} za ${c} medali</span><span class="pch">${[0,1,2].map(n=>`<button class="pc ${EQ.tr.n[o]===n?'au':''}" data-act="eqtr" data-o="${o}" data-v="${n}">${n}×</button>`).join('')}</span><span class="m">/ tydzień (max 2)</span></div>`).join('')}
+    <div class="ekf"><button class="pc ${EQ.tr.free?'au':''}" data-act="eqfree">${EQ.tr.free?'✓ ':''}+10 darmowych Glowy co tydzień</button></div>
+    <div class="m">Koszt: ${nf(EQ.tr.n.reduce((a,n,o)=>a+n*EQTR[o][1],0))} medali / tydzień · = ${mo(inc.tr)} / miesiąc</div></div></section>`:'';
+  // ---- ekwipunek wg bohaterów
+  const hs=[...new Set(eq.map(e=>e[1]))];
+  const grid=`<section class="card"><b>Ekwipunek</b> <span class="m">· ${eq.filter(e=>e[2]>=e[3]).length} z ${eq.length} na maksimum · dotknij, aby dodać do kolejki</span>
+   ${hs.map(h=>{const es=eq.filter(e=>e[1]===h),pc=Math.round(es.reduce((a,e)=>a+e[2],0)/es.reduce((a,e)=>a+e[3],0)*100);
+    return `<div class="ekh0"><div class="pch" style="justify-content:space-between;align-items:center;margin-top:12px"><span style="display:flex;align-items:center;gap:6px">${icoq(h)}<b>${esc(h)}</b></span><span class="m">${pc}%</span></div>
+    <div class="ekg">${es.map(e=>{const q=EQ.q.some(x=>x.n===e[0]),dn=e[2]>=e[3];return `<button class="ekt ${eqRar(e[3])}${q?' in':''}${dn?' dn':''}" ${dn&&!q?'disabled':`data-act="eqtog" data-n="${esc(e[0])}"`} title="${esc(e[0])}">${ico(e[0])}<b class="kb">${e[2]}</b><span class="kn">${esc(e[0])}</span></button>`}).join('')}</div></div>`}).join('')}</section>`;
   // ---- kolejka
-  const rows=items.map((it,i)=>{const st=sim.steps.filter(s=>s.it===it),last=st[st.length-1],first=st[0],cs=[0,1,2].map(o=>st.reduce((a,s)=>a+s.c[o],0)),open=EQ.sel===it.name;
+  const rows=items.map((it,i)=>{const st=sim.steps.filter(s=>s.it===it),last=st[st.length-1],cs=[0,1,2].map(o=>st.reduce((a,s)=>a+s.c[o],0)),open=EQ.sel===it.name;
     return `<div class="ezr${open?' sel':''}"><div class="ekh">${icoq(it.name)}<div class="ezn" data-act="eqsel" data-n="${esc(it.name)}"><b>${esc(it.name)}</b><span class="m">${esc(it.hero)} · ${eqRar(it.mx)}</span></div>
       <div class="pch"><button class="pc" data-act="eqmv" data-i="${i}" data-d="-1">↑</button><button class="pc" data-act="eqmv" data-i="${i}" data-d="1">↓</button><button class="pc" data-act="eqdel" data-n="${esc(it.name)}">✕</button></div></div>
       <div class="eklv"><span class="m">z</span><button class="pc" data-act="eqlv" data-n="${esc(it.name)}" data-w="f" data-d="-1">−</button><b>${it.f}</b><button class="pc" data-act="eqlv" data-n="${esc(it.name)}" data-w="f" data-d="1">+</button>
        <span class="m">na</span><button class="pc" data-act="eqlv" data-n="${esc(it.name)}" data-w="t" data-d="-1">−</button><b>${it.t}</b><button class="pc" data-act="eqlv" data-n="${esc(it.name)}" data-w="t" data-d="1">+</button><span class="m">/ ${it.mx}${it.f!==it.cur?' · w eksporcie: '+it.cur:''}</span></div>
       <div class="m" style="margin-top:4px">koszt: ${mo(cs)} ${last?`<br>gotowe: <b style="color:${last.t===Infinity?'#ff8a8a':'#5fe0a8'}">${dt(last.t)}</b> (${ago(last.t)})${last.bn>=0&&last.t>0?' · czeka na <span style="color:'+EQC[last.bn]+'">'+EQN[last.bn]+'</span>':''}`:''}</div>
-      ${open?`<div class="ekt">${st.map(s=>`<div class="rw" style="border:0;padding:3px 0"><span>poz. ${s.l}</span><span class="m">${s.c.map((x,o)=>x?`<span style="color:${EQC[o]}">${nf(x)}</span>`:'').filter(Boolean).join(' · ')}</span><b>${dt(s.t)}</b></div>`).join('')}${it.mx>=33&&it.t>=30?'<div class="m" style="margin-top:4px">Koszty Glowy/Starry dla poz. 30 i 33 Blizzard Axe to szacunek: oficjalnie podano tylko sumę poz. 28–33 (1550 Glowy, 275 Starry).</div>':''}</div>`:''}</div>`}).join('');
-  const hs=[...new Set(eq.map(e=>e[1]))],hsel=EQ.hero&&hs.includes(EQ.hero)?EQ.hero:'';
-  const picker=`<div class="pch" style="margin:10px 0 6px"><button class="pc ${hsel?'':'au'}" data-act="eqhero" data-h="">Wszystkie</button>${hs.map(h=>`<button class="pc ${hsel===h?'au':''}" data-act="eqhero" data-h="${esc(h)}">${esc(h.split(' ').map(w=>w[0]).join(''))}</button>`).join('')}</div>
-   <div class="ekp">${eq.filter(e=>!hsel||e[1]===hsel).map(e=>{const q=EQ.q.some(x=>x.n===e[0]),dn=e[2]>=e[3];return `<button class="eka${q?' in':''}${dn?' dn':''}" ${q||dn?'disabled':`data-act="eqadd" data-n="${esc(e[0])}"`}>${icoq(e[0])}<span>${esc(e[0])}</span><small>${e[2]}/${e[3]}</small></button>`}).join('')}</div>`;
+      ${open?`<div class="ekt2">${st.map(s=>`<div class="rw" style="border:0;padding:3px 0"><span>poz. ${s.l}</span><span class="m">${s.c.map((x,o)=>x?`<span style="color:${EQC[o]}">${nf(x)}</span>`:'').filter(Boolean).join(' · ')}</span><b>${dt(s.t)}</b></div>`).join('')}${it.mx>=33&&it.t>=30?'<div class="m" style="margin-top:4px">Koszty Glowy/Starry dla poz. 30 i 33 Blizzard Axe to szacunek: oficjalnie podano tylko sumę poz. 28–33 (1550 Glowy, 275 Starry).</div>':''}</div>`:''}</div>`}).join('');
   const plan=`<section class="card"><div class="pch" style="align-items:center;justify-content:space-between"><b>Kolejka ulepszeń</b>${EQ.q.length?`<button class="pc" data-act="eqclr">Wyczyść</button>`:''}</div>
-   ${items.length?`<div class="m" style="margin:6px 0">Razem: ${mo(tot)} · koniec ${sim.inf?'<b style="color:#ff8a8a">nieosiągalny (brak dochodu z potrzebnej rudy)</b>':'<b style="color:#5fe0a8">'+dt(sim.end)+'</b> ('+ago(sim.end)+')'}${tot.some((x,o)=>x>EQ.ore[o])?' · brakuje: '+[0,1,2].filter(o=>tot[o]>EQ.ore[o]).map(o=>`<span style="color:${EQC[o]}">${nf(tot[o]-EQ.ore[o])}</span>`).join(' · '):''}</div>`:'<div class="m" style="margin:6px 0">Kolejka jest pusta. Dodaj ekwipunek poniżej.</div>'}
-   <div class="ekl">${rows}</div><div class="m" style="margin-top:12px"><b>Dodaj ekwipunek</b> (kolor: już w kolejce / szary: maksymalny poziom)</div>${picker}</section>`;
+   ${items.length?`<div class="m" style="margin:6px 0">Razem: ${mo(tot)} · koniec ${sim.inf?'<b style="color:#ff8a8a">nieosiągalny (brak dochodu z potrzebnej rudy)</b>':'<b style="color:#5fe0a8">'+dt(sim.end)+'</b> ('+ago(sim.end)+')'}${tot.some((x,o)=>x>EQ.ore[o])?' · brakuje: '+[0,1,2].filter(o=>tot[o]>EQ.ore[o]).map(o=>`<span style="color:${EQC[o]}">${nf(tot[o]-EQ.ore[o])}</span>`).join(' · '):''}</div>`:'<div class="m" style="margin:6px 0">Kolejka jest pusta. Dotknij ekwipunku powyżej, aby go dodać. Ulepszenia są kupowane po kolei, każde gdy tylko starczy rudy.</div>'}
+   <div class="ekl">${rows}</div></section>`;
   // ---- wykres
   let chart='';
   if(items.length&&!sim.inf&&sim.end>0){const W=600,H=190,pl=6,Tx=sim.end*1.04||1,mxv=[0,1,2].map(o=>Math.max(1,...sim.pts.map(p=>p[1][o]))),X=t=>pl+(W-2*pl)*t/Tx,Y=(o,x)=>H-18-(H-30)*Math.max(0,x)/mxv[o];
@@ -396,20 +423,9 @@ function eqView(v){
      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block"><rect x="0" y="0" width="${W}" height="${H}" fill="#0a101e" rx="10"/>
       ${[0,1,2].map(o=>`<polyline fill="none" stroke="${EQC[o]}" stroke-width="2" stroke-linejoin="round" points="${pts.map(p=>X(p[0]).toFixed(1)+','+Y(o,p[1][o]).toFixed(1)).join(' ')}"/>`).join('')}
       <text x="${pl+2}" y="${H-4}" fill="#8e9ab3" font-size="11">dziś</text><text x="${W/2}" y="${H-4}" fill="#8e9ab3" font-size="11" text-anchor="middle">${dt(sim.end/2)}</text><text x="${W-pl-2}" y="${H-4}" fill="#8e9ab3" font-size="11" text-anchor="end">${dt(sim.end)}</text></svg></section>`}
-  // ---- dochód
-  const f1=(lab,p,val,w,st)=>`<label class="ekl2"><span class="m">${lab}</span>${num(p,val,w||64,st)}</label>`;
-  const per=(k)=>`<div class="pch" style="align-items:center;margin-top:6px"><span class="m">ruda za atak (cel TH16–18):</span>${[0,1,2].map(o=>`<span style="color:${EQC[o]}">${EQN[o][0]}</span>${num(k+'.per.'+o,EQ[k].per[o],68)}`).join('')}</div>`;
-  const src=`<section class="card"><b>Źródła dochodu</b><div class="m" style="margin:4px 0 10px">Domyślne wartości odpowiadają TH18. Wszystko liczone jako średnia na dzień (miesiąc = 30 dni).</div>
-   <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>⭐ Star Bonus</b>${tog('sb','codziennie')}</div>
-    <div class="pch" style="align-items:center;margin-top:6px">${[0,1,2].map(o=>`<span style="color:${EQC[o]}">${EQN[o][0]}</span>${num('sb.v.'+o,EQ.sb.v[o],74)}`).join('')}${f1('dni w tyg.','sb.days',EQ.sb.days,52)}<span class="m">na dzień (zależy od ratusza)</span></div><div class="m" style="margin-top:4px">= ${mo(inc.sb)} / miesiąc</div></div>
-   <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>⚔ Wojna klanowa</b>${tog('war','włączone')}</div>
-    <div class="pch" style="align-items:center;margin-top:6px">${f1('wojen/mies.','war.wars',EQ.war.wars,56)}${f1('ataków/wojnę','war.att',EQ.war.att,62,0.01)}${f1('wygr. %','war.win',EQ.war.win,48)}${f1('remis %','war.draw',EQ.war.draw,48)}<span class="m">przegr. ${Math.max(0,100-EQ.war.win-EQ.war.draw)}% (płaci połowę)</span></div>${per('war')}<div class="m" style="margin-top:4px">= ${mo(inc.war)} / miesiąc</div></div>
-   <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>🏆 Liga wojen klanowych (raz w miesiącu)</b>${tog('cwl','włączone')}</div>
-    <div class="pch" style="align-items:center;margin-top:6px">${f1('wygrane (z 7)','cwl.won',EQ.cwl.won,48)}${f1('remisy','cwl.draw',EQ.cwl.draw,44)}<span class="m">przegrane ${Math.max(0,7-EQ.cwl.won-EQ.cwl.draw)}</span></div>${per('cwl')}<div class="m" style="margin-top:4px">= ${mo(inc.cwl)} / miesiąc</div></div>
-   <div class="eks"><div class="pch" style="justify-content:space-between;align-items:center"><b>🛒 Handlarz za medale rajdu (co tydzień)</b>${tog('tr','włączone')}</div>
-    ${[['Shiny',500,350],['Glowy',50,300],['Starry',10,700]].map(([n,a,c],o)=>`<div class="pch" style="align-items:center;margin-top:6px"><span style="color:${EQC[o]};min-width:54px;font-weight:800">${n}</span><span class="m">${a} za ${c} medali</span><button class="pc" data-act="eqtr" data-o="${o}" data-d="-1">−</button><b>${EQ.tr.n[o]}×</b><button class="pc" data-act="eqtr" data-o="${o}" data-d="1">+</button><span class="m">/ tydzień</span></div>`).join('')}
-    <div class="m" style="margin-top:4px">Koszt: ${nf(EQ.tr.n[0]*350+EQ.tr.n[1]*300+EQ.tr.n[2]*700)} medali / tydzień · = ${mo(inc.tr)} / miesiąc</div></div></section>`;
-  return head+plan+chart+src}
+  const head=`<section class="card live"><div class="kick">EKWIPUNEK</div><h2 style="font-size:20px;margin:4px 0 6px">Ruda i ulepszenia</h2>
+   <div class="m">Wpisz stan rudy z gry (eksport JSON go nie zawiera). Źródła dochodu ustawiasz w „Edytuj dochód”.</div>${cards}${incRow}</section>`;
+  return head+src+grid+plan+chart}
 function planView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1),PX=plPX();PLC.now0=now0;
   const lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),'L','Pe'];
@@ -535,7 +551,7 @@ function tabVillage(p){
   const dur=sec=>{sec=Math.round(sec);const mo=Math.floor(sec/2592000),d=Math.floor(sec%2592000/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return [mo&&mo+' mies.',(d||mo)&&d+' d',h+' h',!mo&&!d&&m+' min'].filter(Boolean).join(' ')};
   const pend=c=>c.items.filter(e=>!e.done).length;
   const hidT=vhid(),allDone=c=>c.items.every(e=>e.done);
-  const tabs=[['stat','Statystyki',0,0],['plan','Planowanie',0,0],['eqp','Plan ekwipunku',0,0],...v.cats.filter(c=>!hidT.includes(c.name)&&!(hideDone&&allDone(c))).map(c=>[c.name,c.name,c.name==='Ekwipunek'?-1:pend(c),1])];
+  const tabs=[['stat','Statystyki',0,0],['plan','Planowanie',0,0],...v.cats.filter(c=>!hidT.includes(c.name)&&!(hideDone&&allDone(c))).map(c=>[c.name,c.name,c.name==='Ekwipunek'?-1:pend(c),1])];
   if(!tabs.some(t=>t[0]===vTab))vTab='stat';
   const stale=(()=>{const now=(D.status&&D.status.now)||Math.floor(Date.now()/1000),age=now-(v.ts||now),zs=n=>(v.zones.find(z=>z.name===n)||{}).secs||0;
     const bz=v.busy.filter(b=>b[2]>0&&!['Wojska','Maszyny oblężnicze','Zaklęcia','Zwierzaki'].includes(b[3])).length,
@@ -614,7 +630,7 @@ function tabVillage(p){
    <h2 style="font-size:16px;margin-top:14px">Gold Pass</h2><div class="m">Skrócenie czasu i kosztu ulepszeń (budowniczowie: budynki, mury, strażnicy, bohaterowie / badania: laboratorium, zwierzaki)</div>
    <div class="rw" style="border:0"><span>Bonus budowniczych</span><span>${bb('builder_boost',v.boost.builder)}</span></div><div class="rw" style="border:0"><span>Bonus badań</span><span>${bb('research_boost',v.boost.research)}</span></div></section></div>`;
   if(vTab==='plan')return tabBar+planView(v);
-  if(vTab==='eqp')return tabBar+eqView(v);
+  if(vTab==='Ekwipunek')return tabBar+eqView(v);
   if(vTab!=='stat'){const c=v.cats.find(x=>x.name===vTab);return tabBar+(c?section(c):'')}
   return tabBar+`<div class="pair"><section class="card live"><div class="top"><div><div class="kick">STATYSTYKI WIOSKI</div><h2 style="font-size:26px;margin-top:6px">Rozbudowa na ratuszu ${v.th}</h2><div class="m">Dane z eksportu: ${new Date(v.ts*1000).toLocaleString('pl-PL')}</div></div><div class="gold" style="font-size:40px;font-weight:800">${v.pct}%</div></div>${bar(v.pct)}
    <div class="mini" style="margin-top:14px">${Object.entries(v.cost).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}</div><div class="mini mt3" style="margin-top:8px">${[['STRUKTURY','Struktury'],['LABORATORIUM','Laboratorium'],['BOHATEROWIE','Bohaterowie']].map(([t,n])=>{const z=v.zones.find(x=>x.name===n);if(!z||!z.secs)return `<div><small>${t}</small><b>—</b></div>`;const lab=n==='Laboratorium',a=lab?z.secs:z.tpar,hp=lab?(H.lab?z.secs/hl:0):(H.builder?tH(z.secs,z.par,z.chain||0,hb):0);return `<div><small>${t}</small><b>${dur0(a)}</b>${hp?`<span class="m">z pom. ${dur0(hp)}</span>`:''}</div>`}).join('')}</div>
@@ -695,9 +711,11 @@ async function post(path,obj){const r=await fetch(path,{method:'POST',body:JSON.
 async function act(d){
   if(d.act&&d.act.startsWith('eq')){const vv=D.village;
     if(d.act==='eqon')EQ[d.s].on=EQ[d.s].on?0:1;
-    else if(d.act==='eqtr')EQ.tr.n[+d.o]=Math.max(0,Math.min(9,EQ.tr.n[+d.o]+(+d.d)));
-    else if(d.act==='eqhero')EQ.hero=d.h;
-    else if(d.act==='eqadd'){if(!EQ.q.some(x=>x.n===d.n))EQ.q.push({n:d.n})}
+    else if(d.act==='eqedit')EQ.edit=EQ.edit?0:1;
+    else if(d.act==='eqfree')EQ.tr.free=EQ.tr.free?0:1;
+    else if(d.act==='eqtr')EQ.tr.n[+d.o]=+d.v;
+    else if(d.act==='eqstep'){const k=d.p.split('.');let o=EQ;for(let i=0;i<k.length-1;i++)o=o[k[i]];const key=k[k.length-1];o[key]=Math.max(+d.lo,Math.min(+d.hi,(+o[key]||0)+(+d.d)))}
+    else if(d.act==='eqtog'){if(EQ.q.some(x=>x.n===d.n))EQ.q=EQ.q.filter(x=>x.n!==d.n);else EQ.q.push({n:d.n})}
     else if(d.act==='eqdel')EQ.q=EQ.q.filter(x=>x.n!==d.n);
     else if(d.act==='eqclr'){EQ.q=[];EQ.sel=''}
     else if(d.act==='eqmv'){const i=+d.i,j=i+(+d.d);if(j>=0&&j<EQ.q.length)[EQ.q[i],EQ.q[j]]=[EQ.q[j],EQ.q[i]]}
