@@ -86,7 +86,7 @@ input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid 
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 // stan widoku (kolejka ekwipunku, ruda, plan itd.) jest zapisywany na serwerze, więc jest taki sam w przeglądarce i w aplikacji na telefonie
-(function(){const ks=['eqp','eqlv','plan','plpx','pb','hx','vhid','hd'];let srv={};
+(function(){const ks=['eqp','eqlv','eqnext','plan','plpx','pb','hx','vhid','hd'];let srv={};
   try{const x=new XMLHttpRequest();x.open('GET','api/ui',false);x.send();if(x.status===200)srv=JSON.parse(x.responseText)||{}}catch(e){}
   const orig=Storage.prototype.setItem;let t=0,pend={};
   const flush=keep=>{const b=JSON.stringify(pend);pend={};try{fetch('api/ui',{method:'POST',body:b,keepalive:!!keep})}catch(e){}};
@@ -466,7 +466,7 @@ function eqView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),eq=v.eq||[],byN={},th=v.th||18;eq.forEach(e=>byN[e[0]]=e);
   eqSync(v,now0,th);EQ.q=EQ.q.filter(x=>byN[x.n]);
   const items=EQ.q.map(x=>{const e=byN[x.n],mx=e[3],cur=e[2],f=Math.max(1,Math.min(mx-1,Math.max(cur,x.fo!=null?x.fo:0))),t=Math.max(f+1,Math.min(mx,x.to!=null?x.to:mx));return {name:x.n,hero:e[1],mx,cur,f,t,fo:x.fo}});
-  const inc=eqInc(th),ORE=eqEff(inc,now0),base=eqSim(items,ORE,inc.day,[]),pr=EQ.pr.on&&items.length?eqProsp(items,ORE,inc.day,base):{convs:[],sim:base},sim=pr.sim,dt=t=>t===Infinity?'—':new Date((now0+t*86400)*1000).toLocaleDateString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',year:'2-digit'}),
+  const inc=eqInc(th),ORE=eqEff(inc,now0),base=eqSim(items,ORE,inc.day,[]),pr=EQ.pr.on&&items.length?eqProsp(items,ORE,inc.day,base):{convs:[],sim:base},sim=pr.sim,nxs=(()=>{const c=(EQ.pr.on?pr.convs:[]).map(x=>({d:x.t,f:x.f,g:x.to,a:x.a,b:x.b}));let pv=null;try{pv=JSON.parse(localStorage.getItem('eqnext'))}catch(e){}if(!(pv&&JSON.stringify(pv.c)===JSON.stringify(c)&&now0-pv.at<12*3600)&&(c.length||(pv&&pv.c&&pv.c.length)))localStorage.setItem('eqnext',JSON.stringify({at:now0,c}))})(),dt=t=>t===Infinity?'—':new Date((now0+t*86400)*1000).toLocaleDateString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',year:'2-digit'}),
     ago=t=>t===Infinity?'brak dochodu':t<0.04?'teraz':t<1?'za '+Math.ceil(t*24)+' h':'za '+Math.round(t)+' d';
   const sel=(p,opts,val)=>`<select class="eki" data-eq="${p}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(val)?' selected':''}>${l}</option>`).join('')}</select>`;
   const stp=(p,val,lo,hi,st)=>`<span class="eks2"><button class="pc" data-act="eqstep" data-p="${p}" data-d="${-(st||1)}" data-lo="${lo}" data-hi="${hi}">−</button><b>${val}</b><button class="pc" data-act="eqstep" data-p="${p}" data-d="${st||1}" data-lo="${lo}" data-hi="${hi}">+</button></span>`;
@@ -815,6 +815,8 @@ function settingsCard(p){
   <h2 style="font-size:16px;margin-top:16px">Powiadomienia</h2>
   <label class="fl"><input type="checkbox" id="snon" style="width:auto" ${n.on?'checked':''}> Ostrzegaj, gdy wojna kończy się, a nie oddałem ataków</label>
   <label class="fl"><input type="checkbox" id="snhp" style="width:auto" ${n.helpers?'checked':''}> Powiadom, gdy pomocnik jest nieprzypisany i skończył się jego cooldown</label>
+  <label class="fl"><input type="checkbox" id="snpr" style="width:auto" ${n.prospector?'checked':''}> Powiadom o codziennej wymianie rudy (Wydobywca): jaką rudę wymienić dziś</label>
+  <label class="fl">Godzina resetu pomocników (czas lokalny)</label><input id="sprt" type="time" value="${prtLocal(n.prospector_reset)}">
   <label class="fl">Ile godzin przed końcem wojny</label><input id="shrs" type="number" min="0.5" max="23" step="0.5" value="${n.hours||2}">
   <label class="fl">Usługa powiadomień Home Assistanta</label><input id="ssvc" list="svcs" placeholder="np. notify.mobile_app_telefon" value="${esc(n.service||'')}"><datalist id="svcs"></datalist>
   ${D.village?`<h2 style="font-size:16px;margin-top:16px">Menu wioski</h2><div class="m" style="margin-bottom:4px">Zaznacz zakładki, które mają się nie wyświetlać (Statystyki są zawsze widoczne)</div>${D.village.cats.map(c=>`<label class="fl"><input type="checkbox" style="width:auto" data-act="vhide" data-t="${esc(c.name)}" ${vhid().includes(c.name)?'checked':''}> ${esc(c.name)}</label>`).join('')}`:''}
@@ -822,6 +824,9 @@ function settingsCard(p){
   <h2 style="font-size:16px;margin-top:16px">Dane gry (koszty i czasy)</h2>${wikiInfo()}
   <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="up" style="border:0" data-act="save">Zapisz</button><button class="bst" data-act="wiki">Odśwież dane z wiki</button><button class="bst" data-act="test">Wyślij test</button></div><div id="smsg" class="m" style="margin-top:8px"></div></section>`;
 }
+// reset pomocników jest stały w UTC (domyślnie 06:00 UTC); w ustawieniach pokazywany w czasie lokalnym
+const prtLocal=s=>{const t=new Date(),u=(s==null||s==='')?21600:+s;t.setUTCHours(0,0,0,0);t.setUTCSeconds(u);return String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')};
+const prtUtc=v=>{const m=/^(\d\d):(\d\d)/.exec(v||'');if(!m)return 21600;const t=new Date();t.setHours(+m[1],+m[2],0,0);return t.getUTCHours()*3600+t.getUTCMinutes()*60};
 async function post(path,obj){const r=await fetch(path,{method:'POST',body:JSON.stringify(obj)});return r.json()}
 async function act(d){
   if(d.act&&d.act.startsWith('eq')){const vv=D.village;
@@ -874,7 +879,7 @@ async function act(d){
   else if(d.act==='boost'){await post('api/settings',{[d.k]:+d.v});load()}
   else if(d.act==='test'){const j=await post('api/notifytest',{service:document.getElementById('ssvc').value});m().textContent=j.ok?'Wysłano test.':(j.error||'Nie udało się wysłać (sprawdź nazwę usługi).')}
   else if(d.act==='save'){const j=await post('api/settings',{clan_tag:document.getElementById('sclan').value,player_tag:document.getElementById('spl').value,
-      notify:{on:document.getElementById('snon').checked,helpers:document.getElementById('snhp').checked,service:document.getElementById('ssvc').value,hours:document.getElementById('shrs').value}});
+      notify:{prospector:document.getElementById('snpr').checked,prospector_reset:prtUtc(document.getElementById('sprt').value),on:document.getElementById('snon').checked,helpers:document.getElementById('snhp').checked,service:document.getElementById('ssvc').value,hours:document.getElementById('shrs').value}});
     m().textContent=j.ok?'Zapisano. Dane nowego klanu lub gracza pojawią się po chwili.':(j.error||'Błąd.');if(j.ok)setTimeout(load,3000)}
 }
 function freshBox(){

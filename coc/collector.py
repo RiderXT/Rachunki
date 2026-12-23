@@ -100,6 +100,37 @@ class Collector:
             c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
             c.commit()
 
+    def notify_prospector(self, c, n):
+        """Wydobywca: w chwili resetu pomocników (stała godzina, domyślnie 06:00 UTC) wysyła, jaką rudę wymienić dziś.
+        Plan wymian liczy strona (zapisuje go w stanie widoku jako eqnext); dzień 0 to bieżący dzień gry, dzień k to k-ty reset po zapisaniu planu."""
+        ui = get(c, "ui") or {}
+        try:
+            nx = json.loads(ui.get("eqnext") or "null")
+        except ValueError:
+            return
+        if not nx or not nx.get("c") or time.time() - nx.get("at", 0) > 21 * 86400:
+            return
+        reset = int(n.get("prospector_reset", 21600)) % 86400
+        at = int(nx["at"])
+        r1 = at // 86400 * 86400 + reset
+        if r1 <= at:
+            r1 += 86400
+        names = ("Shiny", "Glowy", "Starry")
+        now = time.time()
+        for cv in nx["c"]:
+            if cv["d"] < 1:
+                continue
+            r = r1 + (cv["d"] - 1) * 86400
+            if not r <= now < r + 12 * 3600:
+                continue
+            key = f"notified:prospector:{r}"
+            if get(c, key):
+                continue
+            self.send(n["service"], "Clash of Clans",
+                      f"Wydobywca jest gotowy: wymień dziś {cv['a']} {names[cv['f']]} na {cv['b']} {names[cv['g']]}.")
+            c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
+            c.commit()
+
     def notify_check(self, c, settings):
         """Powiadomienie, gdy wojna kończy się wkrótce, a gracz ma niewykorzystane ataki (raz na wojnę)."""
         n = settings.get("notify") or {}
@@ -107,6 +138,8 @@ class Collector:
             return
         if n.get("helpers"):
             self.notify_helpers(c, n)
+        if n.get("prospector"):
+            self.notify_prospector(c, n)
         if not n.get("on"):
             return
         w = get(c, "war") or {}

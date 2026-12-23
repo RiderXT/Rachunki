@@ -125,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    UI_KEYS = ("eqp", "eqlv", "plan", "plpx", "pb", "hx", "vhid", "hd")
+    UI_KEYS = ("eqp", "eqlv", "eqnext", "plan", "plpx", "pb", "hx", "vhid", "hd")
 
     def ui_state(self):
         """Stan widoku (kolejka ekwipunku, posiadana ruda, plan budowniczych, ukryte zakładki), wspólny dla wszystkich urządzeń."""
@@ -164,7 +164,8 @@ class Handler(BaseHTTPRequestHandler):
                 if "notify" in data:
                     n = data["notify"]
                     cur["notify"] = dict(on=bool(n.get("on")), helpers=bool(n.get("helpers")), service=str(n.get("service", ""))[:80],
-                                         hours=min(max(float(n.get("hours", 2)), 0.5), 23))
+                                         hours=min(max(float(n.get("hours", 2)), 0.5), 23),
+                                         prospector=bool(n.get("prospector")), prospector_reset=int(n.get("prospector_reset", 21600)) % 86400)
                 c.execute("REPLACE INTO docs VALUES (?,?,?)", ("settings", int(time.time()), json.dumps(cur)))
                 c.commit()
             collector.wake.set()
