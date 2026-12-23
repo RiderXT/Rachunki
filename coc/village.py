@@ -194,9 +194,11 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
     add("Baza budowniczego", "h", raw.get("heroes2", []), bh)
     add("Baza budowniczego", "u", raw.get("units2", []), bh)
     # ekwipunek: bez limitu ratusza (zgodnie z ustaleniem), tylko postęp do najwyższego poziomu
+    eqrows = []
     for r in raw.get("equipment", []):
         spec = G["e"].get(str(r.get("data")))
         if spec:
+            eqrows.append([spec[0], spec[1], r["lvl"], max(spec[2], r["lvl"])])
             items["Ekwipunek"].append(dict(name=spec[0], lvl=r["lvl"], max=max(spec[2], r["lvl"]), cnt=1,
                                            res="", cost=0, time=0, timer=0, bb=False, pmax=0))
     cats = []
@@ -325,7 +327,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             st = [[a_, int(b_ * (1 - bst / 100)), int(g_ * (1 - bst / 100))] for a_, b_, g_, f_ in r["steps"] if not f_ and g_ > 0]
             if st:
                 plan.append([n, r["name"], RES.get(r["res"], r["res"]), r["lvl"], r["cnt"], st])
-    return dict(th=th, bh=bh, nextTh=nth, helpers=helpers, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
+    return dict(th=th, bh=bh, nextTh=nth, helpers=helpers, eq=eqrows, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
                 labSecs=sum(z["secs"] for z in zones if z["name"] == "Laboratorium"),
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
                 boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
