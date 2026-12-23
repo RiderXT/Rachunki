@@ -426,7 +426,7 @@ function eqGen(mx){const E=Object.keys(EQP).filter(n=>EQP[n].length===27),o=[];f
 function eqLF(name,mx){const k=name+mx;if(eqLfC[k])return eqLfC[k];const a=EQP[name],est=a&&a.length===mx?0:1,pw=est?eqGen(mx):a.map(x=>x/100),N=mx,cum=[];let s=0;
   for(let l=1;l<=N;l++){s+=EQW(eqCost(l,mx));cum.push(s)}
   const cp=cum.map(x=>x/s),wn=l=>{const w=Math.max(1,l-3);return (pw[l-1]-pw[w-1])/Math.max(cp[l-1]-cp[w-1],1e-9)};
-  let rec=3,mn=3;for(let l=3;l<=N;l+=3){const q=wn(l);if(q>=0.45)rec=l;if(q>=2)mn=l}
+  let rec=3,mn=3,sm=0,sr=0;for(let l=3;l<=N;l+=3){const q=wn(l);if(!sm){if(q>=1)mn=l;else sm=1}if(!sr){if(q>=0.4)rec=l;else sr=1}}
   return eqLfC[k]={pw,cp,rec,mn:Math.min(mn,rec),est}}
 // kolejność wg opłacalności: za każdym razem najbardziej opłacalny kawałek (moc % / koszt %), więc najpierw poziomy do rekomendowanych, potem reszta
 function eqOpt(list){const pos=list.map(x=>x.f),out=[];
