@@ -241,10 +241,11 @@ def build(path, clan_tag, player_tag, error, status=None):
             a, b = w["clan"], w["opponent"]
             res = "win" if (a["stars"], a.get("destructionPercentage", 0)) > (b["stars"], b.get("destructionPercentage", 0)) \
                 else "lose" if (a["stars"], a.get("destructionPercentage", 0)) < (b["stars"], b.get("destructionPercentage", 0)) else "tie"
+            ths = sorted(m.get("townhallLevel") or 0 for m in b.get("members", []) if m.get("townhallLevel"))
             history.append(dict(end=when(w.get("endTime")), result=res, opponent=b.get("name"),
                                 badge=(b.get("badgeUrls") or {}).get("small"), stars=a["stars"], theirs=b["stars"],
                                 destr=a.get("destructionPercentage"), theirDestr=b.get("destructionPercentage"),
-                                size=w.get("teamSize")))
+                                size=w.get("teamSize"), oppTh=ths[len(ths) // 2] if ths else None))
         for w in (get(c, "warlog") or {}).get("items", []):
             o = w.get("opponent") or {}
             if not o.get("name"):
