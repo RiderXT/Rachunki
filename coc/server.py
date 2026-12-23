@@ -57,6 +57,11 @@ class Handler(BaseHTTPRequestHandler):
                 data = {"error": repr(e)}
             body = json.dumps(data).encode()
             kind = "application/json"
+        elif path.endswith("/api/ui"):
+            with closing(stats.db(DB)) as c:
+                row = c.execute("SELECT body FROM docs WHERE key='ui'").fetchone()
+            body = (row[0] if row else "{}").encode()
+            kind = "application/json"
         elif path.endswith("/api/notifyservices"):
             body = json.dumps(collector.notify_services()).encode()
             kind = "application/json"
@@ -89,6 +94,8 @@ class Handler(BaseHTTPRequestHandler):
             collector.wiki_force = True
             collector.wake.set()
             return self.reply(200, {"ok": True})
+        if route.endswith("/api/ui"):
+            return self.ui_state()
         if route.endswith("/api/settings") or route.endswith("/api/notifytest"):
             return self.settings(route)
         if not route.endswith("/api/village"):
@@ -117,6 +124,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    UI_KEYS = ("eqp", "eqlv", "plan", "plpx", "pb", "hx", "vhid", "hd")
+
+    def ui_state(self):
+        """Stan widoku (kolejka ekwipunku, posiadana ruda, plan budowniczych, ukryte zakładki), wspólny dla wszystkich urządzeń."""
+        try:
+            data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 400_000)))
+            with closing(stats.db(DB)) as c:
+                row = c.execute("SELECT body FROM docs WHERE key='ui'").fetchone()
+                cur = json.loads(row[0]) if row else {}
+                for k, v in data.items():
+                    if k in self.UI_KEYS and isinstance(v, str) and len(v) <= 100_000:
+                        cur[k] = v
+                c.execute("REPLACE INTO docs VALUES (?,?,?)", ("ui", int(time.time()), json.dumps(cur)))
+                c.commit()
+            self.reply(200, {"ok": True})
+        except Exception as e:
+            self.reply(400, {"ok": False, "error": str(e)})
 
     def settings(self, route):
         """Ustawienia ze strony: tagi klanu i gracza, bonus Gold Pass, powiadomienia."""

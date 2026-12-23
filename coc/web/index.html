@@ -85,6 +85,19 @@ input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid 
 .thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
+// stan widoku (kolejka ekwipunku, ruda, plan itd.) jest zapisywany na serwerze, więc jest taki sam w przeglądarce i w aplikacji na telefonie
+(function(){const ks=['eqp','eqlv','plan','plpx','pb','hx','vhid','hd'];let srv={};
+  try{const x=new XMLHttpRequest();x.open('GET','api/ui',false);x.send();if(x.status===200)srv=JSON.parse(x.responseText)||{}}catch(e){}
+  const orig=Storage.prototype.setItem;let t=0,pend={};
+  const flush=keep=>{const b=JSON.stringify(pend);pend={};try{fetch('api/ui',{method:'POST',body:b,keepalive:!!keep})}catch(e){}};
+  ks.forEach(k=>{if(typeof srv[k]==='string')orig.call(localStorage,k,srv[k]);else{const v=localStorage.getItem(k);if(v!==null)pend[k]=v}});
+  if(Object.keys(pend).length)flush();
+  Storage.prototype.setItem=function(k,v){orig.call(this,k,v);if(this===localStorage&&ks.includes(k)){pend[k]=String(v);clearTimeout(t);t=setTimeout(flush,500)}};
+  // zapis przy schowaniu/zamknięciu; po powrocie do aplikacji pobranie stanu z serwera (zmiany z innego urządzenia)
+  const out=()=>{clearTimeout(t);if(Object.keys(pend).length)flush(true)};
+  addEventListener('pagehide',out);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')return out();if(Object.keys(pend).length)return;
+    fetch('api/ui',{cache:'no-store'}).then(r=>r.json()).then(o=>{let d=0;ks.forEach(k=>{if(typeof o[k]==='string'&&o[k]!==localStorage.getItem(k)){orig.call(localStorage,k,o[k]);d=1}});if(d)location.reload()}).catch(()=>{})})})();
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil'};
 let rfMsg='',rfOpen=false;
 const hxo=()=>{try{return JSON.parse(localStorage.getItem('hx')||'{}')}catch(e){return{}}};
@@ -441,7 +454,7 @@ function eqChart(lf,L,cur){const W=300,H=110,X=c=>6+c*(W-12),Y=p=>H-6-p*(H-12),p
 function eqEff(inc,now0){const dd=EQ.ts?Math.max(0,(now0-EQ.ts)/86400):0;return EQ.ore.map((x,o)=>Math.max(0,(+x||0)+inc.day[o]*dd))}
 // po nowym eksporcie: podniesione poziomy ekwipunku odejmują rudę od aktualnego stanu
 function eqSync(v,now0,th){const eq=v.eq||[],inc=eqInc(th);let ch=0;
-  if(!EQ.ts){EQ.ts=now0;ch=1}
+  if(!EQ.ts)EQ.ts=now0;
   const old=EQLV,hasOld=Object.keys(old).length>0,done=[],cost=[0,0,0];
   if(hasOld)eq.forEach(e=>{const o=old[e[0]];if(o!=null&&e[2]>o){let c=[0,0,0];for(let l=o+1;l<=e[2];l++)eqCost(l,e[3]).forEach((x,i)=>c[i]+=x);c.forEach((x,i)=>cost[i]+=x);done.push(e[0]+' '+o+'→'+e[2])}});
   if(done.length){const eff=eqEff(inc,now0);EQ.undo={ts:now0,ore:EQ.ore.slice(),prevTs:EQ.ts,txt:done.join(', ')+' (−'+cost.map((x,i)=>nf(x)+' '+EQN[i]).join(' / ')+')'};
