@@ -428,9 +428,9 @@ function eqLF(name,mx){const k=name+mx;if(eqLfC[k])return eqLfC[k];const a=EQP[n
   const cp=cum.map(x=>x/s),wn=l=>{const w=Math.max(1,l-3);return (pw[l-1]-pw[w-1])/Math.max(cp[l-1]-cp[w-1],1e-9)};
   let rec=3,mn=3,sm=0,sr=0;for(let l=3;l<=N;l+=3){const q=wn(l);if(!sm){if(q>=1)mn=l;else sm=1}if(!sr){if(q>=0.4)rec=l;else sr=1}}
   return eqLfC[k]={pw,cp,rec,mn:Math.min(mn,rec),est}}
-// kolejność wg opłacalności: za każdym razem najbardziej opłacalny kawałek (moc % / koszt %), więc najpierw poziomy do rekomendowanych, potem reszta
+// kolejność wg opłacalności: za każdym razem najbardziej opłacalny kawałek (moc % / koszt %); kawałki kończą się na poziomach co 3 (tam rośnie koszt Glowy/Starry), więc najpierw poziomy do rekomendowanych, potem reszta
 function eqOpt(list){const pos=list.map(x=>x.f),out=[];
-  for(;;){let b=null;list.forEach((x,i)=>{const lf=eqLF(x.name,x.mx),l=pos[i];if(l>=x.t)return;for(let k=l+1;k<=x.t;k++){const r=(lf.pw[k-1]-lf.pw[l-1])/Math.max(lf.cp[k-1]-lf.cp[l-1],1e-9);if(!b||r>b.r+1e-9)b={i,k,r}}});
+  for(;;){let b=null;list.forEach((x,i)=>{const lf=eqLF(x.name,x.mx),l=pos[i];if(l>=x.t)return;for(let k=l+1;k<=x.t;k++){if(k%3&&k!==x.t)continue;const r=(lf.pw[k-1]-lf.pw[l-1])/Math.max(lf.cp[k-1]-lf.cp[l-1],1e-9);if(!b||r>b.r+1e-9)b={i,k,r}}});
     if(!b)break;out.push({n:list[b.i].name,fo:pos[b.i],to:b.k});pos[b.i]=b.k}
   const m=[];out.forEach(s=>{const p=m[m.length-1];if(p&&p.n===s.n&&p.to===s.fo)p.to=s.to;else m.push(s)});return m}
 function eqChart(lf,L,cur){const W=300,H=110,X=c=>6+c*(W-12),Y=p=>H-6-p*(H-12),pts=[[0,0]].concat(lf.cp.map((c,i)=>[c,lf.pw[i]]));
