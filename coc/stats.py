@@ -248,6 +248,21 @@ def build(path, clan_tag, player_tag, error, status=None):
                                 size=w.get("teamSize"), oppTh=ths[len(ths) // 2] if ths else None,
                                 mine=next((len(m.get("attacks") or []) for m in a.get("members", [])
                                            if m.get("tag") == player_tag), 0)))
+        cwl_hist = []
+        for w in wars:                       # wojny CWL: jeden atak na gracza, zapisywane przez collector
+            if w["state"] != "warEnded" or w.get("attacksPerMember") == 2 or (w.get("clan") or {}).get("tag") != clan_tag:
+                continue
+            a, b = w["clan"], w["opponent"]
+            res = "win" if (a["stars"], a.get("destructionPercentage", 0)) > (b["stars"], b.get("destructionPercentage", 0)) \
+                else "lose" if (a["stars"], a.get("destructionPercentage", 0)) < (b["stars"], b.get("destructionPercentage", 0)) else "tie"
+            me_m = next((m for m in a.get("members", []) if m.get("tag") == player_tag), None)
+            cwl_hist.append(dict(end=when(w.get("endTime")), prep=when(w.get("preparationStartTime")), result=res,
+                                 opponent=b.get("name"), badge=(b.get("badgeUrls") or {}).get("small"),
+                                 stars=a["stars"], theirs=b["stars"], destr=a.get("destructionPercentage"),
+                                 theirDestr=b.get("destructionPercentage"), size=w.get("teamSize"),
+                                 mine=len((me_m or {}).get("attacks") or []) if me_m else None,
+                                 myStars=sum(x.get("stars", 0) for x in (me_m or {}).get("attacks") or []) if me_m else None))
+        cwl_hist.sort(key=lambda h: -(h["end"] or 0))
         for w in (get(c, "warlog") or {}).get("items", []):
             o = w.get("opponent") or {}
             if not o.get("name"):
@@ -270,7 +285,7 @@ def build(path, clan_tag, player_tag, error, status=None):
         fresh = dict(clan=ts("clan"), war=ts("war"), warlog=ts("warlog"), raids=ts("raids"), player=ts("p:" + me),
                      battles=ts("b:" + me), ranking=ts("lh:" + me), village=ts("village:" + me.lstrip("#").upper()),
                      )
-        return dict(clan=clan.get("name"), clanTag=clan_tag, fresh=fresh, status=status or {}, me=player_tag, war=current, history=history[:20], village=village_data,
+        return dict(clan=clan.get("name"), clanTag=clan_tag, fresh=fresh, status=status or {}, me=player_tag, war=current, history=history[:20], cwlHistory=cwl_hist[:40], village=village_data,
                     wiki=get(c, "wikistatus"),
                     settings=dict(clan_tag=clan_tag, player_tag=player_tag, builder_boost=settings.get("builder_boost", 0),
                                   research_boost=settings.get("research_boost", 0), notify=settings.get("notify") or {}),
