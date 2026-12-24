@@ -350,7 +350,8 @@ function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={
   const wake=x=>{if(!sl)return x;const h=new Date((PLC.now0+x)*1000).getHours();if(h>=6&&h<23)return x;const d=new Date((PLC.now0+x)*1000);if(h>=23)d.setDate(d.getDate()+1);d.setHours(6,0,0,0);return d.getTime()/1000-PLC.now0};
   const bs={},tl={},pos={};lanes.forEach(l=>{pos[l]=0;
     if(np&&l[0]==='B'){pw[l]=base0[l]>0?0:null;bs[l]=base0[l]>0?wEnd(0,base0[l],[{s:0,e:3600*np,m:10}]):0}else bs[l]=base0[l];tl[l]=bs[l]});
-  const started={},ends={};Object.keys(PLC.seed||{}).forEach(k=>{ends[k]=PLC.seed[k].slice().sort((x,y)=>x-y)});let total=0,done=0;lanes.forEach(l=>{total+=(P[l]||[]).length});
+  const started={},ends={};Object.keys(PLC.seed||{}).forEach(k=>{ends[k]=PLC.seed[k].slice().sort((x,y)=>x-y)});if(np)lanes.forEach(l=>{if(l[0]!=='B'||!(base0[l]>0))return;(PLC.auto&&PLC.auto[l]||[]).forEach(b=>{const a=ends[b[0]+'|'+b[1]];if(!a||!a.length)return;let bi=0;a.forEach((x,i)=>{if(Math.abs(x-b[2])<Math.abs(a[bi]-b[2]))bi=i});if(Math.abs(a[bi]-b[2])<900){a[bi]=bs[l];a.sort((x,y)=>x-y)}})});
+  let total=0,done=0;lanes.forEach(l=>{total+=(P[l]||[]).length});
   while(done<total){let best=null;
     for(const l of lanes){const k=(P[l]||[])[pos[l]];if(k===undefined)continue;const s=S[k],g=G[s.name+'|'+s.t],sc=started[s.name+'|'+s.t]||0,need=sc+1-g.f;let sup=0;
       if(need>0){const a=ends[s.name+'|'+(s.t-1)]||[];if(a.length<need)continue;sup=a[need-1]}
@@ -577,7 +578,7 @@ function planView(v){
      while(cur.length>g.f+g.s+ps){cur.sort((x,y)=>((PLC.start&&PLC.start[y])||0)-((PLC.start&&PLC.start[x])||0));const d=cur[0];sn.delete(d);lanes.forEach(l=>{P[l]=P[l].filter(k=>k!==d)});cur=g.keys.filter(k=>sn.has(k))}})})}
   const allK=new Set(Object.values(P).flat());let ch2=false;Object.keys(PLAN.h).forEach(k=>{if(!allK.has(k)){delete PLAN.h[k];ch2=true}});
   if(JSON.stringify(P)!==orig||ch2){PLAN.lanes=P;plSave()}
-  Object.assign(PLC,{S,G,seed,lanes,base0:base,hp,P,PX});
+  Object.assign(PLC,{auto,S,G,seed,lanes,base0:base,hp,P,PX});
   const np=potN(),cand=Object.assign({n:1},PLAN.pot||{});
   const R=plSchedule(P),{start,end}=R;PLC.start=start;PLC.end=end;
   const laneEnd=R.lend;PLC.laneEnd=laneEnd;
