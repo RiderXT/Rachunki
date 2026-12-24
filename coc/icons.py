@@ -97,3 +97,25 @@ def fetch_buildings(folder):
             failed += 1
             print(f"Grafika {slug}: {e}", flush=True)
     print(f"Grafiki budynków: {len(paths) - failed}/{len(paths)}", flush=True)
+
+
+EXTRA = {   # pojedyncze ikony wskazane przez użytkownika (pobierane na jego urządzeniu, nie trzymane w repozytorium)
+    "supercharge": "https://static.wikia.nocookie.net/clashofclans/images/8/86/Icon_Supercharge.png/revision/latest/thumbnail-down/width/14/height/20?cb=20240909141818",
+}
+
+
+def fetch_extra(folder):
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for slug, url in EXTRA.items():
+        target = folder / (slug + ".png")
+        if target.is_file():
+            continue
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "ha-coc/0.1"})
+            data = urllib.request.urlopen(req, timeout=20).read()
+            if data[:4] != b"\x89PNG":
+                raise ValueError("to nie PNG")
+            target.write_bytes(data)
+        except Exception as e:
+            print(f"Ikona {slug}: {e}", flush=True)
