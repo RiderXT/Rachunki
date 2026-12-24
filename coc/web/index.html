@@ -87,7 +87,7 @@ input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid 
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 // stan widoku (kolejka ekwipunku, ruda, plan itd.) jest zapisywany na serwerze, więc jest taki sam w przeglądarce i w aplikacji na telefonie
-(function(){const ks=['eqp','eqlv','eqnext','plan','plpx','pb','hx','vhid','hd'];let srv={};
+(function(){const ks=['eqp','eqlv','eqnext','plnext','plan','plpx','pb','hx','vhid','hd'];let srv={};
   try{const x=new XMLHttpRequest();x.open('GET','api/ui',false);x.send();if(x.status===200)srv=JSON.parse(x.responseText)||{}}catch(e){}
   const orig=Storage.prototype.setItem;let t=0,pend={};
   const flush=keep=>{const b=JSON.stringify(pend);pend={};try{fetch('api/ui',{method:'POST',body:b,keepalive:!!keep})}catch(e){}};
@@ -356,13 +356,13 @@ function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={
     for(const l of lanes){const k=(P[l]||[])[pos[l]];if(k===undefined)continue;const s=S[k],g=G[s.name+'|'+s.t],sc=started[s.name+'|'+s.t]||0,need=sc+1-g.f;let sup=0;
       if(need>0){const a=ends[s.name+'|'+(s.t-1)]||[];if(a.length<need)continue;sup=a[need-1]}
       const st=wake(Math.max(tl[l],sup));if(!best||st<best.st)best={l,k,st,s}}
-    if(!best)return {start,end,ok:false,lend:tl,pw};
+    if(!best)return {start,end,ok:false,lend:tl,pw,bs};
     const {l,k,st,s}=best,kd=plKind(l),h=kd&&PLAN.h&&PLAN.h[k]&&hp[kd];
     if(np&&l[0]==='B'&&pw[l]===null)pw[l]=st;
     const wins=[...(h?hWins(h):[]),...(np&&l[0]==='B'?[{s:pw[l],e:pw[l]+3600*np,m:10}]:[])],en=wins.length?wEnd(st,s.time,wins):st+s.time;
     start[k]=st;end[k]=en;tl[l]=en;pos[l]++;done++;
     const gk=s.name+'|'+s.t;started[gk]=(started[gk]||0)+1;const a=ends[gk]=ends[gk]||[];a.push(en);a.sort((x,y)=>x-y)}
-  return {start,end,ok:true,lend:tl,pw}}
+  return {start,end,ok:true,lend:tl,pw,bs}}
 // ===== Plan ekwipunku =====
 const EQD={lf:'rec',ore:[0,0,0],ts:0,undo:{ts:0,ore:[],txt:''},sb:{on:1,th:0,days:7},war:{on:1,dr:0.75,auto:1,n:9,th:0,wars:12,w:7,d:1,l:1,att:2},cwl:{on:1,th:0,won:4,draw:0},tr:{on:1,n:[0,0,2],free:0},pr:{on:1},rs:21600,tw:1798257540,dn:[],q:[],edit:0,sel:''};
 const eqMerge=(d,s)=>{if(Array.isArray(d))return Array.isArray(s)?s:d;if(d&&typeof d==='object'){const o={};for(const k in d)o[k]=eqMerge(d[k],s&&s[k]);return o}return s===undefined||s===null?d:s};
@@ -582,6 +582,13 @@ function planView(v){
   const np=potN(),cand=Object.assign({n:1},PLAN.pot||{});
   const R=plSchedule(P),{start,end}=R;PLC.start=start;PLC.end=end;
   const laneEnd=R.lend;PLC.laneEnd=laneEnd;
+  // zdarzenia dla powiadomień wg planu (serwer wysyła je o czasie końca): [czas, tor, co się skończyło, co zgodnie z planem startować]
+  (()=>{const dsc=k=>S[k].name+' →'+S[k].t;let ev=[];if(PLAN.nt){lanes.forEach(l=>{const q=P[l]||[];
+      auto[l].slice(0,1).forEach(b=>ev.push({t:Math.round(now0+R.bs[l]),l,d:b[0]+' →'+b[1],n:q[0]?dsc(q[0]):''}));
+      q.forEach((k,i)=>{if(end[k]!=null&&isFinite(end[k]))ev.push({t:Math.round(now0+end[k]),l,d:dsc(k),n:q[i+1]?dsc(q[i+1]):''})})});
+      ev=ev.filter(e=>e.t>now0-3600).sort((a,b)=>a.t-b.t).slice(0,60)}
+    const js=JSON.stringify(PLAN.nt?{on:1,at:now0,ev}:{on:0});let o=null;try{o=JSON.parse(localStorage.getItem('plnext'))}catch(e){}
+    if(!(o&&JSON.stringify(o.ev||[])===JSON.stringify(PLAN.nt?ev:[])&&!!o.on===!!PLAN.nt))localStorage.setItem('plnext',js)})();
   const Roff=plSchedule(P,0),Ron=plSchedule(P,cand.n),Rns=plSchedule(P,potN(),false),Rsl=plSchedule(P,potN(),true),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
   const maxEnd=Math.max(0,...lanes.map(l=>laneEnd[l])),days=Math.max(14,Math.ceil(maxEnd/86400)+3),W=days*PX;PLC.days=days;
   const d0=new Date(now0*1000);d0.setHours(0,0,0,0);const ts0=d0.getTime()/1000,off=(ts0-now0)/86400*PX;
@@ -616,7 +623,8 @@ function planView(v){
     selCard=`<section class="card" style="border-color:#e8c15a"><b>${esc(s.name)} → ${s.t}</b> <span class="m">· tor ${l} · ${dur0p(end[sk]-start[sk])}${h&&sv>0?' (−'+dur0p(sv)+' dzięki pomocnikowi)':''}</span>
       <div class="m" style="margin-top:4px">start: ${when(start[sk])}<br>koniec: ${when(end[sk])}${isNight(end[sk])?' <b style="color:#ff8a8a">🌙 w nocy – kolejna budowa ruszy dopiero rano</b>':''}</div>${warn.has(sk)?'<div class="m" style="color:#ffb454;margin-top:4px">⚠ Pomocnik jest przypisany do kilku ulepszeń naraz – w grze obsłuży tylko jedno.</div>':''}
       <div class="pch" style="margin-top:10px">${kd&&hp[kd]?`<button class="pc ${h?'au':''}" data-act="phelp" data-k="${esc(sk)}">⚡ Pomocnik ${h?'włączony':'wyłączony'} (poz. ${hp[kd].lvl})</button>`:`<span class="m">${kd?'Brak danych o pomocniku w eksporcie.':'Zwierzaki nie używają pomocnika.'}</span>`}<button class="pc" data-act="prem" data-k="${esc(sk)}">Usuń z planu</button><button class="pc" data-act="pdesel">Zamknij</button></div></section>`}
-  const slCard=`<section class="card"><div class="pch" style="align-items:center"><b>😴 Sen</b><button class="pc ${PLAN.sleep?'au':''}" data-act="psleep">${PLAN.sleep?'Tryb snu włączony':'Pokaż plan ze snem'}</button></div><div class="m" style="margin-top:6px">Gdy budowa kończy się między 23:00 a 6:00, następna rusza dopiero o 6:00. Koniec całego planu: bez snu ${when(mx(Rns))} · ze snem ${when(mx(Rsl))} (${mx(Rsl)>mx(Rns)?'+'+dur0p(mx(Rsl)-mx(Rns)):'bez zmian'}).</div></section>`;
+  const slCard=`<section class="card"><div class="pch" style="align-items:center"><b>😴 Sen</b><button class="pc ${PLAN.sleep?'au':''}" data-act="psleep">${PLAN.sleep?'Tryb snu włączony':'Pokaż plan ze snem'}</button></div><div class="m" style="margin-top:6px">Gdy budowa kończy się między 23:00 a 6:00, następna rusza dopiero o 6:00. Koniec całego planu: bez snu ${when(mx(Rns))} · ze snem ${when(mx(Rsl))} (${mx(Rsl)>mx(Rns)?'+'+dur0p(mx(Rsl)-mx(Rns)):'bez zmian'}).</div></section>
+  <section class="card"><div class="pch" style="align-items:center"><b>🔔 Powiadomienia wg planu</b><button class="pc ${PLAN.nt?'au':''}" data-act="pnt">${PLAN.nt?'Włączone':'Wyłączone'}</button></div><div class="m" style="margin-top:6px">Gdy ulepszenie skończy się zgodnie z planem, dostaniesz powiadomienie, co teraz uruchomić. Wymaga ustawionej usługi powiadomień w ustawieniach i ma sens tylko wtedy, gdy plan odpowiada rzeczywistości (mikstury, sen). Po każdym nowym eksporcie otwórz plan, żeby się odświeżył.</div></section>`;
   const nightCard=nightK.length?`<section class="card" style="border-color:#ff6b6b"><b style="color:#ff8a8a">🌙 ${nightK.length} ${nightK.length===1?'budowa kończy':'budowy kończą'} się w nocy (23–6)</b><div class="m" style="margin-top:4px">Kolejne ulepszenie nie ruszy do rana, więc plan może się przesunąć. Czerwone kafelki (godzinę końca pokaże podpowiedź po najechaniu):<br>${nightK.sort((a,b)=>end[a]-end[b]).map(k=>esc(S[k].name)+' →'+S[k].t).join('<br>')}</div></section>`:'';
   const potCard=`<section class="card"><div class="pch" style="align-items:center"><b>⚗ Mikstury budowniczych</b><span class="m">każda: 10× szybciej przez 1 h dla wszystkich budowniczych</span></div>
     <div class="pch" style="margin:8px 0;align-items:center"><span class="m">Liczba mikstur</span><button class="pc" data-act="ppn" data-d="-1">−</button><b style="min-width:22px;text-align:center">${cand.n}</b><button class="pc" data-act="ppn" data-d="1">+</button><button class="pc ${np?'au':''}" data-act="ppot">${np?'W planie ✓':'Dodaj do planu'}</button></div>
@@ -879,6 +887,7 @@ async function act(d){
   if(d.act==='padd'){const L=d.l==='auto'?(()=>{const s=PLC.S[d.k],t=plLane(s.cat),ls=PLC.lanes.filter(l=>l.replace(/\d+$/,'')===t);return ls.sort((a,b)=>PLC.laneEnd[a]-PLC.laneEnd[b])[0]})():d.l;
     PLAN.lanes=Object.assign({},PLC.P);PLAN.lanes[L]=[...(PLAN.lanes[L]||[]),d.k];PLC.sel=d.k;plSave();draw();return}
   if(d.act==='psel'){if(Date.now()-(PLC.nc||0)<500)return;PLC.sel=PLC.sel===d.k?null:d.k;draw();return}
+  if(d.act==='pnt'){PLAN.nt=!PLAN.nt;plSave();draw();return}
   if(d.act==='psleep'){PLAN.sleep=!PLAN.sleep;plSave();draw();return}
   if(d.act==='ppot'){PLAN.pot=Object.assign({n:1},PLAN.pot||{});PLAN.pot.on=!PLAN.pot.on;plSave();draw();return}
   if(d.act==='ppn'){PLAN.pot=Object.assign({on:false,n:1},PLAN.pot||{});PLAN.pot.n=Math.min(20,Math.max(1,(PLAN.pot.n||1)+(+d.d)));plSave();draw();return}

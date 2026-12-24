@@ -125,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    UI_KEYS = ("eqp", "eqlv", "eqnext", "plan", "plpx", "pb", "hx", "vhid", "hd")
+    UI_KEYS = ("eqp", "eqlv", "eqnext", "plnext", "plan", "plpx", "pb", "hx", "vhid", "hd")
 
     def ui_state(self):
         """Stan widoku (kolejka ekwipunku, posiadana ruda, plan budowniczych, ukryte zakładki), wspólny dla wszystkich urządzeń."""

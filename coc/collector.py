@@ -131,6 +131,29 @@ class Collector:
             c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
             c.commit()
 
+    def notify_plan(self, c, n):
+        """Powiadomienia wg planu: strona zapisuje w stanie widoku harmonogram (plnext); o czasie końca ulepszenia
+        wysyłamy, co zgodnie z planem należy teraz uruchomić."""
+        ui = get(c, "ui") or {}
+        try:
+            px = json.loads(ui.get("plnext") or "null")
+        except ValueError:
+            return
+        if not px or not px.get("on"):
+            return
+        now = time.time()
+        due = [e for e in px.get("ev", []) if e["t"] <= now < e["t"] + 6 * 3600]
+        for e in due:
+            key = f"notified:plan:{e['l']}:{e['t']}"
+            if get(c, key):
+                continue
+            who = f" (tor {e['l']})"
+            msg = f"Skończyło się: {e['d']}{who}. " + (f"Zgodnie z planem włącz teraz: {e['n']}." if e.get("n") else
+                                                       "W planie nie ma już nic dalej dla tego toru.")
+            self.send(n["service"], "Clash of Clans", msg)
+            c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
+            c.commit()
+
     def notify_check(self, c, settings):
         """Powiadomienie, gdy wojna kończy się wkrótce, a gracz ma niewykorzystane ataki (raz na wojnę)."""
         n = settings.get("notify") or {}
@@ -140,6 +163,7 @@ class Collector:
             self.notify_helpers(c, n)
         if n.get("prospector"):
             self.notify_prospector(c, n)
+        self.notify_plan(c, n)
         if not n.get("on"):
             return
         w = get(c, "war") or {}
