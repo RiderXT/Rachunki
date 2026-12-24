@@ -55,6 +55,10 @@ class Collector:
     def apply_settings(self, c):
         """Tagi z ustawień na stronie mają pierwszeństwo przed tymi z konfiguracji dodatku."""
         s = get(c, "settings") or {}
+        if "boost_month" not in s and (s.get("builder_boost") or s.get("research_boost")):
+            s["boost_month"] = time.strftime("%Y-%m")             # bonus Gold Pass wygasa z końcem miesiąca
+            c.execute("REPLACE INTO docs VALUES (?,?,?)", ("settings", int(time.time()), json.dumps(s)))
+            c.commit()
         self.clan = (s.get("clan_tag") or self.opt_clan).strip().upper()
         self.player = (s.get("player_tag") or self.opt_player).strip().upper()
         return s

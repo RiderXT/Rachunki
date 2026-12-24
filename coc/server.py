@@ -161,6 +161,7 @@ class Handler(BaseHTTPRequestHandler):
                 for k in ("builder_boost", "research_boost"):
                     if k in data:
                         cur[k] = int(data[k]) if int(data[k]) in (0, 10, 15, 20) else 0
+                        cur["boost_month"] = time.strftime("%Y-%m")
                 if "notify" in data:
                     n = data["notify"]
                     cur["notify"] = dict(on=bool(n.get("on")), helpers=bool(n.get("helpers")), service=str(n.get("service", ""))[:80],

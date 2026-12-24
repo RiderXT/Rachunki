@@ -1,6 +1,7 @@
 """Liczy statystyki z zapisanych danych."""
 import village
 import json
+import time
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -277,8 +278,9 @@ def build(path, clan_tag, player_tag, error, status=None):
         raw_village = get(c, "village:" + player_tag.lstrip("#").upper())
         settings = get(c, "settings") or {}
         over = {k[5:]: json.loads(b) for k, b in c.execute("SELECT key, body FROM docs WHERE key LIKE 'wiki:%'")}
-        village_data = village.analyze(raw_village, builder=settings.get("builder_boost", 0),
-                                       research=settings.get("research_boost", 0), over=over) if raw_village else None
+        stale_boost = settings.get("boost_month") not in (None, time.strftime("%Y-%m"))   # Gold Pass kończy się z miesiącem
+        bb_, rb_ = (0, 0) if stale_boost else (settings.get("builder_boost", 0), settings.get("research_boost", 0))
+        village_data = village.analyze(raw_village, builder=bb_, research=rb_, over=over) if raw_village else None
         history.sort(key=lambda h: -(h["end"] or 0))
         ts = lambda k: (c.execute("SELECT fetched FROM docs WHERE key=?", (k,)).fetchone() or [None])[0]
         me = player_tag
@@ -287,6 +289,6 @@ def build(path, clan_tag, player_tag, error, status=None):
                      )
         return dict(clan=clan.get("name"), clanTag=clan_tag, fresh=fresh, status=status or {}, me=player_tag, war=current, history=history[:20], cwlHistory=cwl_hist[:40], village=village_data,
                     wiki=get(c, "wikistatus"),
-                    settings=dict(clan_tag=clan_tag, player_tag=player_tag, builder_boost=settings.get("builder_boost", 0),
-                                  research_boost=settings.get("research_boost", 0), notify=settings.get("notify") or {}),
+                    settings=dict(clan_tag=clan_tag, player_tag=player_tag, builder_boost=bb_,
+                                  research_boost=rb_, notify=settings.get("notify") or {}),
                     wars=len(wars), players=players, error=error)
