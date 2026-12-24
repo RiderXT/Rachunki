@@ -262,8 +262,8 @@ function days(p){
   })));
   return Object.entries(d).sort((a,b)=>a[0]<b[0]?-1:1);
 }
-const ZI={Struktury:'townhall',Supercharge:'lightningspell','Crafted Def.':'craftingstation',Strażnicy:'longshot',Mury:'wall',Laboratorium:'laboratory',Bohaterowie:'herohall',Ekwipunek:'blacksmith',Zwierzaki:'pethouse'};
-const zIco=n=>ZI[n]?`<img class="zi" src="api/icon/${ZI[n]}" alt="" onerror="this.remove()">`:'';
+const ZI={Struktury:'townhall',Supercharge:'supercharge','Crafted Def.':'craftingstation',Strażnicy:'longshot',Mury:'wall',Laboratorium:'laboratory',Bohaterowie:'herohall',Ekwipunek:'blacksmith',Zwierzaki:'pethouse'};
+const zIco=n=>ZI[n]?`<img class="zi" src="api/icon/${ZI[n]}" alt="" onerror="if(this.dataset.f){this.src='api/icon/'+this.dataset.f;this.dataset.f=''}else this.remove()" ${n==='Supercharge'?'data-f="lightningspell"':''}>`:'';
 const dm=k=>`${+k.slice(8,10)}.${k.slice(5,7)}`;
 const hit=e=>`<div class="row m"><span>${new Date(e.creationTime).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} · ${esc(e.opponentName)}</span><span>${e.stars}★ · ${e.destructionPercentage}% · <b>+${e.trophies}</b></span></div>`;
 const sum=a=>a.reduce((x,e)=>x+e.trophies,0);
