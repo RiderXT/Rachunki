@@ -335,7 +335,7 @@ let PLAN=(()=>{try{return JSON.parse(localStorage.getItem('plan'))||{}}catch(e){
 const plSave=()=>{try{localStorage.setItem('plan',JSON.stringify(PLAN))}catch(e){}};
 const PLR=['Wojska','Maszyny oblężnicze','Zaklęcia'],plLane=c=>PLR.includes(c)?'L':c==='Zwierzaki'?'Pe':'B';
 const plPX=()=>{const x=+localStorage.getItem('plpx');return x>=8&&x<=300?x:84},plSetPX=x=>{try{localStorage.setItem('plpx',String(Math.round(Math.min(300,Math.max(8,x)))))}catch(e){}};
-const plKind=l=>l[0]==='B'?'builder':l==='L'?'lab':null;
+const plKind=l=>l[0]==='B'?'builder':l[0]==='L'?'lab':null;
 function wEnd(st,D,wins){let t=st,w=D,n=0;
   while(w>0&&n++<3000){let m=1,nx=Infinity;
     for(const x of wins){if(t>=x.s&&t<x.e){m=Math.max(m,x.m);nx=Math.min(nx,x.e)}else if(x.s>t)nx=Math.min(nx,x.s)}
@@ -554,7 +554,7 @@ function eqView(v){
   return head+src+grid+plan+prc+chart}
 function planView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),nB=Math.max(1,v.builders||1),PX=plPX();PLC.now0=now0;
-  const lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),'L','Pe'];
+  const nL=Math.max(1,v.labSlots||1),lanes=[...Array.from({length:nB},(_,i)=>'B'+(i+1)),...(nL>1?Array.from({length:nL},(_,i)=>'L'+(i+1)):['L']),'Pe'];
   const S={},G={},seed={};
   (v.plan||[]).forEach(([cat,name,res,lvl,n,st,rem])=>{for(let i=0;i<n;i++){
     st.forEach(([t,c,tm],q)=>{const gk=name+'|'+t,g=G[gk]=G[gk]||{n:0,f:0,s:0,cat,name,t,keys:[]},j=g.n++;if(q===0){if(rem>0){g.s++;(seed[name+'|'+(t-1)]=seed[name+'|'+(t-1)]||[]).push(rem)}else g.f++}const key=gk+'|'+j;g.keys.push(key);S[key]={key,t,cost:c,time:tm,cat,name,res,j}})}});
@@ -562,11 +562,13 @@ function planView(v){
   const base={},auto={};lanes.forEach(l=>{base[l]=0;auto[l]=[]});
   const busy=v.busy.filter(b=>b[2]>0&&b[3]!=='Baza budowniczego'&&b[3]!=='Pomocnicy');
   busy.filter(b=>plLane(b[3])==='B').sort((a,b)=>b[2]-a[2]).slice(0,nB).forEach((b,i)=>auto['B'+(i+1)].push(b));
-  ['L','Pe'].forEach(l=>{const x=busy.filter(b=>plLane(b[3])===l).sort((a,b)=>b[2]-a[2])[0];if(x)auto[l].push(x)});
+  busy.filter(b=>plLane(b[3])==='L').sort((a,b)=>b[2]-a[2]).slice(0,nL).forEach((b,i)=>auto[nL>1?'L'+(i+1):'L'].push(b));
+  {const x=busy.filter(b=>plLane(b[3])==='Pe').sort((a,b)=>b[2]-a[2])[0];if(x)auto.Pe.push(x)}
   lanes.forEach(l=>auto[l].forEach(b=>{base[l]=Math.max(base[l],b[2])}));
   const hp={};['builder','lab'].forEach(k=>{const h=v.helpers&&v.helpers[k];if(h&&h.lvl)hp[k]={lvl:h.lvl,c0:h.cooldown||0}});
   // porządkowanie zapisanego planu
   PLAN.lanes=PLAN.lanes||{};PLAN.h=PLAN.h||{};
+  Object.keys(PLAN.lanes).filter(k=>k[0]==='L'&&!lanes.includes(k)).forEach(k=>{const t=lanes.find(l=>l[0]==='L');PLAN.lanes[t]=(PLAN.lanes[t]||[]).concat(PLAN.lanes[k]);delete PLAN.lanes[k]});
   const orig=JSON.stringify(PLAN.lanes),seen=new Set(),P={};
   lanes.forEach(l=>{P[l]=(PLAN.lanes[l]||[]).filter(k=>{if(!S[k]||seen.has(k)||plLane(S[k].cat)!==l.replace(/\d+$/,''))return false;seen.add(k);return true})});
   {const sn=new Set(Object.values(P).flat()),byN={};Object.values(G).forEach(g=>{(byN[g.name]=byN[g.name]||[]).push(g)});
@@ -719,7 +721,7 @@ function tabVillage(p){
   const grp=b=>b[3]==='Zwierzaki'?2:['Wojska','Maszyny oblężnicze','Zaklęcia'].includes(b[3])?1:0;
   const slotBar=(()=>{const now=(D.status&&D.status.now)||Math.floor(Date.now()/1000),lab=['Wojska','Maszyny oblężnicze','Zaklęcia'],zs=ns=>ns.some(n=>((v.zones.find(z=>z.name===n)||{}).secs||0)>0);
     const IC={b:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-3 3-6-6z"/><path d="M12.5 9.5L4 18l2 2 8.5-8.5"/></svg>',l:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6L4.5 18.5A2 2 0 0 0 6.3 21h11.4a2 2 0 0 0 1.8-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>',p:'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><ellipse cx="12" cy="16.5" rx="5" ry="4"/><ellipse cx="5.5" cy="11" rx="2" ry="2.6"/><ellipse cx="9.5" cy="6.5" rx="2" ry="2.6"/><ellipse cx="14.5" cy="6.5" rx="2" ry="2.6"/><ellipse cx="18.5" cy="11" rx="2" ry="2.6"/></svg>'};
-    const defs=[[IC.b,'Budowniczowie',v.builders,b=>b[2]>0&&!lab.includes(b[3])&&b[3]!=='Zwierzaki',v.zones.some(z=>(z.kind==='builder'||z.kind==='hero')&&z.secs>0)],[IC.l,'Laboratorium',1,b=>b[2]>0&&lab.includes(b[3]),zs(lab)],[IC.p,'Zwierzaki',1,b=>b[2]>0&&b[3]==='Zwierzaki',zs(['Zwierzaki'])]];
+    const defs=[[IC.b,'Budowniczowie',v.builders,b=>b[2]>0&&!lab.includes(b[3])&&b[3]!=='Zwierzaki',v.zones.some(z=>(z.kind==='builder'||z.kind==='hero')&&z.secs>0)],[IC.l,'Laboratorium',v.labSlots||1,b=>b[2]>0&&lab.includes(b[3]),zs(lab)],[IC.p,'Zwierzaki',1,b=>b[2]>0&&b[3]==='Zwierzaki',zs(['Zwierzaki'])]];
     return `<div class="slots">${defs.map(([ic,n,tot,f,work])=>{const act=v.busy.filter(f),free=Math.max(0,tot-act.length),nx=act.length?Math.min(...act.map(b=>b[2])):0,
       when=nx?new Date((now+nx)*1000).toLocaleString('pl-PL',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
       return `<div class="sl" title="${n}: aktywne ${act.length} z ${tot}"><span class="si">${ic}</span><div><b>${act.length}/${tot}</b><small class="${free&&work?'now':''}">${free&&work?'Teraz'+(tot>1?' ('+free+')':''):nx?esc(when):'—'}</small></div></div>`}).join('')}</div>`})();

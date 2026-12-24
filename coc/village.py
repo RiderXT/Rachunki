@@ -273,6 +273,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
         else:
             c["par"] = max(1, min(huts, c["slots"]))
         c["tpar"] = int(max(c["secs"] / c["par"], c["chain"]))
+    lab_n = max(1, sum(1 for b in busy if b[3] in RESEARCH and b[3] != "Zwierzaki" and b[2] > 0))   # goblin w laboratorium = 2 badania naraz
     by = {c["name"]: c for c in cats}
     zones = []
     for zname, members, kind in ZONES:
@@ -285,7 +286,9 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
                 cost[k] = cost.get(k, 0) + v
         cur, top = sum(c["cur"] for c in part), sum(c["top"] for c in part)
         secs = sum(c["secs"] for c in part)
-        if kind == "research" or kind == "none":
+        if zname == "Laboratorium":
+            par = lab_n
+        elif kind == "research" or kind == "none":
             par = 1
         elif zname == "Crafted Def.":
             par = part[0]["par"]
@@ -327,7 +330,7 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             st = [[a_, int(b_ * (1 - bst / 100)), int(g_ * (1 - bst / 100))] for a_, b_, g_, f_ in r["steps"] if not f_ and g_ > 0]
             if st:
                 plan.append([n, r["name"], RES.get(r["res"], r["res"]), r["lvl"], r["cnt"], st, int(r.get("timer") or 0)])
-    return dict(th=th, bh=bh, nextTh=nth, helpers=helpers, eq=eqrows, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
+    return dict(labSlots=lab_n, th=th, bh=bh, nextTh=nth, helpers=helpers, eq=eqrows, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
                 labSecs=sum(z["secs"] for z in zones if z["name"] == "Laboratorium"),
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
                 boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
