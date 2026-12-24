@@ -360,7 +360,7 @@ function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={
     const gk=s.name+'|'+s.t;started[gk]=(started[gk]||0)+1;const a=ends[gk]=ends[gk]||[];a.push(en);a.sort((x,y)=>x-y)}
   return {start,end,ok:true,lend:tl,pw}}
 // ===== Plan ekwipunku =====
-const EQD={lf:'rec',ore:[0,0,0],ts:0,undo:{ts:0,ore:[],txt:''},sb:{on:1,th:0,days:7},war:{on:1,dr:0.75,auto:1,n:9,th:0,wars:12,w:7,d:1,l:1,att:2},cwl:{on:1,th:0,won:4,draw:0},tr:{on:1,n:[0,0,2],free:0},pr:{on:1},rs:21600,dn:[],q:[],edit:0,sel:''};
+const EQD={lf:'rec',ore:[0,0,0],ts:0,undo:{ts:0,ore:[],txt:''},sb:{on:1,th:0,days:7},war:{on:1,dr:0.75,auto:1,n:9,th:0,wars:12,w:7,d:1,l:1,att:2},cwl:{on:1,th:0,won:4,draw:0},tr:{on:1,n:[0,0,2],free:0},pr:{on:1},rs:21600,tw:1798257540,dn:[],q:[],edit:0,sel:''};
 const eqMerge=(d,s)=>{if(Array.isArray(d))return Array.isArray(s)?s:d;if(d&&typeof d==='object'){const o={};for(const k in d)o[k]=eqMerge(d[k],s&&s[k]);return o}return s===undefined||s===null?d:s};
 let EQ=(()=>{try{return eqMerge(EQD,JSON.parse(localStorage.getItem('eqp'))||{})}catch(e){return eqMerge(EQD,{})}})();
 if(![2,1.5,1].includes(EQ.war.att))EQ.war.att=2;
@@ -454,14 +454,18 @@ function eqChart(lf,L,cur){const W=300,H=110,X=c=>6+c*(W-12),Y=p=>H-6-p*(H-12),p
 // stan rudy = wpisany stan + dochód naliczony od chwili wpisania (star bonus, wojna, CWL, handlarz)
 // bonus gwiazdkowy wpada dyskretnie przy dziennym resecie (EQ.rs, s UTC); wojna/CWL/handlarz: średnia ciągła
 function eqRst(a,b){const k=t=>Math.floor((t-EQ.rs)/86400);return a?Math.max(0,k(b)-k(a)):0}
-function eqEff(inc,now0){const dd=EQ.ts?Math.max(0,(now0-EQ.ts)/86400):0,nr=eqRst(EQ.ts,now0);return EQ.ore.map((x,o)=>Math.max(0,(+x||0)+inc.sb[o]/30*nr+(inc.mo[o]-inc.sb[o])/30*dd))}
+function eqWarEv(now0,th){const z=[0,0,0];if(!EQ.war.on||!EQ.ts)return z;const P=eqWarP(),a=EQWR[eqTh(P.th,th)]||z,r=[0,0,0];
+  (D.history||[]).forEach(h=>{if(!h.end||h.end<=EQ.ts||h.end>now0||!['win','lose','tie'].includes(h.result))return;
+    const n=h.mine!=null?h.mine:EQ.war.att,f=h.result==='win'?1:h.result==='tie'?EQ.war.dr:0.5;for(let o=0;o<3;o++)r[o]+=a[o]*n*f});return r}
+function eqEff(inc,now0,th){const dd=EQ.ts?Math.max(0,(now0-EQ.ts)/86400):0,nr=eqRst(EQ.ts,now0),wk=EQ.ts?Math.max(0,Math.floor((now0-EQ.tw)/604800)-Math.floor((EQ.ts-EQ.tw)/604800)):0,we=eqWarEv(now0,th||(D.village&&D.village.th)||18);
+  return EQ.ore.map((x,o)=>Math.max(0,(+x||0)+inc.sb[o]/30*nr+inc.tr[o]*7/30*wk+we[o]+inc.cwl[o]/30*dd))}
 const eqDk=t=>{const d=new Date(t*1000);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
 // po nowym eksporcie: podniesione poziomy ekwipunku odejmują rudę od aktualnego stanu
 function eqSync(v,now0,th){const eq=v.eq||[],inc=eqInc(th);let ch=0;
   if(!EQ.ts)EQ.ts=now0;
   const old=EQLV,hasOld=Object.keys(old).length>0,done=[],cost=[0,0,0];
   if(hasOld)eq.forEach(e=>{const o=old[e[0]];if(o!=null&&e[2]>o){let c=[0,0,0];for(let l=o+1;l<=e[2];l++)eqCost(l,e[3]).forEach((x,i)=>c[i]+=x);c.forEach((x,i)=>cost[i]+=x);done.push(e[0]+' '+o+'→'+e[2])}});
-  if(done.length){const eff=eqEff(inc,now0);EQ.undo={ts:now0,ore:EQ.ore.slice(),prevTs:EQ.ts,txt:done.join(', ')+' (−'+cost.map((x,i)=>nf(x)+' '+EQN[i]).join(' / ')+')'};
+  if(done.length){const eff=eqEff(inc,now0,th);EQ.undo={ts:now0,ore:EQ.ore.slice(),prevTs:EQ.ts,txt:done.join(', ')+' (−'+cost.map((x,i)=>nf(x)+' '+EQN[i]).join(' / ')+')'};
     EQ.ore=eff.map((x,i)=>Math.max(0,Math.round(x-cost[i])));EQ.ts=now0;ch=1}
   const nl={};eq.forEach(e=>nl[e[0]]=e[2]);if(JSON.stringify(nl)!==JSON.stringify(old)){EQLV=nl;eqSaveLv()}
   const q=EQ.q.length;EQ.q=EQ.q.filter(x=>{const e=eq.find(y=>y[0]===x.n);return e&&e[2]<(x.to!=null?Math.min(x.to,e[3]):e[3])});if(EQ.q.length!==q)ch=1;
@@ -470,7 +474,7 @@ function eqView(v){
   const now0=(D.status&&D.status.now)||Math.floor(Date.now()/1000),eq=v.eq||[],byN={},th=v.th||18;eq.forEach(e=>byN[e[0]]=e);
   eqSync(v,now0,th);EQ.q=EQ.q.filter(x=>byN[x.n]);
   const items=EQ.q.map(x=>{const e=byN[x.n],mx=e[3],cur=e[2],f=Math.max(1,Math.min(mx-1,Math.max(cur,x.fo!=null?x.fo:0))),t=Math.max(f+1,Math.min(mx,x.to!=null?x.to:mx));return {name:x.n,hero:e[1],mx,cur,f,t,fo:x.fo}});
-  const inc=eqInc(th),ORE=eqEff(inc,now0),base=eqSim(items,ORE,inc.day,[]),pr=EQ.pr.on&&items.length?eqProsp(items,ORE,inc.day,base,EQ.dn.some(x=>x.k===eqDk(now0))):{convs:[],sim:base},sim=pr.sim,nxs=(()=>{const c=(EQ.pr.on?pr.convs:[]).map(x=>({d:x.t,f:x.f,g:x.to,a:x.a,b:x.b}));let pv=null;try{pv=JSON.parse(localStorage.getItem('eqnext'))}catch(e){}if(!(pv&&JSON.stringify(pv.c)===JSON.stringify(c)&&now0-pv.at<12*3600)&&(c.length||(pv&&pv.c&&pv.c.length)))localStorage.setItem('eqnext',JSON.stringify({at:now0,c}))})(),dt=t=>t===Infinity?'—':new Date((now0+t*86400)*1000).toLocaleDateString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',year:'2-digit'}),
+  const inc=eqInc(th),ORE=eqEff(inc,now0,th),base=eqSim(items,ORE,inc.day,[]),pr=EQ.pr.on&&items.length?eqProsp(items,ORE,inc.day,base,EQ.dn.some(x=>x.k===eqDk(now0))):{convs:[],sim:base},sim=pr.sim,nxs=(()=>{const c=(EQ.pr.on?pr.convs:[]).map(x=>({d:x.t,f:x.f,g:x.to,a:x.a,b:x.b}));let pv=null;try{pv=JSON.parse(localStorage.getItem('eqnext'))}catch(e){}if(!(pv&&JSON.stringify(pv.c)===JSON.stringify(c)&&now0-pv.at<12*3600)&&(c.length||(pv&&pv.c&&pv.c.length)))localStorage.setItem('eqnext',JSON.stringify({at:now0,c}))})(),dt=t=>t===Infinity?'—':new Date((now0+t*86400)*1000).toLocaleDateString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',year:'2-digit'}),
     ago=t=>t===Infinity?'brak dochodu':t<0.04?'teraz':t<1?'za '+Math.ceil(t*24)+' h':'za '+Math.round(t)+' d';
   const sel=(p,opts,val)=>`<select class="eki" data-eq="${p}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(val)?' selected':''}>${l}</option>`).join('')}</select>`;
   const stp=(p,val,lo,hi,st)=>`<span class="eks2"><button class="pc" data-act="eqstep" data-p="${p}" data-d="${-(st||1)}" data-lo="${lo}" data-hi="${hi}">−</button><b>${val}</b><button class="pc" data-act="eqstep" data-p="${p}" data-d="${st||1}" data-lo="${lo}" data-hi="${hi}">+</button></span>`;
@@ -839,7 +843,7 @@ async function act(d){
     else if(d.act==='eqwauto')EQ.war.auto=+d.v;
     else if(d.act==='eqfree')EQ.tr.free=EQ.tr.free?0:1;
     else if(d.act==='eqtr')EQ.tr.n[+d.o]=+d.v;
-    else if(d.act==='eqdone'){const nw=(D.status&&D.status.now)||Math.floor(Date.now()/1000),th=(D.village&&D.village.th)||18,eff=eqEff(eqInc(th),nw),f=+d.f,g=+d.g,a=+d.a,b=+d.b,i=EQ.dn.findIndex(x=>x.k===d.k);
+    else if(d.act==='eqdone'){const nw=(D.status&&D.status.now)||Math.floor(Date.now()/1000),th=(D.village&&D.village.th)||18,eff=eqEff(eqInc(th),nw,th),f=+d.f,g=+d.g,a=+d.a,b=+d.b,i=EQ.dn.findIndex(x=>x.k===d.k);
       if(i>=0){EQ.dn.splice(i,1);eff[f]+=a;eff[g]=Math.max(0,eff[g]-b)}else{eff[f]=Math.max(0,eff[f]-a);eff[g]+=b;EQ.dn.push({k:d.k,f,to:g,a,b})}
       EQ.dn=EQ.dn.slice(-60);EQ.ore=eff.map(Math.round);EQ.ts=nw}
     else if(d.act==='equndo'){if(EQ.undo&&EQ.undo.ore&&EQ.undo.ore.length){EQ.ore=EQ.undo.ore.slice();EQ.ts=EQ.undo.prevTs||EQ.undo.ts;EQ.undo={ts:0,ore:[],txt:''}}}
@@ -918,7 +922,7 @@ async function sendVillage(text){
   try{const r=await fetch('api/village',{method:'POST',body:text});const j=await r.json();
     if(j.ok){m.textContent='Zapisano.';load()}else m.textContent=j.error||'Błąd.'}catch(x){m.textContent='Błąd: '+x.message}}
 document.addEventListener('change',e=>{const p=e.target.dataset&&e.target.dataset.eq;if(!p)return;const k=p.split('.');
-  if(p.startsWith('ore.')){const nw=(D.status&&D.status.now)||Math.floor(Date.now()/1000),th=(D.village&&D.village.th)||18,eff=eqEff(eqInc(th),nw);eff[+k[1]]=Math.max(0,parseFloat(e.target.value)||0);EQ.ore=eff.map(Math.round);EQ.ts=nw;eqSave();draw();return}
+  if(p.startsWith('ore.')){const nw=(D.status&&D.status.now)||Math.floor(Date.now()/1000),th=(D.village&&D.village.th)||18,eff=eqEff(eqInc(th),nw,th);eff[+k[1]]=Math.max(0,parseFloat(e.target.value)||0);EQ.ore=eff.map(Math.round);EQ.ts=nw;eqSave();draw();return}
   let o=EQ;for(let i=0;i<k.length-1;i++)o=o[k[i]];const key=k[k.length-1];o[key]=Math.max(0,parseFloat(e.target.value)||0);eqSave();draw()});
 document.addEventListener('change',async e=>{if(e.target.id==='vfile'&&e.target.files[0])sendVillage(await e.target.files[0].text())});
 let vt;document.addEventListener('input',e=>{if(e.target.id!=='vtext')return;clearTimeout(vt);const v=e.target.value.trim();

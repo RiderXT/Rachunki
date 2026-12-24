@@ -245,7 +245,9 @@ def build(path, clan_tag, player_tag, error, status=None):
             history.append(dict(end=when(w.get("endTime")), result=res, opponent=b.get("name"),
                                 badge=(b.get("badgeUrls") or {}).get("small"), stars=a["stars"], theirs=b["stars"],
                                 destr=a.get("destructionPercentage"), theirDestr=b.get("destructionPercentage"),
-                                size=w.get("teamSize"), oppTh=ths[len(ths) // 2] if ths else None))
+                                size=w.get("teamSize"), oppTh=ths[len(ths) // 2] if ths else None,
+                                mine=next((len(m.get("attacks") or []) for m in a.get("members", [])
+                                           if m.get("tag") == player_tag), 0)))
         for w in (get(c, "warlog") or {}).get("items", []):
             o = w.get("opponent") or {}
             if not o.get("name"):
