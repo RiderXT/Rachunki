@@ -135,6 +135,33 @@ class Collector:
             c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
             c.commit()
 
+    def notify_trader(self, c, n):
+        """Handlarz: po tygodniowym resecie (EQ.tw = znacznik resetu z ustawien ekwipunku) wysyla przypomnienie o odbiorze oferty."""
+        ui = get(c, "ui") or {}
+        try:
+            eq = json.loads(ui.get("eqp") or "null")
+        except ValueError:
+            return
+        if not eq or not (eq.get("tr") or {}).get("on") or not eq.get("tw"):
+            return
+        cnt = (eq["tr"].get("n") or [0, 0, 0])
+        if not any(cnt):
+            return
+        now = time.time()
+        k = int((now - eq["tw"]) // 604800)
+        r = eq["tw"] + k * 604800
+        if k < 0 or now >= r + 12 * 3600:
+            return
+        key = f"notified:trader:{int(r)}"
+        if get(c, key):
+            return
+        names = ("Shiny", "Glowy", "Starry")
+        per = ((500, 350), (50, 300), (5, 350))
+        txt = ", ".join(f"{per[o][0] * x} {names[o]} za {per[o][1] * x} medali" for o, x in enumerate(cnt) if x)
+        self.send(n["service"], "Clash of Clans", f"Handlarz: nowa oferta tygodniowa do odbioru ({txt}).")
+        c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
+        c.commit()
+
     def notify_plan(self, c, n):
         """Powiadomienia wg planu: strona zapisuje w stanie widoku harmonogram (plnext); o czasie końca ulepszenia
         wysyłamy, co zgodnie z planem należy teraz uruchomić."""
@@ -167,6 +194,7 @@ class Collector:
             self.notify_helpers(c, n)
         if n.get("prospector"):
             self.notify_prospector(c, n)
+            self.notify_trader(c, n)
         self.notify_plan(c, n)
         if not n.get("on"):
             return
