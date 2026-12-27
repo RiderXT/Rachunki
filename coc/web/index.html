@@ -92,7 +92,7 @@ input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid 
 (function(){const ks=['eqp','eqlv','eqnext','plnext','plan','plpx','pb','hx','vhid','hd'];let srv={};
   try{const x=new XMLHttpRequest();x.open('GET','api/ui',false);x.send();if(x.status===200)srv=JSON.parse(x.responseText)||{}}catch(e){}
   const orig=Storage.prototype.setItem;let t=0,pend={};
-  const flush=keep=>{const b=JSON.stringify(pend);pend={};try{return fetch('api/ui',{method:'POST',body:b,keepalive:!!keep})}catch(e){}return Promise.resolve()};window.uiFlush=()=>{clearTimeout(t);return Object.keys(pend).length?flush():Promise.resolve()};
+  const flush=keep=>{const b=JSON.stringify(Object.assign({_a:localStorage.getItem('uiacct')||''},pend));pend={};try{return fetch('api/ui',{method:'POST',body:b,keepalive:!!keep})}catch(e){}return Promise.resolve()};window.uiFlush=()=>{clearTimeout(t);return Object.keys(pend).length?flush():Promise.resolve()};
   {const ua=localStorage.getItem('uiacct');if(srv._a&&ua&&ua!==srv._a)ks.forEach(k=>localStorage.removeItem(k));if(srv._a)orig.call(localStorage,'uiacct',srv._a)}
   ks.forEach(k=>{if(typeof srv[k]==='string')orig.call(localStorage,k,srv[k]);else{const v=localStorage.getItem(k);if(v!==null)pend[k]=v}});
   if(Object.keys(pend).length)flush();
@@ -488,11 +488,11 @@ const eqDk=t=>{const d=new Date(t*1000);return d.getFullYear()+'-'+d.getMonth()+
 function eqSync(v,now0,th){const eq=v.eq||[],inc=eqInc(th);let ch=0;
   if(!EQ.ts)EQ.ts=now0;
   if(EQ.mg!==2){EQ.rs=42600;EQ.tw=1798531140;EQ.mg=2;ch=1}
-  const old=EQLV,hasOld=Object.keys(old).length>0,done=[],cost=[0,0,0];
+  const old=(!EQLV._t||EQLV._t===D.me)?EQLV:{},hasOld=Object.keys(old).filter(k=>k!=='_t').length>0,done=[],cost=[0,0,0];
   if(hasOld)eq.forEach(e=>{const o=old[e[0]];if(o!=null&&e[2]>o){let c=[0,0,0];for(let l=o+1;l<=e[2];l++)eqCost(l,e[3]).forEach((x,i)=>c[i]+=x);c.forEach((x,i)=>cost[i]+=x);done.push(e[0]+' '+o+'→'+e[2])}});
   if(done.length){const eff=eqEff(inc,now0,th);EQ.undo={ts:now0,ore:EQ.ore.slice(),prevTs:EQ.ts,txt:done.join(', ')+' (−'+cost.map((x,i)=>nf(x)+' '+EQN[i]).join(' / ')+')'};
     EQ.ore=eff.map((x,i)=>Math.max(0,Math.round(x-cost[i])));EQ.ts=now0;ch=1}
-  const nl={};eq.forEach(e=>nl[e[0]]=e[2]);if(JSON.stringify(nl)!==JSON.stringify(old)){EQLV=nl;eqSaveLv()}
+  const nl={_t:D.me};eq.forEach(e=>nl[e[0]]=e[2]);if(JSON.stringify(nl)!==JSON.stringify(EQLV)){EQLV=nl;eqSaveLv()}
   const q=EQ.q.length;EQ.q=EQ.q.filter(x=>{const e=eq.find(y=>y[0]===x.n);return e&&e[2]<(x.to!=null?Math.min(x.to,e[3]):e[3])});if(EQ.q.length!==q)ch=1;
   if(ch)eqSave()}
 function eqView(v){

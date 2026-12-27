@@ -136,6 +136,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 400_000)))
             with closing(stats.db(DB)) as c:
+                acc_n = len((collector.get_settings(c).get("accounts") or []))
+                if acc_n > 1 and data.get("_a") != collector.player:
+                    return self.reply(409, {"ok": False, "error": "Zapis dotyczy innego konta (odśwież stronę)."})
+                data.pop("_a", None)
                 uk = ui_key(collector.opt_player, collector.player)
                 row = c.execute("SELECT body FROM docs WHERE key=?", (uk,)).fetchone()
                 cur = json.loads(row[0]) if row else {}
