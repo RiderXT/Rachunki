@@ -113,28 +113,50 @@ class Collector:
             c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
             c.commit()
 
+    def refresh_eqplan(self, c):
+        """Co cykl przelicza plan wymian rudy z najnowszych danych (stan z widoku + wojny + eksport wioski) i zapisuje jako eqsrv."""
+        import stats
+        import eqplan
+        c.commit()
+        key = ui_key(self.opt_player, self.player)
+        ui = get(c, key) or {}
+        try:
+            eqp = json.loads(ui.get("eqp") or "null")
+        except ValueError:
+            return
+        if not eqp or not (eqp.get("pr") or {"on": 1}).get("on", 1):
+            return
+        now = int(time.time())
+        data = stats.build(self.path, self.clan, self.player, self.error)
+        new = eqplan.plan(eqp, data, now)
+        try:
+            old = json.loads(ui.get("eqsrv") or "null")
+        except ValueError:
+            old = None
+        if old and old.get("c") == new["c"] and now - old.get("at", 0) < 6 * 3600:
+            return
+        ui["eqsrv"] = json.dumps(new)
+        c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), json.dumps(ui)))
+        c.commit()
+
     def notify_prospector(self, c, n, tag, pre):
         """Wydobywca: w chwili resetu pomocników (stała godzina, domyślnie 06:00 UTC) wysyła, jaką rudę wymienić dziś.
         Plan wymian liczy strona (zapisuje go w stanie widoku jako eqnext); dzień 0 to bieżący dzień gry, dzień k to k-ty reset po zapisaniu planu."""
         ui = get(c, ui_key(self.opt_player, tag)) or {}
         try:
-            nx = json.loads(ui.get("eqnext") or "null")
+            nx = json.loads(ui.get("eqsrv") or ui.get("eqnext") or "null")
         except ValueError:
             return
         if not nx or not nx.get("c") or time.time() - nx.get("at", 0) > 21 * 86400:
             return
         reset = int(n.get("prospector_reset", 21600)) % 86400
         at = int(nx["at"])
-        r1 = at // 86400 * 86400 + reset
-        if r1 <= at:
-            r1 += 86400
+        r0 = (at - reset) // 86400 * 86400 + reset      # ostatni reset <= moment zapisu planu (dzień 0)
         names = ("Shiny", "Glowy", "Starry")
         now = time.time()
         for cv in nx["c"]:
-            if cv["d"] < 1:
-                continue
-            r = r1 + (cv["d"] - 1) * 86400
-            if not r <= now < r + 12 * 3600:
+            r = r0 + cv["d"] * 86400
+            if not r <= now < r + 17 * 3600:
                 continue
             key = f"notified:prospector:{r}{self.acct_sfx(tag)}"
             if get(c, key):
@@ -199,6 +221,11 @@ class Collector:
         n = settings.get("notify") or {}
         if not n.get("service"):
             return
+        if n.get("prospector"):
+            try:
+                self.refresh_eqplan(c)
+            except Exception as e:
+                print("Plan wymian:", e, flush=True)
         accts = settings.get("accounts") or []
         tags = [a["tag"] for a in accts] or [self.player]
         if self.player not in tags:
