@@ -36,6 +36,12 @@ def get(c, key):
     return json.loads(row[0]) if row else None
 
 
+def ui_key(opt, tag):
+    """Stan widoku: pierwsze konto (z konfiguracji dodatku) ma klucz 'ui', kolejne 'ui:<TAG>'."""
+    tag = tag.strip().upper()
+    return "ui" if tag == opt.strip().upper() else "ui:" + tag
+
+
 class Collector:
     def __init__(self, options, path):
         self.url = options["api_url"].rstrip("/")
@@ -86,9 +92,12 @@ class Collector:
         self.ha("POST", f"/services/{domain}/{name}", {"title": title, "message": message,
                                                      "data": {"url": "/dashboard-coc/coc", "clickAction": "/dashboard-coc/coc"}})
 
-    def notify_helpers(self, c, n):
+    def acct_sfx(self, tag):
+        return "" if tag.upper() == self.opt_player else ":" + tag.upper()
+
+    def notify_helpers(self, c, n, tag, pre):
         """Pomocnik jest wolny: ulepszenie, do którego był przypisany, już się skończyło i minął cooldown."""
-        raw = get(c, "village:" + self.player.lstrip("#").upper())
+        raw = get(c, "village:" + tag.lstrip("#").upper())
         if not raw:
             return
         info = village.analyze(raw).get("helpers", {})
@@ -100,14 +109,14 @@ class Collector:
             if get(c, key):
                 continue
             self.send(n["service"], "Clash of Clans",
-                      f"{names[kind]} jest nieprzypisany i gotowy do pracy. Przypisz go do kolejnego ulepszenia.")
+                      pre + f"{names[kind]} jest nieprzypisany i gotowy do pracy. Przypisz go do kolejnego ulepszenia.")
             c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
             c.commit()
 
-    def notify_prospector(self, c, n):
+    def notify_prospector(self, c, n, tag, pre):
         """Wydobywca: w chwili resetu pomocników (stała godzina, domyślnie 06:00 UTC) wysyła, jaką rudę wymienić dziś.
         Plan wymian liczy strona (zapisuje go w stanie widoku jako eqnext); dzień 0 to bieżący dzień gry, dzień k to k-ty reset po zapisaniu planu."""
-        ui = get(c, "ui") or {}
+        ui = get(c, ui_key(self.opt_player, tag)) or {}
         try:
             nx = json.loads(ui.get("eqnext") or "null")
         except ValueError:
@@ -127,17 +136,17 @@ class Collector:
             r = r1 + (cv["d"] - 1) * 86400
             if not r <= now < r + 12 * 3600:
                 continue
-            key = f"notified:prospector:{r}"
+            key = f"notified:prospector:{r}{self.acct_sfx(tag)}"
             if get(c, key):
                 continue
             self.send(n["service"], "Clash of Clans",
-                      f"Wydobywca jest gotowy: wymień dziś {cv['a']} {names[cv['f']]} na {cv['b']} {names[cv['g']]}.")
+                      pre + f"Wydobywca jest gotowy: wymień dziś {cv['a']} {names[cv['f']]} na {cv['b']} {names[cv['g']]}.")
             c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
             c.commit()
 
-    def notify_trader(self, c, n):
+    def notify_trader(self, c, n, tag, pre):
         """Handlarz: po tygodniowym resecie (EQ.tw = znacznik resetu z ustawien ekwipunku) wysyla przypomnienie o odbiorze oferty."""
-        ui = get(c, "ui") or {}
+        ui = get(c, ui_key(self.opt_player, tag)) or {}
         try:
             eq = json.loads(ui.get("eqp") or "null")
         except ValueError:
@@ -152,20 +161,20 @@ class Collector:
         r = eq["tw"] + k * 604800
         if k < 0 or now >= r + 12 * 3600:
             return
-        key = f"notified:trader:{int(r)}"
+        key = f"notified:trader:{int(r)}{self.acct_sfx(tag)}"
         if get(c, key):
             return
         names = ("Shiny", "Glowy", "Starry")
         per = ((500, 350), (50, 300), (5, 350))
         txt = ", ".join(f"{per[o][0] * x} {names[o]} za {per[o][1] * x} medali" for o, x in enumerate(cnt) if x)
-        self.send(n["service"], "Clash of Clans", f"Handlarz: nowa oferta tygodniowa do odbioru ({txt}).")
+        self.send(n["service"], "Clash of Clans", pre + f"Handlarz: nowa oferta tygodniowa do odbioru ({txt}).")
         c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
         c.commit()
 
-    def notify_plan(self, c, n):
+    def notify_plan(self, c, n, tag, pre):
         """Powiadomienia wg planu: strona zapisuje w stanie widoku harmonogram (plnext); o czasie końca ulepszenia
         wysyłamy, co zgodnie z planem należy teraz uruchomić."""
-        ui = get(c, "ui") or {}
+        ui = get(c, ui_key(self.opt_player, tag)) or {}
         try:
             px = json.loads(ui.get("plnext") or "null")
         except ValueError:
@@ -175,11 +184,11 @@ class Collector:
         now = time.time()
         due = [e for e in px.get("ev", []) if e["t"] <= now < e["t"] + 6 * 3600]
         for e in due:
-            key = f"notified:plan:{e['l']}:{e['t']}"
+            key = f"notified:plan:{e['l']}:{e['t']}{self.acct_sfx(tag)}"
             if get(c, key):
                 continue
             who = f" (tor {e['l']})"
-            msg = f"Skończyło się: {e['d']}{who}. " + (f"Zgodnie z planem włącz teraz: {e['n']}." if e.get("n") else
+            msg = pre + f"Skończyło się: {e['d']}{who}. " + (f"Zgodnie z planem włącz teraz: {e['n']}." if e.get("n") else
                                                        "W planie nie ma już nic dalej dla tego toru.")
             self.send(n["service"], "Clash of Clans", msg)
             c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
@@ -190,12 +199,20 @@ class Collector:
         n = settings.get("notify") or {}
         if not n.get("service"):
             return
-        if n.get("helpers"):
-            self.notify_helpers(c, n)
-        if n.get("prospector"):
-            self.notify_prospector(c, n)
-            self.notify_trader(c, n)
-        self.notify_plan(c, n)
+        accts = settings.get("accounts") or []
+        tags = [a["tag"] for a in accts] or [self.player]
+        if self.player not in tags:
+            tags.append(self.player)
+        for tag in tags:
+            pre = ""
+            if len(tags) > 1:
+                pre = "[" + next((a.get("name") for a in accts if a["tag"] == tag and a.get("name")), tag) + "] "
+            if n.get("helpers"):
+                self.notify_helpers(c, n, tag, pre)
+            if n.get("prospector"):
+                self.notify_prospector(c, n, tag, pre)
+                self.notify_trader(c, n, tag, pre)
+            self.notify_plan(c, n, tag, pre)
         if not n.get("on"):
             return
         w = get(c, "war") or {}

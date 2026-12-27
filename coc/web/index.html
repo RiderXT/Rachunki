@@ -54,7 +54,7 @@ textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;borde
 .plnow{position:absolute;top:0;bottom:0;width:2px;background:#e8c15a;z-index:2;opacity:.8}
 .ppr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #16213a}.ppr .pn{flex:1 1 150px;min-width:0}.ppr .pn b{display:block;font-size:13px}.ppr img{width:28px;height:28px;object-fit:contain}
 .pch{display:flex;gap:4px;flex-wrap:wrap}.pc{min-width:34px;height:30px;padding:0 8px;border-radius:8px;border:1px solid #1f2c47;background:#0d1424;color:#c3cde0;font:700 12px system-ui}.pc.au{background:#08689b;border-color:#08689b;color:#fff}
-.ppot{position:absolute;top:0;bottom:0;background:rgba(190,110,255,.55);z-index:1;pointer-events:none}.eki{height:30px;border-radius:8px;border:1px solid #1f2c47;background:#0a101e;color:#eef2fb;font:700 13px system-ui;padding:0 6px;box-sizing:border-box}select.eki{max-width:150px}
+.pts .pc{min-height:0!important;height:24px!important;min-width:0!important;width:24px!important;padding:0!important}.pts b{font-size:13px}.pts{gap:4px}.ppot.pl{background:rgba(70,200,255,.5)}.ppot{position:absolute;top:0;bottom:0;background:rgba(190,110,255,.55);z-index:1;pointer-events:none}.eki{height:30px;border-radius:8px;border:1px solid #1f2c47;background:#0a101e;color:#eef2fb;font:700 13px system-ui;padding:0 6px;box-sizing:border-box}select.eki{max-width:150px}
 .ezr{border:1px solid #1f2c47;border-radius:12px;padding:10px;margin-top:8px;background:#0a101e}.ezr.sel{border-color:#e8c15a}.ekh{display:flex;align-items:center;gap:8px}.ekh img{width:36px;height:36px;object-fit:contain}.ezn{flex:1;display:flex;flex-direction:column;cursor:pointer;min-width:0}
 .eklv{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}.eklv b{min-width:22px;text-align:center}.ekt2{margin-top:8px;border-top:1px solid #1f2c47;padding-top:6px}
 .eks{border:1px solid #1f2c47;border-radius:12px;padding:10px;margin-top:8px;background:#0a101e}.ekf{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.ekfl{display:inline-flex;align-items:center;gap:6px}.ekfl>.m{max-width:130px}.eks2{display:inline-flex;align-items:center;gap:6px}.eks2 b{min-width:20px;text-align:center}
@@ -85,14 +85,15 @@ textarea{width:100%;box-sizing:border-box;background:#0a101e;color:#eef2fb;borde
 .zb{display:grid;grid-template-columns:152px 1fr 54px;gap:10px;align-items:center;padding:6px 0}.zb b{text-align:right}.bst{background:#0a101e;border:1px solid #1f2c47;color:#c3cde0;border-radius:8px;padding:6px 10px;margin-left:6px;font-weight:700}.bst.on{background:#08689b;color:#fff}.gear{background:none;border:1px solid #1f2c47;color:#c3cde0;border-radius:10px;width:40px;height:40px;font-size:20px}.hd{display:flex;justify-content:space-between;align-items:flex-start}
 input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid #1f2c47;border-radius:10px;padding:10px;font:14px system-ui;width:100%;box-sizing:border-box}.fl{display:block;margin:10px 0 4px;font-size:13px;color:#8e9ab3}
 .up{display:inline-block;min-height:44px;line-height:44px;padding:0 20px;border-radius:12px;background:#08689b;color:#fff;font-weight:800;cursor:pointer}.vc summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}.vs2{text-align:right}.vs2 .m{display:block;font-size:12px}.vc .rw{flex-wrap:wrap}
-.thi{display:block;width:34px;height:34px;object-fit:contain}
+.acs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.acp{border:1px solid #2c3a5a;background:#0f1830;color:#c9d3ea;border-radius:999px;padding:6px 12px;font:700 13px system-ui;cursor:pointer}.acp.on{background:#1c63c9;border-color:#4d8dff;color:#fff}.acp small{opacity:.7;margin-left:4px;font-weight:600}.acx{margin-left:6px;opacity:.5}.acx:hover{opacity:1;color:#ff8a8a}.thi{display:block;width:34px;height:34px;object-fit:contain}
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 // stan widoku (kolejka ekwipunku, ruda, plan itd.) jest zapisywany na serwerze, więc jest taki sam w przeglądarce i w aplikacji na telefonie
 (function(){const ks=['eqp','eqlv','eqnext','plnext','plan','plpx','pb','hx','vhid','hd'];let srv={};
   try{const x=new XMLHttpRequest();x.open('GET','api/ui',false);x.send();if(x.status===200)srv=JSON.parse(x.responseText)||{}}catch(e){}
   const orig=Storage.prototype.setItem;let t=0,pend={};
-  const flush=keep=>{const b=JSON.stringify(pend);pend={};try{fetch('api/ui',{method:'POST',body:b,keepalive:!!keep})}catch(e){}};
+  const flush=keep=>{const b=JSON.stringify(pend);pend={};try{return fetch('api/ui',{method:'POST',body:b,keepalive:!!keep})}catch(e){}return Promise.resolve()};window.uiFlush=()=>{clearTimeout(t);return Object.keys(pend).length?flush():Promise.resolve()};
+  {const ua=localStorage.getItem('uiacct');if(srv._a&&ua&&ua!==srv._a)ks.forEach(k=>localStorage.removeItem(k));if(srv._a)orig.call(localStorage,'uiacct',srv._a)}
   ks.forEach(k=>{if(typeof srv[k]==='string')orig.call(localStorage,k,srv[k]);else{const v=localStorage.getItem(k);if(v!==null)pend[k]=v}});
   if(Object.keys(pend).length)flush();
   Storage.prototype.setItem=function(k,v){orig.call(this,k,v);if(this===localStorage&&ks.includes(k)){pend[k]=String(v);clearTimeout(t);t=setTimeout(flush,500)}};
@@ -100,7 +101,7 @@ input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid 
   const out=()=>{clearTimeout(t);if(Object.keys(pend).length)flush(true)};
   addEventListener('pagehide',out);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')return out();if(Object.keys(pend).length)return;
-    fetch('api/ui',{cache:'no-store'}).then(r=>r.json()).then(o=>{let d=0;ks.forEach(k=>{if(typeof o[k]==='string'&&o[k]!==localStorage.getItem(k)){orig.call(localStorage,k,o[k]);d=1}});if(d)location.reload()}).catch(()=>{})})})();
+    fetch('api/ui',{cache:'no-store'}).then(r=>r.json()).then(o=>{if(o._a&&o._a!==localStorage.getItem('uiacct')){location.reload();return}let d=0;ks.forEach(k=>{if(typeof o[k]==='string'&&o[k]!==localStorage.getItem(k)){orig.call(localStorage,k,o[k]);d=1}});if(d)location.reload()}).catch(()=>{})})})();
 const PAGES={home:'Główna',players:'Gracze',profile:'Mój profil'};
 let rfMsg='',rfOpen=false;
 const hxo=()=>{try{return JSON.parse(localStorage.getItem('hx')||'{}')}catch(e){return{}}};
@@ -358,13 +359,14 @@ function wEnd(st,D,wins){let t=st,w=D,n=0;
     w-=cap;t=nx}
   return Math.round(t+w)}
 const hWins=h=>Array.from({length:90},(_,k)=>({s:h.c0+k*86400,e:h.c0+k*86400+3600,m:1+h.lvl}));
-const potN=()=>PLAN.pot&&PLAN.pot.on?Math.max(1,PLAN.pot.n||1):0;
-function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={};
-  if(np===undefined)np=potN();if(sl===undefined)sl=!!PLAN.sleep;
+const potN=()=>PLAN.pot&&PLAN.pot.on?Math.max(1,PLAN.pot.n||1):0,potL=()=>PLAN.potl&&PLAN.potl.on?Math.max(1,PLAN.potl.n||1):0;
+const pnOf=(l,np,nl)=>l[0]==='B'?np:l[0]==='L'?nl:0,pmOf=l=>l[0]==='B'?10:24;
+function plSchedule(P,np,sl,nl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={};
+  if(np===undefined)np=potN();if(nl===undefined)nl=potL();if(sl===undefined)sl=!!PLAN.sleep;const pn=l=>pnOf(l,np,nl);
   const wake=x=>{if(!sl)return x;const h=new Date((PLC.now0+x)*1000).getHours();if(h>=6&&h<23)return x;const d=new Date((PLC.now0+x)*1000);if(h>=23)d.setDate(d.getDate()+1);d.setHours(6,0,0,0);return d.getTime()/1000-PLC.now0};
   const bs={},tl={},pos={};lanes.forEach(l=>{pos[l]=0;
-    if(np&&l[0]==='B'){pw[l]=base0[l]>0?0:null;bs[l]=base0[l]>0?wEnd(0,base0[l],[{s:0,e:3600*np,m:10}]):0}else bs[l]=base0[l];tl[l]=bs[l]});
-  const started={},ends={};Object.keys(PLC.seed||{}).forEach(k=>{ends[k]=PLC.seed[k].slice().sort((x,y)=>x-y)});if(np)lanes.forEach(l=>{if(l[0]!=='B'||!(base0[l]>0))return;(PLC.auto&&PLC.auto[l]||[]).forEach(b=>{const a=ends[b[0]+'|'+b[1]];if(!a||!a.length)return;let bi=0;a.forEach((x,i)=>{if(Math.abs(x-b[2])<Math.abs(a[bi]-b[2]))bi=i});if(Math.abs(a[bi]-b[2])<900){a[bi]=bs[l];a.sort((x,y)=>x-y)}})});
+    if(pn(l)){pw[l]=base0[l]>0?0:null;bs[l]=base0[l]>0?wEnd(0,base0[l],[{s:0,e:3600*pn(l),m:pmOf(l)}]):0}else bs[l]=base0[l];tl[l]=bs[l]});
+  const started={},ends={};Object.keys(PLC.seed||{}).forEach(k=>{ends[k]=PLC.seed[k].slice().sort((x,y)=>x-y)});lanes.forEach(l=>{if(!pn(l)||!(base0[l]>0))return;(PLC.auto&&PLC.auto[l]||[]).forEach(b=>{const a=ends[b[0]+'|'+b[1]];if(!a||!a.length)return;let bi=0;a.forEach((x,i)=>{if(Math.abs(x-b[2])<Math.abs(a[bi]-b[2]))bi=i});if(Math.abs(a[bi]-b[2])<900){a[bi]=bs[l];a.sort((x,y)=>x-y)}})});
   let total=0,done=0;lanes.forEach(l=>{total+=(P[l]||[]).length});
   while(done<total){let best=null;
     for(const l of lanes){const k=(P[l]||[])[pos[l]];if(k===undefined)continue;const s=S[k],g=G[s.name+'|'+s.t],sc=started[s.name+'|'+s.t]||0,need=sc+1-g.f;let sup=0;
@@ -372,8 +374,8 @@ function plSchedule(P,np,sl){const {S,lanes,base0,hp,G}=PLC,start={},end={},pw={
       const st=wake(Math.max(tl[l],sup));if(!best||st<best.st)best={l,k,st,s}}
     if(!best)return {start,end,ok:false,lend:tl,pw,bs};
     const {l,k,st,s}=best,kd=plKind(l),h=kd&&PLAN.h&&PLAN.h[k]&&hp[kd];
-    if(np&&l[0]==='B'&&pw[l]===null)pw[l]=st;
-    const wins=[...(h?hWins(h):[]),...(np&&l[0]==='B'?[{s:pw[l],e:pw[l]+3600*np,m:10}]:[])],en=wins.length?wEnd(st,s.time,wins):st+s.time;
+    if(pn(l)&&pw[l]===null)pw[l]=st;
+    const wins=[...(h?hWins(h):[]),...(pn(l)?[{s:pw[l],e:pw[l]+3600*pn(l),m:pmOf(l)}]:[])],en=wins.length?wEnd(st,s.time,wins):st+s.time;
     start[k]=st;end[k]=en;tl[l]=en;pos[l]++;done++;
     const gk=s.name+'|'+s.t;started[gk]=(started[gk]||0)+1;const a=ends[gk]=ends[gk]||[];a.push(en);a.sort((x,y)=>x-y)}
   return {start,end,ok:true,lend:tl,pw,bs}}
@@ -594,7 +596,7 @@ function planView(v){
   const allK=new Set(Object.values(P).flat());let ch2=false;Object.keys(PLAN.h).forEach(k=>{if(!allK.has(k)){delete PLAN.h[k];ch2=true}});
   if(JSON.stringify(P)!==orig||ch2){PLAN.lanes=P;plSave()}
   Object.assign(PLC,{auto,S,G,seed,lanes,base0:base,hp,P,PX});
-  const np=potN(),cand=Object.assign({n:1},PLAN.pot||{});
+  const np=potN(),nl0=potL(),cand=Object.assign({n:1},PLAN.pot||{}),candL=Object.assign({n:1},PLAN.potl||{});
   const R=plSchedule(P),{start,end}=R;PLC.start=start;PLC.end=end;
   const laneEnd=R.lend;PLC.laneEnd=laneEnd;
   // zdarzenia dla powiadomień wg planu (serwer wysyła je o czasie końca): [czas, tor, co się skończyło, co zgodnie z planem startować]
@@ -604,7 +606,7 @@ function planView(v){
       ev=ev.filter(e=>e.t>now0-3600).sort((a,b)=>a.t-b.t).slice(0,60)}
     const js=JSON.stringify(PLAN.nt?{on:1,at:now0,ev}:{on:0});let o=null;try{o=JSON.parse(localStorage.getItem('plnext'))}catch(e){}
     if(!(o&&JSON.stringify(o.ev||[])===JSON.stringify(PLAN.nt?ev:[])&&!!o.on===!!PLAN.nt))localStorage.setItem('plnext',js)})();
-  const Roff=plSchedule(P,0),Ron=plSchedule(P,cand.n),Rns=plSchedule(P,potN(),false),Rsl=plSchedule(P,potN(),true),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
+  const Roff=plSchedule(P,0,undefined,nl0),Ron=plSchedule(P,cand.n,undefined,nl0),Loff=plSchedule(P,np,undefined,0),Lon=plSchedule(P,np,undefined,candL.n),Rns=plSchedule(P,potN(),false),Rsl=plSchedule(P,potN(),true),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),mxl=o=>Math.max(0,...lanes.filter(l=>l[0]==='L').map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),gainL=mxl(Loff)-mxl(Lon),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
   const maxEnd=Math.max(0,...lanes.map(l=>laneEnd[l])),days=Math.max(14,Math.ceil(maxEnd/86400)+3),W=days*PX;PLC.days=days;
   const d0=new Date(now0*1000);d0.setHours(0,0,0,0);const ts0=d0.getTime()/1000,off=(ts0-now0)/86400*PX;
   const wd=['ndz','pon','wt','śr','czw','pt','sob'],step=PX>=40?1:PX>=20?2:7;
@@ -616,8 +618,8 @@ function planView(v){
   const nightK=[...allK].filter(k=>isNight(end[k])),nightA=[];
   const fmt=x=>new Date((now0+x)*1000).toLocaleString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const blk=(x0,x1,cls,name,sub,key)=>{const tip=` · start: ${fmt(x0)} · koniec: ${fmt(x1)}`;if(isNight(x1))cls+=' nt',sub='🌙 '+sub;const w=Math.max(6,(x1-x0)/86400*PX-2);return `<div class="pb ${cls}${key&&PLC.sel===key?' sel':''}" style="left:${x0/86400*PX+39}px;width:${w}px" ${key?`data-act="psel" data-k="${esc(key)}"`:''} title="${esc(name+' '+sub+tip)}">${w>=70?icoq(name):''}${w>=44?`<div><b>${esc(name)}</b><small>${esc(sub)}</small></div>`:''}</div>`};
-  const rows=lanes.map(l=>`<div class="plr" data-lane="${l}" style="width:${W+38}px"><div class="pll">${l}</div>${np&&l[0]==='B'&&R.pw&&R.pw[l]!=null?`<div class="ppot" style="left:${R.pw[l]/86400*PX+39}px;width:${Math.max(4,3600*np/86400*PX)}px"></div>`:''}${
-    auto[l].map(b=>blk(0,np&&l[0]==='B'?wEnd(0,b[2],[{s:0,e:3600*np,m:10}]):b[2],'au',b[0],'→'+b[1]+' · '+left(b[2]))).join('')}${
+  const rows=lanes.map(l=>`<div class="plr" data-lane="${l}" style="width:${W+38}px"><div class="pll">${l}</div>${pnOf(l,np,nl0)&&R.pw&&R.pw[l]!=null?`<div class="ppot${l[0]==='L'?' pl':''}" style="left:${R.pw[l]/86400*PX+39}px;width:${Math.max(4,3600*pnOf(l,np,nl0)/86400*PX)}px"></div>`:''}${
+    auto[l].map(b=>blk(0,pnOf(l,np,nl0)?wEnd(0,b[2],[{s:0,e:3600*pnOf(l,np,nl0),m:pmOf(l)}]):b[2],'au',b[0],'→'+b[1]+' · '+left(b[2]))).join('')}${
     P[l].map(k=>{const s=S[k];return blk(start[k],end[k],'pl',s.name,(PLAN.h[k]?'⚡':'')+(warn.has(k)?'⚠':'')+'→'+s.t+' · '+dur0p(end[k]-start[k]),k)}).join('')}</div>`).join('');
   const grid=`background-image:repeating-linear-gradient(90deg,#16213a 0,#16213a 1px,transparent 1px,transparent ${PX}px);background-position:${off+38}px 0`;
   const used=allK;
@@ -640,6 +642,7 @@ function planView(v){
       <div class="pch" style="margin-top:10px">${kd&&hp[kd]?`<button class="pc ${h?'au':''}" data-act="phelp" data-k="${esc(sk)}">⚡ Pomocnik ${h?'włączony':'wyłączony'} (poz. ${hp[kd].lvl})</button>`:`<span class="m">${kd?'Brak danych o pomocniku w eksporcie.':'Zwierzaki nie używają pomocnika.'}</span>`}<button class="pc" data-act="prem" data-k="${esc(sk)}">Usuń z planu</button><button class="pc" data-act="pdesel">Zamknij</button></div></section>`}
   const slCard='',nightCard='',potCard='';
   const potTip=`Mikstury budowniczych (każda: 10× szybciej przez 1 h dla wszystkich budowniczych). ${gain>0?`${cand.n} szt. skróci całość o ${dur0p(gain)}: koniec ${when(mx(Roff))} → ${when(mx(Ron))}.`:'Mikstura nic nie skróci (budowniczowie nie mają zajęć).'}`,
+    potLTip=`Mikstury badań (każda: 24× szybciej przez 1 h dla laboratorium). ${gainL>0?`${candL.n} szt. skróci badania o ${dur0p(gainL)}: koniec ${when(mxl(Loff))} → ${when(mxl(Lon))}.`:'Mikstura nic nie skróci (laboratorium nie ma zajęć w planie).'}`,
     slTip=`Tryb snu: budowa kończąca się między 23:00 a 6:00 nie ma następnej do rana. Koniec planu: bez snu ${when(mx(Rns))}, ze snem ${when(mx(Rsl))} (${mx(Rsl)>mx(Rns)?'+'+dur0p(mx(Rsl)-mx(Rns)):'bez zmian'}).`,
     ntTip='Powiadomienia wg planu: gdy ulepszenie skończy się zgodnie z planem, dostaniesz powiadomienie, co teraz uruchomić (wymaga usługi powiadomień w ustawieniach). Czasy uwzględniają mikstury i sen.',
     flask='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 3h6v2l-1 1v4.2l4.6 8.2A2 2 0 0 1 16.9 21H7.1a2 2 0 0 1-1.7-2.6L10 10.2V6L9 5z" fill="#3d8bff"/><path d="M8.2 15h7.6l2 3.6a1 1 0 0 1-.9 1.4H7.1a1 1 0 0 1-.9-1.4z" fill="#8fc2ff"/></svg>',
@@ -647,7 +650,7 @@ function planView(v){
   const hinfo=['builder','lab'].filter(k=>hp[k]).map(k=>`${k==='builder'?'Pomocnik budowniczego':'Pomocnik laboratorium'}: poz. ${hp[k].lvl}, następna aktywacja ${hp[k].c0>0?"za "+dur0p(hp[k].c0):"teraz"}`).join(' · ');
   return `<section class="card live"><div class="pch" style="align-items:center;justify-content:space-between"><h2 style="font-size:18px;margin:0" title="${esc('Niebieskie kafelki to trwające budowy z eksportu, żółte to Twój plan. Dotknij żółtego, aby go wybrać (pomocnik, usuwanie); przytrzymaj i przeciągnij, aby zmienić tor lub kolejność. Kopalnie i kolektory są wymienne. Czasy uwzględniają Gold Pass.'+(hinfo?' '+hinfo+'.':''))}">Plan ulepszeń ⓘ</h2>${nPl?`<button class="pc" data-act="pclr">Wyczyść</button>`:''}</div>
    <div class="mini vmini" style="margin:10px 0 0"><div><small>W PLANIE</small><b>${nPl}</b></div><div><small>KONIEC OSTATNIEJ</small><b style="font-size:15px">${fin}</b></div>${nightK.length?`<div title="${esc('Budowy kończące się w nocy (23–6): '+nightK.sort((a,b)=>end[a]-end[b]).map(k=>S[k].name+' →'+S[k].t).join(', '))}"><small>🌙 W NOCY</small><b>${nightK.length}</b></div>`:''}${Object.entries(tot).map(([k,x])=>`<div><small>${esc(k).toUpperCase()}</small><b>${money(x)}</b></div>`).join('')}</div></section>
-   <section class="card"><div class="pch pz" style="margin-bottom:8px;align-items:center"><button class="pc" data-act="pzoom" data-z="out" title="Pomniejsz">−</button><button class="pc" data-act="pzoom" data-z="in" title="Powiększ">+</button><button class="pc" data-act="pzoom" data-z="fit">Dopasuj</button><span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:nowrap">${sw('ppot',np,flask,potTip,np?`<button class="pc" data-act="ppn" data-d="-1">−</button><b>${cand.n}</b><button class="pc" data-act="ppn" data-d="1">+</button>`:"")}${sw('psleep',PLAN.sleep,'😴',slTip)}${sw('pnt',PLAN.nt,'🔔',ntTip)}</span></div>
+   <section class="card"><div class="pch pz" style="margin-bottom:8px;align-items:center"><button class="pc" data-act="pzoom" data-z="out" title="Pomniejsz">−</button><button class="pc" data-act="pzoom" data-z="in" title="Powiększ">+</button><button class="pc" data-act="pzoom" data-z="fit">Dopasuj</button><span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end">${sw('ppot',np,flask,potTip,np?`<button class="pc" data-act="ppn" data-d="-1">−</button><b>${cand.n}</b><button class="pc" data-act="ppn" data-d="1">+</button>`:"")}${sw('ppotl',nl0,flask.replace(/#3d8bff/g,'#22c3dc').replace(/#8fc2ff/g,'#9be9f5'),potLTip,nl0?`<button class="pc" data-act="ppnl" data-d="-1">−</button><b>${candL.n}</b><button class="pc" data-act="ppnl" data-d="1">+</button>`:"")}${sw('psleep',PLAN.sleep,'😴',slTip)}${sw('pnt',PLAN.nt,'🔔',ntTip)}</span></div>
    <div class="plt"><div class="pli" style="width:${W+38}px;${grid}"><div class="plh">${hdr}</div>${rows}<div class="plnow" style="left:38px"></div></div></div></section>${selCard}
    <section class="card"><h2>Do zaplanowania</h2><div class="m">Wybierz tor budowniczego (B1…), albo „auto” – wtedy ulepszenie trafi na tor, który zwolni się najwcześniej.</div>${pool||'<div class="m" style="margin-top:8px">Wszystko jest już w planie albo ukończone.</div>'}</section>`;
 }
@@ -831,6 +834,8 @@ function tabArmies(p){
   return head+sum+arch+heroes+eqs+other;
 }
 const TABS={profile:['Profil',tabProfile],village:['Wioska',tabVillage],ranked:['Ranking',tabRanked],log:['Dziennik walk',tabLog],wars:['Archiwum wojen',tabWars],armies:['Armie',tabArmies]};
+let ACADD=false,ACMSG='';
+const accBar=()=>{const A=(D.settings&&D.settings.accounts)||[];return `<div class="acs">${A.map(a=>`<button class="acp ${a.tag===D.me?'on':''}" data-act="acsw" data-t="${esc(a.tag)}" title="${esc(a.tag)}">${esc(a.name||a.tag)}${a.th?`<small>TH${a.th}</small>`:''}${a.tag!==D.me&&A.length>1?`<span class="acx" data-act="acrm" data-t="${esc(a.tag)}" title="Usuń konto z listy">✕</span>`:''}</button>`).join('')}<button class="acp" data-act="acadd" title="Dodaj kolejne konto (wioskę)">＋ konto</button></div>${ACADD?`<div class="acs"><input id="acin" placeholder="Tag gracza, np. #ABC123" style="flex:1;min-width:150px"><button class="acp on" data-act="acok">Dodaj</button><span class="m" id="acmsg">${esc(ACMSG)}</span></div>`:''}`};
 let RDSEL='',showSet=false,vTab='stat',vOpen={},hideDone=(()=>{try{return localStorage.getItem('hd')==='1'}catch(e){return false}})();
 function wikiInfo(){
   const w=D.wiki;if(!w)return '<div class="m">Jeszcze nie pobrano. Pierwsze pobranie nastąpi po starcie dodatku albo po kliknięciu przycisku poniżej.</div>';
@@ -885,6 +890,10 @@ async function act(d){
   const m=()=>document.getElementById('smsg');
   if(d.act==='vtab'){const b0=document.querySelector('.vtabs'),sl=b0?b0.scrollLeft:0;vTab=d.t;draw();const b1=document.querySelector('.vtabs');if(b1)b1.scrollLeft=sl;return}
   if(d.act==='arhero'){arH=d.n;draw();return}
+  if(d.act==='acadd'){ACADD=!ACADD;ACMSG='';draw();return}
+  if(d.act==='acok'){const v=document.getElementById('acin').value;if(!v.trim())return;ACMSG='Pobieram…';document.getElementById('acmsg').textContent=ACMSG;const j=await post('api/account',{add:v});if(j.ok){ACADD=false;ACMSG='';await load()}else{ACMSG=j.error||'Błąd.';document.getElementById('acmsg').textContent=ACMSG}return}
+  if(d.act==='acsw'){if(d.t===D.me)return;try{await window.uiFlush()}catch(e){}const j=await post('api/account',{switch:d.t});if(j.ok)location.reload();return}
+  if(d.act==='acrm'){if(confirm('Usunąć to konto z listy? (dane eksportu zostaną na serwerze)')){await post('api/account',{remove:d.t});await load()}return}
   if(d.act==='hxs'){const o=hxo();o[d.k]=Math.max(0,(o[d.k]||0)+(+d.d));try{localStorage.setItem('hx',JSON.stringify(o))}catch(e){}draw();return}
   if(d.act==='frOpen'){rfOpen=!rfOpen;draw();return}
   if(d.act==='refresh'){rfMsg='Odświeżanie…';draw();const j=await post('api/refresh',{});rfMsg=j.ok?'Zlecono, dane pojawią się za ok. 1–2 min.':(j.error||'Błąd.');draw();if(j.ok){setTimeout(load,25000);setTimeout(load,70000)}return}
@@ -898,11 +907,13 @@ async function act(d){
   if(d.act==='pnt'){PLAN.nt=!PLAN.nt;plSave();draw();return}
   if(d.act==='psleep'){PLAN.sleep=!PLAN.sleep;plSave();draw();return}
   if(d.act==='ppot'){PLAN.pot=Object.assign({n:1},PLAN.pot||{});PLAN.pot.on=!PLAN.pot.on;plSave();draw();return}
+  if(d.act==='ppotl'){PLAN.potl=Object.assign({n:1},PLAN.potl||{});PLAN.potl.on=!PLAN.potl.on;plSave();draw();return}
+  if(d.act==='ppnl'){PLAN.potl=Object.assign({on:false,n:1},PLAN.potl||{});PLAN.potl.n=Math.min(20,Math.max(1,(PLAN.potl.n||1)+(+d.d)));plSave();draw();return}
   if(d.act==='ppn'){PLAN.pot=Object.assign({on:false,n:1},PLAN.pot||{});PLAN.pot.n=Math.min(20,Math.max(1,(PLAN.pot.n||1)+(+d.d)));plSave();draw();return}
   if(d.act==='pdesel'){PLC.sel=null;draw();return}
   if(d.act==='phelp'){PLAN.h=PLAN.h||{};if(PLAN.h[d.k])delete PLAN.h[d.k];else PLAN.h[d.k]=1;plSave();draw();return}
   if(d.act==='prem'){const P={};Object.keys(PLC.P).forEach(l=>{P[l]=PLC.P[l].filter(k=>k!==d.k)});PLAN.lanes=P;PLC.sel=null;plSave();draw();return}
-  if(d.act==='pclr'){PLAN.lanes={};PLAN.h={};PLAN.pot=null;PLC.sel=null;plSave();draw();return}
+  if(d.act==='pclr'){PLAN.lanes={};PLAN.h={};PLAN.pot=null;PLAN.potl=null;PLC.sel=null;plSave();draw();return}
   if(d.act==='pzoom'){const px=plPX(),pl=document.querySelector('.plt');let n=px;
     if(d.z==='in')n=px*1.4;else if(d.z==='out')n=px/1.4;else if(pl)n=(pl.clientWidth-38)/PLC.days;
     plSetPX(n);PLC.sx=0;draw();return}
@@ -928,7 +939,7 @@ function freshBox(){
     <button class="bst on" data-act="refresh">Odśwież teraz</button> <span class="m">${esc(rfMsg)}</span></div>`:''}</div>`}
 function profile(){
   const p=D.players.find(x=>x.tag===(sel||D.me));if(!p)return '<section class="card">Brak danych gracza. Poczekaj na pierwsze pobranie.</section>';
-  return `<div class="hd"><div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div><div style="display:flex;gap:8px;align-items:flex-start">${freshBox()}${p.tag===D.me?'<button class="gear" data-act="settings" title="Ustawienia">⚙</button>':''}</div></div>${showSet&&p.tag===D.me?settingsCard(p):''}<div class="tabs">${Object.entries(TABS).filter(([k])=>(k!=='village'&&k!=='armies')||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
+  return `<div class="hd"><div><span class="chip">● PROFIL GRACZA</span><h1 style="margin-top:12px">${esc(p.name)}</h1><div class="sub">${esc(p.tag)} · ratusz ${esc(p.th)}</div></div><div style="display:flex;gap:8px;align-items:flex-start">${freshBox()}${p.tag===D.me?'<button class="gear" data-act="settings" title="Ustawienia">⚙</button>':''}</div></div>${p.tag===D.me?accBar():''}${showSet&&p.tag===D.me?settingsCard(p):''}<div class="tabs">${Object.entries(TABS).filter(([k])=>(k!=='village'&&k!=='armies')||p.tag===D.me).map(([k,[n]])=>`<button data-sub="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>`+TABS[tab][1](p);
 }
 const bt=s=>s?new Date(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6')).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 function draw(){

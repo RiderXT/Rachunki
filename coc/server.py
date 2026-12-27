@@ -13,7 +13,7 @@ import armies
 import icons
 import stats
 import village
-from collector import Collector
+from collector import Collector, ui_key
 
 DB = os.environ.get("DB_PATH", "/data/coc.sqlite")
 OPTIONS = os.environ.get("OPTIONS_PATH", "/data/options.json")
@@ -59,8 +59,10 @@ class Handler(BaseHTTPRequestHandler):
             kind = "application/json"
         elif path.endswith("/api/ui"):
             with closing(stats.db(DB)) as c:
-                row = c.execute("SELECT body FROM docs WHERE key='ui'").fetchone()
-            body = (row[0] if row else "{}").encode()
+                row = c.execute("SELECT body FROM docs WHERE key=?", (ui_key(collector.opt_player, collector.player),)).fetchone()
+            cur = json.loads(row[0]) if row else {}
+            cur["_a"] = collector.player
+            body = json.dumps(cur).encode()
             kind = "application/json"
         elif path.endswith("/api/notifyservices"):
             body = json.dumps(collector.notify_services()).encode()
@@ -96,6 +98,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"ok": True})
         if route.endswith("/api/ui"):
             return self.ui_state()
+        if route.endswith("/api/account"):
+            return self.account()
         if route.endswith("/api/settings") or route.endswith("/api/notifytest"):
             return self.settings(route)
         if not route.endswith("/api/village"):
@@ -132,12 +136,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 400_000)))
             with closing(stats.db(DB)) as c:
-                row = c.execute("SELECT body FROM docs WHERE key='ui'").fetchone()
+                uk = ui_key(collector.opt_player, collector.player)
+                row = c.execute("SELECT body FROM docs WHERE key=?", (uk,)).fetchone()
                 cur = json.loads(row[0]) if row else {}
                 for k, v in data.items():
                     if k in self.UI_KEYS and isinstance(v, str) and len(v) <= 100_000:
                         cur[k] = v
-                c.execute("REPLACE INTO docs VALUES (?,?,?)", ("ui", int(time.time()), json.dumps(cur)))
+                c.execute("REPLACE INTO docs VALUES (?,?,?)", (uk, int(time.time()), json.dumps(cur)))
                 c.commit()
             self.reply(200, {"ok": True})
         except Exception as e:
@@ -173,6 +178,60 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, {"ok": True})
         except Exception as e:
             self.reply(400, {"ok": False, "error": "Nie udało się zapisać: " + str(e)})
+
+    @staticmethod
+    def norm_tag(x):
+        t = "#" + str(x).strip().lstrip("#").upper().replace("O", "0")
+        if not re.fullmatch(r"#[0289PYLQGRJCUV]{3,12}", t):
+            raise ValueError("Nieprawidłowy tag: " + str(x))
+        return t
+
+    def account(self):
+        """Konta (wioski) gracza: dodanie po tagu, usunięcie i przełączenie aktywnego. Każde konto ma własny eksport wioski i stan widoku."""
+        try:
+            data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 5_000)))
+            with closing(stats.db(DB)) as c:
+                cur = collector.get_settings(c)
+                acc = cur.get("accounts") or []
+                if not any(a["tag"] == collector.player for a in acc):
+                    pd = stats.get(c, "p:" + collector.player) or {}
+                    acc.insert(0, dict(tag=collector.player, name=pd.get("name") or collector.player, th=pd.get("townHallLevel"),
+                                       clan=(pd.get("clan") or {}).get("tag") or collector.clan))
+                if "add" in data:
+                    tag = self.norm_tag(data["add"])
+                    if any(a["tag"] == tag for a in acc):
+                        return self.reply(400, {"ok": False, "error": "To konto jest już na liście."})
+                    try:
+                        pd = collector.api("/players/" + urllib.parse.quote(tag))
+                    except Exception as e:
+                        return self.reply(400, {"ok": False, "error": "Nie udało się pobrać gracza z API: " + str(e)})
+                    c.execute("REPLACE INTO docs VALUES (?,?,?)", ("p:" + tag, int(time.time()), json.dumps(pd)))
+                    acc.append(dict(tag=tag, name=pd.get("name") or tag, th=pd.get("townHallLevel"), clan=(pd.get("clan") or {}).get("tag") or ""))
+                if "remove" in data:
+                    tag = self.norm_tag(data["remove"])
+                    if tag == collector.player or len(acc) <= 1:
+                        return self.reply(400, {"ok": False, "error": "Nie można usunąć aktywnego konta."})
+                    acc = [a for a in acc if a["tag"] != tag]
+                if "switch" in data:
+                    tag = self.norm_tag(data["switch"])
+                    a = next((x for x in acc if x["tag"] == tag), None)
+                    if not a:
+                        return self.reply(400, {"ok": False, "error": "Nieznane konto."})
+                    cur["player_tag"] = tag
+                    if a.get("clan"):
+                        cur["clan_tag"] = a["clan"]
+                cur["accounts"] = acc
+                c.execute("REPLACE INTO docs VALUES (?,?,?)", ("settings", int(time.time()), json.dumps(cur)))
+                c.commit()
+            if "switch" in data:
+                collector.player = cur["player_tag"].strip().upper()
+                collector.clan = (cur.get("clan_tag") or collector.clan).strip().upper()
+            collector.force = True
+            collector.pending = True
+            collector.wake.set()
+            self.reply(200, {"ok": True})
+        except Exception as e:
+            self.reply(400, {"ok": False, "error": str(e)})
 
     def log_message(self, *args):
         pass

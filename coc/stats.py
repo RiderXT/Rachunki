@@ -284,11 +284,16 @@ def build(path, clan_tag, player_tag, error, status=None):
         history.sort(key=lambda h: -(h["end"] or 0))
         ts = lambda k: (c.execute("SELECT fetched FROM docs WHERE key=?", (k,)).fetchone() or [None])[0]
         me = player_tag
+        accts = list(settings.get("accounts") or [])
+        if not any(x["tag"] == player_tag for x in accts):
+            pd = get(c, "p:" + player_tag) or {}
+            accts.insert(0, dict(tag=player_tag, name=pd.get("name") or player_tag, th=pd.get("townHallLevel")))
         fresh = dict(clan=ts("clan"), war=ts("war"), warlog=ts("warlog"), raids=ts("raids"), player=ts("p:" + me),
                      battles=ts("b:" + me), ranking=ts("lh:" + me), village=ts("village:" + me.lstrip("#").upper()),
                      )
         return dict(clan=clan.get("name"), clanTag=clan_tag, fresh=fresh, status=status or {}, me=player_tag, war=current, history=history[:20], cwlHistory=cwl_hist[:40], village=village_data,
                     wiki=get(c, "wikistatus"),
                     settings=dict(clan_tag=clan_tag, player_tag=player_tag, builder_boost=bb_,
-                                  research_boost=rb_, notify=settings.get("notify") or {}),
+                                  research_boost=rb_, notify=settings.get("notify") or {},
+                                  accounts=accts),
                     wars=len(wars), players=players, error=error)
