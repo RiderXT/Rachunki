@@ -874,6 +874,11 @@ async function act(d){
     else if(d.act==='eqedit')EQ.edit=EQ.edit?0:1;
     else if(d.act==='eqwauto')EQ.war.auto=+d.v;
     else if(d.act==='eqfree')EQ.tr.free=EQ.tr.free?0:1;
+    else if(d.act==='eqtr')EQ.tr.n[+d.o]=+d.v;
+    else if(d.act==='eqdone'){const nw=(D.status&&D.status.now)||Math.floor(Date.now()/1000),th=(D.village&&D.village.th)||18,eff=eqEff(eqInc(th),nw,th),f=+d.f,g=+d.g,a=+d.a,b=+d.b,i=EQ.dn.findIndex(x=>x.k===d.k);
+      if(i>=0){EQ.dn.splice(i,1);eff[f]+=a;eff[g]=Math.max(0,eff[g]-b)}else{eff[f]=Math.max(0,eff[f]-a);eff[g]+=b;EQ.dn.push({k:d.k,f,to:g,a,b})}
+      EQ.dn=EQ.dn.slice(-60);EQ.ore=eff.map(Math.round);EQ.ts=nw}
+    else if(d.act==='equndo'){if(EQ.undo&&EQ.undo.ore&&EQ.undo.ore.length){EQ.ore=EQ.undo.ore.slice();EQ.ts=EQ.undo.prevTs||EQ.undo.ts;EQ.undo={ts:0,ore:[],txt:''}}}
     else if(d.act==='eqokn'){EQ.undo={ts:0,ore:[],txt:''}}
     else if(d.act==='eqstep'){const k=d.p.split('.');let o=EQ;for(let i=0;i<k.length-1;i++)o=o[k[i]];const key=k[k.length-1];o[key]=Math.max(+d.lo,Math.min(+d.hi,(+o[key]||0)+(+d.d)))}
     else if(d.act==='eqtog'){if(EQ.q.some(x=>x.n===d.n))EQ.q=EQ.q.filter(x=>x.n!==d.n);else EQ.q.push({n:d.n})}
