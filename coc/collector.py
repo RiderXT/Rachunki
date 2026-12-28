@@ -360,6 +360,7 @@ class Collector:
             self.cwl(c, base)
             self.fetch(c, "warlog", base + "/warlog?limit=50", 3500)
             self.fetch(c, "raids", base + "/capitalraidseasons?limit=10", 3500)
+            self.fetch(c, "gp", "/goldpass/seasons/current", 21600)
             tags = {m["tag"] for m in (clan or {}).get("memberList", [])} | {self.player}
             day = time.strftime("%Y-%m-%d")
             for tag in sorted(tags):

@@ -1,5 +1,6 @@
 """Liczy statystyki z zapisanych danych."""
 import village
+import calendar
 import json
 import time
 from contextlib import closing
@@ -288,11 +289,20 @@ def build(path, clan_tag, player_tag, error, status=None):
         if not any(x["tag"] == player_tag for x in accts):
             pd = get(c, "p:" + player_tag) or {}
             accts.insert(0, dict(tag=player_tag, name=pd.get("name") or player_tag, th=pd.get("townHallLevel")))
+        def tsx(x):
+            try:
+                return calendar.timegm(time.strptime(x[:15], "%Y%m%dT%H%M%S"))
+            except (TypeError, ValueError):
+                return None
+        gp, rd, cg = get(c, "gp") or {}, ((get(c, "raids") or {}).get("items") or [None])[0] or {}, get(c, "cwl") or {}
+        events = dict(gp=dict(s=tsx(gp.get("startTime")), e=tsx(gp.get("endTime"))) if gp.get("endTime") else None,
+                      raid=dict(state=rd.get("state"), s=tsx(rd.get("startTime")), e=tsx(rd.get("endTime"))) if rd.get("endTime") else None,
+                      cwl=cg.get("state"))
         fresh = dict(clan=ts("clan"), war=ts("war"), warlog=ts("warlog"), raids=ts("raids"), player=ts("p:" + me),
                      battles=ts("b:" + me), ranking=ts("lh:" + me), village=ts("village:" + me.lstrip("#").upper()),
                      )
         return dict(clan=clan.get("name"), clanTag=clan_tag, fresh=fresh, status=status or {}, me=player_tag, war=current, history=history[:20], cwlHistory=cwl_hist[:40], village=village_data,
-                    wiki=get(c, "wikistatus"),
+                    wiki=get(c, "wikistatus"), events=events,
                     settings=dict(clan_tag=clan_tag, player_tag=player_tag, builder_boost=bb_,
                                   research_boost=rb_, notify=settings.get("notify") or {},
                                   accounts=accts),

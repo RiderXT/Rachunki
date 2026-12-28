@@ -114,17 +114,18 @@ const pill=(t,c)=>`<span class="pill ${c}">${t}</span>`;
 function evList(now){const U=Date.UTC,d=new Date(now*1000),Y=d.getUTCFullYear(),M=d.getUTCMonth(),W=7*86400,E=[];
   const wk=(dow,h,len)=>{let b=U(Y,M,d.getUTCDate(),h)/1000;b+=((dow-new Date(b*1000).getUTCDay()+7)%7)*86400;if(b+len<=now)b+=W;if(b-W+len>now&&len)b-=W;return [b,b+len]};
   const mo=(day,h,len)=>{let b=U(Y,M,day,h)/1000;if(b+len<=now)b=U(Y,M+1,day,h)/1000;return [b,b+len]};
-  let r=wk(5,7,3*86400);E.push({n:'Raid Weekend',s:r[0],e:r[1],c:'#ff9f43'});
+  const A=(typeof D!=='undefined'&&D&&D.events)||{};
+  let r=wk(5,7,3*86400);if(A.raid&&A.raid.state==='ongoing'&&A.raid.e>now)r=[A.raid.s,A.raid.e];E.push({n:'Raid Weekend',s:r[0],e:r[1],c:'#ff9f43',api:!!(A.raid&&A.raid.state==='ongoing')});
   r=wk(1,5,0);E.push({n:'Reset Ranked',s:r[0],e:r[0],c:'#b98cff'});
   let tw=0;try{tw=(typeof EQ!=='undefined'&&EQ&&EQ.tw)||0}catch(e){}
   if(tw){let k=Math.ceil((now-tw)/W);E.push({n:'Handlarz',s:tw+Math.max(0,k)*W,e:tw+Math.max(0,k)*W,c:'#4ad8a8'})}
   r=mo(22,8,6*86400);E.push({n:'Clan Games',s:r[0],e:r[1],c:'#4aa8ff'});
-  r=mo(1,8,9*86400);E.push({n:'CWL',s:r[0],e:r[1],c:'#ffd24a',sub:'zapisy'});
-  r=mo(1,8,0);E.push({n:'Koniec sezonu',s:r[0],e:r[0],c:'#ff7a7a',sub:'Gold Pass'});
+  r=mo(1,8,9*86400);if(A.cwl==='preparation'||A.cwl==='inWar'){const m0=U(Y,M,1,8)/1000;r=[m0,m0+9*86400]}E.push({n:'CWL',s:r[0],e:r[1],c:'#ffd24a',sub:(A.cwl==='preparation'||A.cwl==='inWar')?'trwa':'zapisy'});
+  r=mo(1,8,0);if(A.gp&&A.gp.e>now)r=[A.gp.e,A.gp.e];E.push({n:'Koniec sezonu',s:r[0],e:r[0],c:'#ff7a7a',sub:'Gold Pass',api:!!(A.gp&&A.gp.e>now)});
   return E.sort((a,b)=>(a.s<=now?a.e:a.s)-(b.s<=now?b.e:b.s))}
 function evStrip(){const now=Math.floor(Date.now()/1000),f=s=>{s=Math.max(0,s);const dd=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return dd?dd+'d '+h+'h':h?h+'h '+m+'m':m+'m'},
   fd=s=>new Date(s*1000).toLocaleString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-  return `<section class="card" style="padding:10px 12px"><div style="display:flex;gap:8px;flex-wrap:wrap">${evList(now).map(x=>{const on=x.s<=now&&x.e>now;return `<div title="${esc(x.n+': '+(on?'koniec ':'start ')+fd(on?x.e:x.s)+' (czas lokalny; orientacyjnie, zegar w grze rozstrzyga)')}" style="flex:1 1 120px;min-width:120px;border:1px solid ${on?x.c:'#1f2c47'};border-radius:10px;padding:6px 9px;background:#0a1120"><div style="font-size:11px;color:${x.c}"><b>${esc(x.n)}</b>${x.sub?' · '+x.sub:''}</div><div style="font:700 15px system-ui;color:#eef2fb">${on?'trwa · '+f(x.e-now):f(x.s-now)}</div></div>`}).join('')}</div></section>`}
+  return `<section class="card" style="padding:10px 12px"><div style="display:flex;gap:8px;flex-wrap:wrap">${evList(now).map(x=>{const on=x.s<=now&&x.e>now;return `<div title="${esc(x.n+': '+(on?'koniec ':'start ')+fd(on?x.e:x.s)+(x.api?' (dane z API gry)':' (czas lokalny; orientacyjnie, zegar w grze rozstrzyga)'))}" style="flex:1 1 120px;min-width:120px;border:1px solid ${on?x.c:'#1f2c47'};border-radius:10px;padding:6px 9px;background:#0a1120"><div style="font-size:11px;color:${x.c}"><b>${esc(x.n)}</b>${x.sub?' · '+x.sub:''}</div><div style="font:700 15px system-ui;color:#eef2fb">${on?'trwa · '+f(x.e-now):f(x.s-now)}</div></div>`}).join('')}</div></section>`}
 function home(){
   const w=D.war,ps=D.players.filter(p=>p.inClan);
   const prep=w&&w.state==='prep',live=w&&!prep;
