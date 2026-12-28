@@ -205,6 +205,9 @@ class Collector:
             return
         if (px.get("_t") or "").upper() != tag.upper():      # plan policzony dla innego konta albo bez znacznika
             return
+        st = get(c, "settings") or {}
+        if (px.get("bb") or 0) != (st.get("builder_boost") or 0) or (px.get("rb") or 0) != (st.get("research_boost") or 0):
+            return                                           # plan liczony przy innym Gold Passie - czasy nieaktualne
         row = c.execute("SELECT fetched FROM docs WHERE key=?", ("village:" + tag.lstrip("#").upper(),)).fetchone()
         if row and row[0] > px.get("at", 0):                 # nowszy eksport wioski niż plan - czekamy na przeliczenie
             return

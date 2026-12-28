@@ -608,8 +608,8 @@ function planView(v){
       auto[l].slice(0,1).forEach(b=>ev.push({t:Math.round(now0+R.bs[l]),l,d:b[0]+' →'+b[1],n:q[0]?dsc(q[0]):''}));
       q.forEach((k,i)=>{if(end[k]!=null&&isFinite(end[k]))ev.push({t:Math.round(now0+end[k]),l,d:dsc(k),n:q[i+1]?dsc(q[i+1]):''})})});
       ev=ev.filter(e=>e.t>now0-3600).sort((a,b)=>a.t-b.t).slice(0,60)}
-    const js=JSON.stringify(PLAN.nt?{on:1,at:now0,ev,_t:(D.settings&&D.settings.player_tag)||''}:{on:0});let o=null;try{o=JSON.parse(localStorage.getItem('plnext'))}catch(e){}
-    if(!(o&&JSON.stringify(o.ev||[])===JSON.stringify(PLAN.nt?ev:[])&&!!o.on===!!PLAN.nt&&(o._t||'')===((D.settings&&D.settings.player_tag)||'')))localStorage.setItem('plnext',js)})();
+    const js=JSON.stringify(PLAN.nt?{on:1,at:now0,ev,_t:(D.settings&&D.settings.player_tag)||'',bb:(D.settings&&D.settings.builder_boost)||0,rb:(D.settings&&D.settings.research_boost)||0}:{on:0});let o=null;try{o=JSON.parse(localStorage.getItem('plnext'))}catch(e){}
+    if(!(o&&JSON.stringify(o.ev||[])===JSON.stringify(PLAN.nt?ev:[])&&!!o.on===!!PLAN.nt&&(o._t||'')===((D.settings&&D.settings.player_tag)||'')&&(o.bb||0)===((D.settings&&D.settings.builder_boost)||0)&&(o.rb||0)===((D.settings&&D.settings.research_boost)||0)))localStorage.setItem('plnext',js)})();
   const Roff=plSchedule(P,0,undefined,nl0),Ron=plSchedule(P,cand.n,undefined,nl0),Loff=plSchedule(P,np,undefined,0),Lon=plSchedule(P,np,undefined,candL.n),Rns=plSchedule(P,potN(),false),Rsl=plSchedule(P,potN(),true),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),mxl=o=>Math.max(0,...lanes.filter(l=>l[0]==='L').map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),gainL=mxl(Loff)-mxl(Lon),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
   const maxEnd=Math.max(0,...lanes.map(l=>laneEnd[l])),days=Math.max(14,Math.ceil(maxEnd/86400)+3),W=days*PX;PLC.days=days;
   const d0=new Date(now0*1000);d0.setHours(0,0,0,0);const ts0=d0.getTime()/1000,off=(ts0-now0)/86400*PX;
