@@ -224,7 +224,9 @@ class Collector:
         if row and row[0] > px.get("at", 0):                 # nowszy eksport wioski niż plan - czekamy na przeliczenie
             return
         now = time.time()
-        due = [e for e in px.get("ev", []) if e["t"] <= now < e["t"] + 6 * 3600]
+        # tylko zdarzenia z przyszłości względem chwili policzenia planu; to, co wg eksportu skończyło się już wcześniej
+        # (stary eksport), nie jest wiadomością o czymś, co dopiero się skończyło
+        due = [e for e in px.get("ev", []) if px.get("at", 0) + 60 < e["t"] <= now < e["t"] + 6 * 3600]
         for e in due:
             key = f"notified:plan:{e['l']}:{e['t']}{self.acct_sfx(tag)}"
             if get(c, key):
