@@ -608,8 +608,8 @@ function planView(v){
       auto[l].slice(0,1).forEach(b=>ev.push({t:Math.round(now0+R.bs[l]),l,d:b[0]+' →'+b[1],n:q[0]?dsc(q[0]):''}));
       q.forEach((k,i)=>{if(end[k]!=null&&isFinite(end[k]))ev.push({t:Math.round(now0+end[k]),l,d:dsc(k),n:q[i+1]?dsc(q[i+1]):''})})});
       ev=ev.filter(e=>e.t>now0-3600).sort((a,b)=>a.t-b.t).slice(0,60)}
-    const js=JSON.stringify(PLAN.nt?{on:1,at:now0,ev}:{on:0});let o=null;try{o=JSON.parse(localStorage.getItem('plnext'))}catch(e){}
-    if(!(o&&JSON.stringify(o.ev||[])===JSON.stringify(PLAN.nt?ev:[])&&!!o.on===!!PLAN.nt))localStorage.setItem('plnext',js)})();
+    const js=JSON.stringify(PLAN.nt?{on:1,at:now0,ev,_t:(D.settings&&D.settings.player_tag)||''}:{on:0});let o=null;try{o=JSON.parse(localStorage.getItem('plnext'))}catch(e){}
+    if(!(o&&JSON.stringify(o.ev||[])===JSON.stringify(PLAN.nt?ev:[])&&!!o.on===!!PLAN.nt&&(o._t||'')===((D.settings&&D.settings.player_tag)||'')))localStorage.setItem('plnext',js)})();
   const Roff=plSchedule(P,0,undefined,nl0),Ron=plSchedule(P,cand.n,undefined,nl0),Loff=plSchedule(P,np,undefined,0),Lon=plSchedule(P,np,undefined,candL.n),Rns=plSchedule(P,potN(),false),Rsl=plSchedule(P,potN(),true),mx=o=>Math.max(0,...lanes.map(l=>o.lend[l])),mxl=o=>Math.max(0,...lanes.filter(l=>l[0]==='L').map(l=>o.lend[l])),gain=mx(Roff)-mx(Ron),gainL=mxl(Loff)-mxl(Lon),bl=lanes.filter(l=>l[0]==='B'),avgG=bl.reduce((q,l)=>q+Roff.lend[l]-Ron.lend[l],0)/bl.length;
   const maxEnd=Math.max(0,...lanes.map(l=>laneEnd[l])),days=Math.max(14,Math.ceil(maxEnd/86400)+3),W=days*PX;PLC.days=days;
   const d0=new Date(now0*1000);d0.setHours(0,0,0,0);const ts0=d0.getTime()/1000,off=(ts0-now0)/86400*PX;
@@ -860,6 +860,7 @@ function settingsCard(p){
   <label class="fl"><input type="checkbox" id="snon" style="width:auto" ${n.on?'checked':''}> Ostrzegaj, gdy wojna kończy się, a nie oddałem ataków</label>
   <label class="fl"><input type="checkbox" id="snhp" style="width:auto" ${n.helpers?'checked':''}> Powiadom, gdy pomocnik jest nieprzypisany i skończył się jego cooldown</label>
   <label class="fl"><input type="checkbox" id="snpr" style="width:auto" ${n.prospector?'checked':''}> Powiadom o codziennej wymianie rudy (Wydobywca): jaką rudę wymienić dziś</label>
+  ${(S.accounts||[]).length>1?`<div class="m" style="margin:10px 0 4px">Powiadomienia dla konta (pomocnicy · ruda i handlarz · plan ulepszeń)</div>${S.accounts.map(a=>{const x=(n.nacc||{})[(a.tag||'').toUpperCase()]||{};return `<div class="fl" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b style="min-width:90px">${esc(a.name||a.tag)}</b>${[['h','Pomocnicy'],['p','Ruda'],['u','Plan']].map(([k,l])=>`<label><input type="checkbox" style="width:auto" class="nacc" data-t="${esc(a.tag)}" data-k="${k}" ${x[k]===false?'':'checked'}> ${l}</label>`).join('')}</div>`}).join('')}`:''}
   <label class="fl">Godzina resetu pomocników (czas lokalny)</label><input id="sprt" type="time" value="${prtLocal(n.prospector_reset)}">
   <label class="fl">Ile godzin przed końcem wojny</label><input id="shrs" type="number" min="0.5" max="23" step="0.5" value="${n.hours||2}">
   <label class="fl">Usługa powiadomień Home Assistanta</label><input id="ssvc" list="svcs" placeholder="np. notify.mobile_app_telefon" value="${esc(n.service||'')}"><datalist id="svcs"></datalist>
@@ -935,7 +936,7 @@ async function act(d){
   else if(d.act==='boost'){await post('api/settings',{[d.k]:+d.v});load()}
   else if(d.act==='test'){const j=await post('api/notifytest',{service:document.getElementById('ssvc').value});m().textContent=j.ok?'Wysłano test.':(j.error||'Nie udało się wysłać (sprawdź nazwę usługi).')}
   else if(d.act==='save'){const j=await post('api/settings',{clan_tag:document.getElementById('sclan').value,player_tag:document.getElementById('spl').value,
-      notify:{prospector:document.getElementById('snpr').checked,prospector_reset:prtUtc(document.getElementById('sprt').value),on:document.getElementById('snon').checked,helpers:document.getElementById('snhp').checked,service:document.getElementById('ssvc').value,hours:document.getElementById('shrs').value}});
+      notify:{prospector:document.getElementById('snpr').checked,prospector_reset:prtUtc(document.getElementById('sprt').value),on:document.getElementById('snon').checked,helpers:document.getElementById('snhp').checked,service:document.getElementById('ssvc').value,hours:document.getElementById('shrs').value,nacc:(()=>{const o={};document.querySelectorAll('.nacc').forEach(e=>{(o[e.dataset.t.toUpperCase()]=o[e.dataset.t.toUpperCase()]||{})[e.dataset.k]=e.checked});return o})()}});
     m().textContent=j.ok?'Zapisano. Dane nowego klanu lub gracza pojawią się po chwili.':(j.error||'Błąd.');if(j.ok)setTimeout(load,3000)}
 }
 function freshBox(){

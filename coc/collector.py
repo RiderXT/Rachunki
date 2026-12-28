@@ -203,6 +203,11 @@ class Collector:
             return
         if not px or not px.get("on"):
             return
+        if (px.get("_t") or "").upper() != tag.upper():      # plan policzony dla innego konta albo bez znacznika
+            return
+        row = c.execute("SELECT fetched FROM docs WHERE key=?", ("village:" + tag.lstrip("#").upper(),)).fetchone()
+        if row and row[0] > px.get("at", 0):                 # nowszy eksport wioski niż plan - czekamy na przeliczenie
+            return
         now = time.time()
         due = [e for e in px.get("ev", []) if e["t"] <= now < e["t"] + 6 * 3600]
         for e in due:
@@ -234,12 +239,14 @@ class Collector:
             pre = ""
             if len(tags) > 1:
                 pre = "[" + next((a.get("name") for a in accts if a["tag"] == tag and a.get("name")), tag) + "] "
-            if n.get("helpers"):
+            na = (n.get("nacc") or {}).get(tag.upper(), {})   # ustawienia powiadomień dla konkretnego konta
+            if n.get("helpers") and na.get("h", True):
                 self.notify_helpers(c, n, tag, pre)
-            if n.get("prospector"):
+            if n.get("prospector") and na.get("p", True):
                 self.notify_prospector(c, n, tag, pre)
                 self.notify_trader(c, n, tag, pre)
-            self.notify_plan(c, n, tag, pre)
+            if na.get("u", True):
+                self.notify_plan(c, n, tag, pre)
         if not n.get("on"):
             return
         w = get(c, "war") or {}
