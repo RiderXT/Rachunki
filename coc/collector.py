@@ -253,33 +253,42 @@ class Collector:
             c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
             c.commit()
 
+    @staticmethod
+    def notify_eff(n, tag):
+        """Ustawienia powiadomień konta: wartości z nacc[TAG] mają pierwszeństwo przed wspólnymi (domyślnymi)."""
+        na = (n.get("nacc") or {}).get((tag or "").upper(), {})
+        return dict(n, service=na.get("sv") or n.get("service", ""), helpers=na.get("h", n.get("helpers")),
+                    prospector=na.get("p", n.get("prospector")), plan=na.get("u", True), on=na.get("w", n.get("on")),
+                    hours=na.get("hr", n.get("hours", 2)), prospector_reset=na.get("rt", n.get("prospector_reset", 21600)))
+
     def notify_check(self, c, settings):
-        """Powiadomienie, gdy wojna kończy się wkrótce, a gracz ma niewykorzystane ataki (raz na wojnę)."""
-        n = settings.get("notify") or {}
-        if not n.get("service"):
-            return
-        if n.get("prospector"):
-            try:
-                self.refresh_eqplan(c)
-            except Exception as e:
-                print("Plan wymian:", e, flush=True)
+        """Powiadomienia każdego konta wg jego własnych ustawień; ostrzeżenie o wojnie dotyczy aktywnego konta."""
+        n0 = settings.get("notify") or {}
         accts = settings.get("accounts") or []
         tags = [a["tag"] for a in accts] or [self.player]
         if self.player not in tags:
             tags.append(self.player)
+        if self.notify_eff(n0, self.player).get("prospector") and self.notify_eff(n0, self.player).get("service"):
+            try:
+                self.refresh_eqplan(c)
+            except Exception as e:
+                print("Plan wymian:", e, flush=True)
         for tag in tags:
+            n = self.notify_eff(n0, tag)
+            if not n.get("service"):
+                continue
             pre = ""
             if len(tags) > 1:
                 pre = "[" + next((a.get("name") for a in accts if a["tag"] == tag and a.get("name")), tag) + "] "
-            na = (n.get("nacc") or {}).get(tag.upper(), {})   # ustawienia powiadomień dla konkretnego konta
-            if n.get("helpers") and na.get("h", True):
+            if n.get("helpers"):
                 self.notify_helpers(c, n, tag, pre)
-            if n.get("prospector") and na.get("p", True):
+            if n.get("prospector"):
                 self.notify_prospector(c, n, tag, pre)
                 self.notify_trader(c, n, tag, pre)
-            if na.get("u", True):
+            if n.get("plan"):
                 self.notify_plan(c, n, tag, pre)
-        if not n.get("on"):
+        n = self.notify_eff(n0, self.player)
+        if not n.get("on") or not n.get("service"):
             return
         w = get(c, "war") or {}
         if w.get("state") != "inWar":
@@ -288,7 +297,7 @@ class Collector:
         left = end - time.time()
         if not 0 < left <= float(n.get("hours", 2)) * 3600:
             return
-        key = "notified:" + w["endTime"]
+        key = "notified:" + w["endTime"] + self.acct_sfx(self.player)
         if get(c, key):
             return
         me = next((m for m in w["clan"]["members"] if m["tag"] == self.player), None)
@@ -296,7 +305,8 @@ class Collector:
         if todo <= 0:
             return
         h, m = int(left // 3600), int(left % 3600 // 60)
-        self.send(n["service"], "Clash of Clans", f"Wojna z {w['opponent']['name']} kończy się za {h} h {m} min, "
+        pre = "[" + next((a.get("name") for a in accts if a["tag"] == self.player and a.get("name")), self.player) + "] " if len(tags) > 1 else ""
+        self.send(n["service"], "Clash of Clans", pre + f"Wojna z {w['opponent']['name']} kończy się za {h} h {m} min, "
                   f"a masz do wykonania ataków: {todo}.")
         c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
         c.commit()

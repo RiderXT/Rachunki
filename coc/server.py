@@ -184,7 +184,9 @@ class Handler(BaseHTTPRequestHandler):
                     cur["notify"] = dict(on=bool(n.get("on")), helpers=bool(n.get("helpers")), service=str(n.get("service", ""))[:80],
                                          hours=min(max(float(n.get("hours", 2)), 0.5), 23),
                                          prospector=bool(n.get("prospector")), prospector_reset=int(n.get("prospector_reset", 21600)) % 86400,
-                                         nacc={str(k).upper(): {x: bool(v.get(x, True)) for x in ("h", "p", "u")}
+                                         nacc={str(k).upper(): dict({x: bool(v.get(x, True)) for x in ("h", "p", "u", "w")},
+                                                          hr=min(max(float(v.get("hr", 2)), 0.5), 23), rt=int(v.get("rt", 21600)) % 86400,
+                                                          sv=str(v.get("sv", ""))[:80])
                                                for k, v in (n.get("nacc") or {}).items() if isinstance(v, dict)})
                 c.execute("REPLACE INTO docs VALUES (?,?,?)", ("settings", int(time.time()), json.dumps(cur)))
                 c.commit()
