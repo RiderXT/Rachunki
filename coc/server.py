@@ -37,6 +37,9 @@ def icon(name):
 collector = Collector(json.loads(Path(OPTIONS).read_text()), DB)
 
 
+from collector import boost_for as collector_boost
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.client_address[0] != ALLOW:
@@ -169,8 +172,13 @@ class Handler(BaseHTTPRequestHandler):
                         cur[k] = t
                 for k in ("builder_boost", "research_boost"):
                     if k in data:
-                        cur[k] = int(data[k]) if int(data[k]) in (0, 10, 15, 20) else 0
-                        cur["boost_month"] = time.strftime("%Y-%m")
+                        pt = cur.get("player_tag", "").upper()
+                        bb0, rb0 = collector_boost(cur, pt)
+                        bs = cur.setdefault("boosts", {})
+                        e = bs.get(pt) or dict(builder=bb0, research=rb0)
+                        e["builder" if k == "builder_boost" else "research"] = int(data[k]) if int(data[k]) in (0, 10, 15, 20) else 0
+                        e["month"] = time.strftime("%Y-%m")
+                        bs[pt] = e
                 if "notify" in data:
                     n = data["notify"]
                     cur["notify"] = dict(on=bool(n.get("on")), helpers=bool(n.get("helpers")), service=str(n.get("service", ""))[:80],

@@ -31,6 +31,21 @@ def put(c, key, obj):
     c.commit()
 
 
+def boost_for(settings, tag):
+    """Gold Pass (budowniczowie, badania) dla konta; wygasa z końcem miesiąca. Stare, wspólne ustawienie dotyczy pierwszego konta."""
+    tag = (tag or "").upper()
+    b = (settings.get("boosts") or {}).get(tag)
+    if b is None:
+        accts = settings.get("accounts") or []
+        first = (accts[0]["tag"] if accts else settings.get("player_tag") or "").upper()
+        if tag != first:
+            return 0, 0
+        b = dict(builder=settings.get("builder_boost", 0), research=settings.get("research_boost", 0), month=settings.get("boost_month"))
+    if b.get("month") not in (None, time.strftime("%Y-%m")):
+        return 0, 0
+    return b.get("builder", 0) or 0, b.get("research", 0) or 0
+
+
 def get(c, key):
     row = c.execute("SELECT body FROM docs WHERE key=?", (key,)).fetchone()
     return json.loads(row[0]) if row else None
@@ -218,7 +233,7 @@ class Collector:
         if (px.get("_t") or "").upper() != tag.upper():      # plan policzony dla innego konta albo bez znacznika
             return
         st = get(c, "settings") or {}
-        if (px.get("bb") or 0) != (st.get("builder_boost") or 0) or (px.get("rb") or 0) != (st.get("research_boost") or 0):
+        if ((px.get("bb") or 0), (px.get("rb") or 0)) != boost_for(st, tag):
             return                                           # plan liczony przy innym Gold Passie - czasy nieaktualne
         row = c.execute("SELECT fetched FROM docs WHERE key=?", ("village:" + tag.lstrip("#").upper(),)).fetchone()
         if row and row[0] > px.get("at", 0):                 # nowszy eksport wioski niż plan - czekamy na przeliczenie

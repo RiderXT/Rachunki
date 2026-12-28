@@ -278,8 +278,8 @@ def build(path, clan_tag, player_tag, error, status=None):
         raw_village = get(c, "village:" + player_tag.lstrip("#").upper())
         settings = get(c, "settings") or {}
         over = {k[5:]: json.loads(b) for k, b in c.execute("SELECT key, body FROM docs WHERE key LIKE 'wiki:%'")}
-        stale_boost = settings.get("boost_month") not in (None, time.strftime("%Y-%m"))   # Gold Pass kończy się z miesiącem
-        bb_, rb_ = (0, 0) if stale_boost else (settings.get("builder_boost", 0), settings.get("research_boost", 0))
+        from collector import boost_for
+        bb_, rb_ = boost_for(settings, player_tag)       # Gold Pass osobno dla każdego konta, kończy się z miesiącem
         village_data = village.analyze(raw_village, builder=bb_, research=rb_, over=over) if raw_village else None
         history.sort(key=lambda h: -(h["end"] or 0))
         ts = lambda k: (c.execute("SELECT fetched FROM docs WHERE key=?", (k,)).fetchone() or [None])[0]
