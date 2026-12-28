@@ -170,13 +170,19 @@ def better(a, b):
     return False
 
 
-def prosp(items, ore0, rate, base, s0):
+def prosp(items, ore0, rate, base, s0, lock=None):
     convs = []
     if base["inf"] or base["end"] <= 0:
         return convs
     max_d = math.ceil(base["end"]) + 1
     fn = fin(base, len(items))
-    for d in range(1 if s0 else 0, max_d):
+    d0 = 1 if s0 else 0
+    if lock and not s0:      # wymiana na dziś już ogłoszona w powiadomieniu - zostaje na dziś bez zmian
+        c0 = [dict(t=0, f=lock["f"], to=lock["g"], a=EQU[lock["f"]], b=EQU[lock["g"]])]
+        r0 = sim(items, ore0, rate, c0)
+        if not r0["inf"] and any(x["t"] == 0 for x in r0["applied"]):
+            convs, fn, d0 = c0, fin(r0, len(items)), 1
+    for d in range(d0, max_d):
         best = None
         bf = fn
         for f in range(3):
@@ -228,5 +234,7 @@ def plan(eqp, data, now):
     ore = eff(EQ, I, now, th, hist, ch)
     base = sim(items, ore, I["day"], [])
     s0 = any(x.get("k") == day_key(now) for x in EQ["dn"])
-    convs = prosp(items, ore, I["day"], base, s0)
+    lk = (eqp or {}).get("_lock")
+    lk = lk if lk and lk.get("k") == day_key(now) else None
+    convs = prosp(items, ore, I["day"], base, s0, lk)
     return dict(at=int(now), c=[dict(d=x["t"], f=x["f"], g=x["to"], a=x["a"], b=x["b"]) for x in convs])

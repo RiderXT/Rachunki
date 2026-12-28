@@ -128,12 +128,17 @@ class Collector:
             return
         now = int(time.time())
         data = stats.build(self.path, self.clan, self.player, self.error)
-        new = eqplan.plan(eqp, data, now)
+        try:
+            lk = json.loads(ui.get("eqlock") or "null")
+        except ValueError:
+            lk = None
+        new = eqplan.plan(dict(eqp, _lock=lk), data, now)
         try:
             old = json.loads(ui.get("eqsrv") or "null")
         except ValueError:
             old = None
-        if old and old.get("c") == new["c"] and now - old.get("at", 0) < 6 * 3600:
+        if old and old.get("c") == new["c"] and now - old.get("at", 0) < 6 * 3600 \
+                and eqplan.day_key(old.get("at", 0)) == eqplan.day_key(now):
             return
         ui["eqsrv"] = json.dumps(new)
         c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), json.dumps(ui)))
@@ -149,21 +154,28 @@ class Collector:
             return
         if not nx or not nx.get("c") or time.time() - nx.get("at", 0) > 21 * 86400:
             return
+        import datetime
+        import eqplan
         reset = int(n.get("prospector_reset", 21600)) % 86400
-        at = int(nx["at"])
-        r0 = (at - reset) // 86400 * 86400 + reset      # ostatni reset <= moment zapisu planu (dzień 0)
         names = ("Shiny", "Glowy", "Starry")
         now = time.time()
+        base = datetime.datetime.fromtimestamp(int(nx["at"]), eqplan.TZ).date()      # dzień 0 planu = data (Warszawa) jego zapisu
+        today = datetime.datetime.fromtimestamp(now, eqplan.TZ).date()
         for cv in nx["c"]:
-            r = r0 + cv["d"] * 86400
-            if not r <= now < r + 17 * 3600:
+            day = base + datetime.timedelta(days=cv["d"])
+            if day != today:
                 continue
-            key = f"notified:prospector:{r}{self.acct_sfx(tag)}"
+            r = calendar.timegm(day.timetuple()) + reset
+            if now < r:
+                continue
+            key = f"notified:prospector:{day.isoformat()}{self.acct_sfx(tag)}"
             if get(c, key):
                 continue
             self.send(n["service"], "Clash of Clans",
                       pre + f"Wydobywca jest gotowy: wymień dziś {cv['a']} {names[cv['f']]} na {cv['b']} {names[cv['g']]}.")
             c.execute("REPLACE INTO docs VALUES (?,?,?)", (key, int(time.time()), "true"))
+            ui["eqlock"] = json.dumps({"k": eqplan.day_key(now), "f": cv["f"], "g": cv["g"]})
+            c.execute("REPLACE INTO docs VALUES (?,?,?)", (ui_key(self.opt_player, tag), int(time.time()), json.dumps(ui)))
             c.commit()
 
     def notify_trader(self, c, n, tag, pre):

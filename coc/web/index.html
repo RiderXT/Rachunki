@@ -89,7 +89,7 @@ input:not([type=file]),select{background:#0a101e;color:#eef2fb;border:1px solid 
 </style></head><body><main id="app">Ładowanie…</main><nav id="nav"></nav><div id="info"></div>
 <script>
 // stan widoku (kolejka ekwipunku, ruda, plan itd.) jest zapisywany na serwerze, więc jest taki sam w przeglądarce i w aplikacji na telefonie
-(function(){const ks=['eqp','eqlv','eqnext','plnext','plan','plpx','pb','hx','vhid','hd'];let srv={};
+(function(){const ks=['eqp','eqlv','eqnext','eqlock','plnext','plan','plpx','pb','hx','vhid','hd'];let srv={};
   try{const x=new XMLHttpRequest();x.open('GET','api/ui',false);x.send();if(x.status===200)srv=JSON.parse(x.responseText)||{}}catch(e){}
   const orig=Storage.prototype.setItem;let t=0,pend={};
   const flush=keep=>{const b=JSON.stringify(Object.assign({_a:localStorage.getItem('uiacct')||''},pend));pend={};try{return fetch('api/ui',{method:'POST',body:b,keepalive:!!keep})}catch(e){}return Promise.resolve()};window.uiFlush=()=>{clearTimeout(t);return Object.keys(pend).length?flush():Promise.resolve()};
@@ -430,8 +430,10 @@ function eqFin(r,items){return items.map(it=>{const st=r.steps.filter(x=>x.it===
 // kolejność jak w kolejce: najpierw termin 1. pozycji, potem 2. itd. (wymiana nie może opóźnić wcześniejszej pozycji)
 const eqBetter=(a,b)=>{for(let i=0;i<a.length;i++){if(a[i]<b[i]-0.02)return true;if(a[i]>b[i]+0.02)return false}return false};
 function eqProsp(items,ore0,rate,base,s0){let convs=[],sim=base;if(base.inf||base.end<=0)return {convs,sim};
-  const maxD=Math.ceil(base.end)+1;let fin=eqFin(base,items);
-  for(let d=s0?1:0;d<maxD;d++){let best=null,bf=fin,bsim=null;
+  const maxD=Math.ceil(base.end)+1;let fin=eqFin(base,items),d0=s0?1:0,lk=null;try{lk=JSON.parse(localStorage.getItem('eqlock'))}catch(e){}
+  const tk=(n=>n.getFullYear()+'-'+n.getMonth()+'-'+n.getDate())(new Date());
+  if(lk&&lk.k===tk&&!s0){const c0=[{t:0,f:lk.f,to:lk.g,a:EQU[lk.f],b:EQU[lk.g]}],r0=eqSim(items,ore0,rate,c0);if(!r0.inf&&r0.applied.some(x=>x.t===0)){convs=c0;sim=r0;fin=eqFin(r0,items);d0=1}}
+  for(let d=d0;d<maxD;d++){let best=null,bf=fin,bsim=null;
     for(let f=0;f<3;f++)for(let g=0;g<3;g++){if(f===g)continue;
       const cand=convs.concat([{t:d,f,to:g,a:EQU[f],b:EQU[g]}]),r=eqSim(items,ore0,rate,cand);
       if(r.inf||!r.applied.some(x=>x.t===d))continue;
