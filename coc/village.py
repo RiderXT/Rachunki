@@ -263,6 +263,10 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
             (("Dekoracje", "decos", "decorations"), ("Scenerie", "sceneries", "sceneries"),
              ("Skórki", "skins", "skins"), ("Elementy domu stolicy", "house_parts", "capital_house_parts"),
              ("Emotki", "emotes", "emotes"))}
+    # postęp ważony kosztem (jak paski stref), bez murów; sama liczba poziomów zawyżała wynik (98% tuż po awansie ratusza)
+    pc = sum(c["paidC"] for c in home if c["name"] != "Mury")
+    tc = sum(c["totC"] for c in home if c["name"] != "Mury")
+    hpct = round(100 * pc / tc, 1) if tc else (round(100 * cur / top, 1) if top else 0)
     huts = sum(b.get("cnt", 1) for b in raw.get("buildings", []) if b.get("data") in (1000015, 1000064))
     ctypes = sum(len(b.get("types", [])) for b in raw.get("buildings", []))
     for c in cats:        # ilu budowniczych może pracować naraz: tyle, ile jest pozycji do ulepszenia
@@ -333,6 +337,6 @@ def analyze(raw, now=None, builder=0, research=0, over=None):
     return dict(labSlots=lab_n, th=th, bh=bh, nextTh=nth, helpers=helpers, eq=eqrows, builders=max(huts, 1), zones=zones, builderSecs=builder_secs,
                 labSecs=sum(z["secs"] for z in zones if z["name"] == "Laboratorium"),
                 petSecs=sum(z["secs"] for z in zones if z["name"] == "Zwierzaki"),
-                boost=dict(builder=builder, research=research), ts=ts, pct=round(100 * cur / top, 1) if top else 0, cost=total,
+                boost=dict(builder=builder, research=research), ts=ts, pct=hpct, cost=total,
                 days=round(sum(c["secs"] for c in home) / 86400, 1), cats=cats, collection=coll,
                 busy=sorted(busy, key=lambda b: b[2]), plan=plan, finished=finished, boosts=raw.get("boosts", {}))
